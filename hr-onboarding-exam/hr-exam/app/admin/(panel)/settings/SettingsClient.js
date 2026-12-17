@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { api, ActionButton, CopyButton } from '@/components/ui';
 
-const KIND = { exec_report: 'รายงานผู้บริหาร', hr_prereport: 'เตือน HR ก่อนรายงาน', exam_link: 'ส่งลิงก์ข้อสอบ', reminder: 'เตือนใกล้ครบกำหนด', hr_alert: 'แจ้ง HR มีข้อสอบรอตรวจ', result: 'แจ้งผลสอบ', cron: 'รอบตรวจประจำวัน' };
+const KIND = { hr_report: 'ส่งรายงานให้ HR', exec_report: 'ส่งรายงานผู้บริหาร', hr_prereport: 'เตือน HR ก่อนรายงาน', exam_link: 'ส่งลิงก์ข้อสอบ', reminder: 'เตือนใกล้ครบกำหนด', hr_alert: 'แจ้ง HR มีข้อสอบรอตรวจ', result: 'แจ้งผลสอบ', cron: 'รอบตรวจประจำวัน' };
 
 export default function SettingsClient({ line, webhookUrl, hr: allRecipients, hrCode, execCode, grace, notifyResult, cronReady, logs, company }) {
   const router = useRouter();
@@ -82,7 +82,7 @@ export default function SettingsClient({ line, webhookUrl, hr: allRecipients, hr
 
         <div className="card">
           <h2>📊 ผู้บริหารที่รับรายงานทาง LINE</h2>
-          <p className="small muted">เช่น CEO และ COO จะได้รับสรุปผลแบบทดสอบทุกเช้าในวันที่พนักงานครบแต่ละด่าน พร้อมลิงก์ดูรายละเอียด</p>
+          <p className="small muted">เช่น CEO และ COO ใช้รับรายงานเมื่อ HR กด "ส่งให้ผู้บริหาร" ในหน้ารายงานผู้บริหาร (ไม่บังคับ ถ้า HR นำเสนอเองก็ไม่ต้องลงทะเบียน)</p>
           {execCode ? (
             <div className="alert info">วิธีลงทะเบียน: เพิ่มเพื่อน LINE OA แล้วพิมพ์ <b className="mono">ผู้บริหาร {execCode}</b></div>
           ) : <p className="small">ยังไม่มีรหัสลงทะเบียนผู้บริหาร</p>}
@@ -100,7 +100,7 @@ export default function SettingsClient({ line, webhookUrl, hr: allRecipients, hr
       <div className="grid g2">
         <div className="card">
           <h2>⏱ การส่งอัตโนมัติ</h2>
-          <p className="small"><b>08:00 น.</b> ส่งแบบทดสอบทาง LINE ให้พนักงานที่<b>พรุ่งนี้</b>จะครบ 7, 14, 30, 60, 90, 119 วัน ให้ทำให้เสร็จภายในวันนั้น และส่งรายงานผลให้ผู้บริหารสำหรับพนักงานที่<b>ครบวันนี้</b><br /><b>16:00 น.</b> เตือนพนักงานที่ยังไม่ได้ทำ และสรุปให้ HR ว่ามีข้อสอบต้องตรวจก่อนรายงานพรุ่งนี้กี่ชุด (ส่งหลังกำหนดยังทำได้ แต่ระบบจะติดป้าย "ส่งช้า")</p>
+          <p className="small"><b>08:00 น.</b> ส่งแบบทดสอบทาง LINE ให้พนักงานที่<b>พรุ่งนี้</b>จะครบ 7, 14, 30, 60, 90, 119 วัน ให้ทำให้เสร็จภายในวันนั้น และส่งรายงานที่สรุปแล้วให้ <b>HR</b> สำหรับพนักงานที่<b>ครบวันนี้</b> เพื่อนำเสนอ CEO / COO<br /><b>16:00 น.</b> เตือนพนักงานที่ยังไม่ได้ทำ และสรุปให้ HR ว่ามีข้อสอบต้องตรวจก่อนรายงานพรุ่งนี้กี่ชุด (ส่งหลังกำหนดยังทำได้ แต่ระบบจะติดป้าย "ส่งช้า")</p>
           {!cronReady && <div className="alert warn small">ยังไม่ได้ตั้งค่า CRON_SECRET — รอบอัตโนมัติจะไม่ทำงาน</div>}
           <label className="f"><span>ถ้าเพิ่มพนักงานช้า ยังส่งให้อัตโนมัติได้ถึง (วัน หลังวันที่ครบ)</span>
             <div className="row" style={{ flexWrap: 'nowrap' }}>

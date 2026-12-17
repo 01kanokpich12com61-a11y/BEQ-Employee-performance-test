@@ -23,7 +23,7 @@ export default function EmployeesClient({ employees, exams }) {
       if (filter === 'active' && !e.active) return false;
       if (filter === 'inactive' && e.active) return false;
       if (filter === 'unlinked' && (e.linked || !e.active)) return false;
-      if (filter === 'probation' && (!e.active || e.days > 120)) return false;
+      if (filter === 'probation' && (!e.active || e.days > 119)) return false;
       if (!s) return true;
       return [e.emp_code, e.full_name, e.department, e.position, e.phone].some((v) => (v || '').toLowerCase().includes(s));
     });
@@ -45,7 +45,7 @@ export default function EmployeesClient({ employees, exams }) {
           <input type="search" placeholder="ค้นหา ชื่อ / รหัส / แผนก" value={search} onChange={(e) => setSearch(e.target.value)} style={{ maxWidth: 320 }} />
           <select className="inline" value={filter} onChange={(e) => setFilter(e.target.value)}>
             <option value="active">ใช้งานอยู่</option>
-            <option value="probation">อยู่ในช่วงทดลองงาน (≤120 วัน)</option>
+            <option value="probation">อยู่ในช่วงทดลองงาน (≤119 วัน)</option>
             <option value="unlinked">ยังไม่ผูก LINE</option>
             <option value="inactive">ปิดใช้งาน</option>
             <option value="all">ทั้งหมด</option>
@@ -54,7 +54,7 @@ export default function EmployeesClient({ employees, exams }) {
         </div>
         <div className="tw">
           <table className="t resp">
-            <thead><tr><th>ชื่อ-นามสกุล / รหัส</th><th>แผนก / ตำแหน่ง</th><th>เริ่มงาน</th><th>LINE</th><th>เส้นทาง 120 วัน</th><th></th></tr></thead>
+            <thead><tr><th>ชื่อ-นามสกุล / รหัส</th><th>แผนก / ตำแหน่ง</th><th>เริ่มงาน</th><th>LINE</th><th>เส้นทาง 119 วัน</th><th></th></tr></thead>
             <tbody>
               {list.length === 0 && <tr><td colSpan={6} className="empty">ไม่พบพนักงาน</td></tr>}
               {list.map((e) => (

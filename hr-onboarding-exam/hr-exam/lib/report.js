@@ -65,7 +65,7 @@ export function reportText(rep) {
     return `${i + 1}. ${p.full_name}${p.department ? ` · ${p.department}` : ''}\n   ${mark} ${STATE_TH[p.state]}${score}${p.late ? ' · ส่งช้า' : ''}`;
   });
   return [
-    `📊 รายงานแบบทดสอบพนักงาน ด่าน ${rep.milestone} วัน`,
+    `📊 รายงานผลแบบทดสอบพนักงาน ด่าน ${rep.milestone} วัน (ฝ่าย HR)`,
     `ประจำวันที่ ${thDate(rep.date)}`,
     `ทั้งหมด ${t.all} คน: ผ่าน ${t.passed} · ไม่ผ่าน ${t.failed}${t.grading ? ` · รอตรวจ ${t.grading}` : ''}${t.notSubmitted ? ` · ไม่ได้ส่ง ${t.notSubmitted}` : ''}`,
     '',
@@ -103,14 +103,25 @@ export async function sendReport(date, milestone, { force = false } = {}) {
   return { sent: ok, errors, people: rep.people.length };
 }
 
-/** Milestone-day reports for today (called by the daily job). */
+/**
+ * Milestone day, 08:00: HR owns the report to the CEO/COO, so the system hands HR the finished
+ * report (summary + link). HR then presents it, or presses "ส่งให้ผู้บริหาร" in the admin to push it.
+ */
 export async function sendDueExecReports() {
+  if (!lineConfigured()) return 0;
   const today = bkkToday();
   const exams = await q('SELECT milestone_day FROM exams WHERE active ORDER BY milestone_day');
+  const hr = await q("SELECT line_user_id FROM hr_recipients WHERE role='hr'");
   let n = 0;
   for (const x of exams) {
-    const r = await sendReport(today, x.milestone_day);
-    if (r.sent) n++;
+    const already = await one("SELECT 1 FROM notification_log WHERE kind='hr_report' AND detail LIKE $1 LIMIT 1", [`${today} ด่าน ${x.milestone_day} %`]);
+    if (already) continue;
+    const rep = await buildReport(today, x.milestone_day);
+    if (!rep || !rep.people.length) continue;
+    const msg = text(`📋 รายงานสำหรับนำเสนอ CEO / COO วันนี้\n\n${reportText(rep)}\n\nส่งให้ผู้บริหารทาง LINE ได้ที่: ${appUrl()}/admin/reports`);
+    for (const h of hr) await push(h.line_user_id, msg);
+    await q("INSERT INTO notification_log(kind, ok, detail) VALUES ('hr_report', $1, $2)", [hr.length > 0, `${today} ด่าน ${x.milestone_day} วัน: ส่งรายงานให้ HR ${hr.length} คน`]);
+    n++;
   }
   return n;
 }
@@ -133,7 +144,7 @@ export async function warnHRBeforeReport() {
   }
   if (!parts.length) return 0;
   const hr = await q("SELECT line_user_id FROM hr_recipients WHERE role='hr'");
-  const msg = text(`⏰ พรุ่งนี้ (${thDate(tomorrow)}) ระบบจะส่งรายงานผลให้ผู้บริหาร\n\n${parts.join('\n')}\n\nตรวจข้อเขียนได้ที่: ${appUrl()}/admin/grading`);
+  const msg = text(`⏰ พรุ่งนี้ (${thDate(tomorrow)}) ต้องรายงานผลให้ CEO / COO\n\n${parts.join('\n')}\n\nตรวจข้อเขียนได้ที่: ${appUrl()}/admin/grading`);
   for (const h of hr) await push(h.line_user_id, msg);
   await q("INSERT INTO notification_log(kind, ok, detail) VALUES ('hr_prereport', true, $1)", [`${tomorrow} ${parts.join(' / ')}`]);
   return hr.length;

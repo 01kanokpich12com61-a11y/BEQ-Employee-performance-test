@@ -12,8 +12,9 @@ export default async function ReportsPage() {
     <>
       <div className="topbar"><h1>รายงานผู้บริหาร</h1></div>
       <div className="alert info small">
-        ทุกเช้า 08:00 น. ในวันที่พนักงานครบด่าน ระบบจะส่งสรุปผลให้ผู้บริหารทาง LINE อัตโนมัติ พร้อมลิงก์ดูรายละเอียด
-        {execs[0].n === 0 ? <> · <b>ยังไม่มีผู้บริหารลงทะเบียนรับรายงาน</b> ตั้งค่าได้ที่หน้า ตั้งค่า / LINE</> : <> · ผู้รับรายงาน {execs[0].n} คน</>}
+        เช้า 08:00 น. ของวันที่พนักงานครบด่าน ระบบจะส่งรายงานที่สรุปเสร็จแล้วให้ <b>HR</b> ทาง LINE เพื่อนำเสนอ CEO / COO
+        กด <b>ส่งให้ผู้บริหาร</b> เพื่อส่งรายงานเข้า LINE ของผู้บริหาร หรือกด <b>ดูรายงาน</b> แล้วคัดลอกลิงก์ไปส่งเอง
+        {execs[0].n === 0 ? <> · ยังไม่มีผู้บริหารลงทะเบียนรับรายงานทาง LINE (ตั้งค่าได้ที่หน้า ตั้งค่า / LINE)</> : <> · ผู้บริหารที่ลงทะเบียน {execs[0].n} คน</>}
       </div>
       <div className="card">
         {cal.length === 0 ? <div className="empty">ไม่มีรายงานในช่วง 2 สัปดาห์ที่ผ่านมาและ 3 สัปดาห์ข้างหน้า</div> : (
@@ -27,10 +28,10 @@ export default async function ReportsPage() {
                   <td data-label="ด่าน">{r.milestone_day} วัน</td>
                   <td data-label="พนักงาน">{r.people} คน</td>
                   <td data-label="ตรวจแล้ว">{r.graded}/{r.people}{r.grading > 0 && <span className="small" style={{ color: 'var(--warn)' }}> (รอตรวจ {r.grading})</span>}</td>
-                  <td data-label="สถานะ">{r.sent_at ? <span className="pill ok">ส่งแล้ว {thDateTime(r.sent_at).split(' ').pop()}</span> : future ? <span className="pill">รอวันรายงาน</span> : <span className="pill bad">ยังไม่ได้ส่ง</span>}</td>
+                  <td data-label="สถานะ">{r.sent_at ? <span className="pill ok">ส่งผู้บริหารแล้ว {thDateTime(r.sent_at).split(' ').pop()}</span> : future ? <span className="pill">รอวันรายงาน</span> : <span className="pill warn">HR ยังไม่ได้ส่ง</span>}</td>
                   <td className="nowrap"><div className="row" style={{ justifyContent: 'flex-end' }}>
                     <a className="btn ghost sm" href={reportUrl(r.report_date, r.milestone_day)} target="_blank" rel="noreferrer">ดูรายงาน</a>
-                    {!future && <ActionButton url="/api/admin/reports" data={{ date: r.report_date, milestone: r.milestone_day }} confirm="ส่งรายงานนี้ให้ผู้บริหารทาง LINE ตอนนี้?" done="ส่งรายงานแล้ว">ส่งตอนนี้</ActionButton>}
+                    {!future && <ActionButton url="/api/admin/reports" data={{ date: r.report_date, milestone: r.milestone_day }} confirm="ส่งรายงานนี้ให้ผู้บริหารทาง LINE ตอนนี้?" done="ส่งให้ผู้บริหารแล้ว">ส่งให้ผู้บริหาร</ActionButton>}
                   </div></td>
                 </tr>
               );

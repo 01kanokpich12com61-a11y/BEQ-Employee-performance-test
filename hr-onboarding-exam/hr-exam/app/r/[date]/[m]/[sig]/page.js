@@ -20,7 +20,7 @@ export default async function ReportPage({ params }) {
       <header className="hp-nav"><div className="hp-wrap hp-nav-in"><Brand company={company} light /></div></header>
       <main className="hp-wrap">
         <section className="rp-head">
-          <p className="hp-eyebrow">รายงานประจำวันที่ {thDate(date)}</p>
+          <p className="hp-eyebrow">รายงานโดยฝ่าย HR ประจำวันที่ {thDate(date)}</p>
           <h1 className="hp-h1">ผลแบบทดสอบ<br />ด่าน {rep.milestone} วัน</h1>
           <div className="rp-stats">
             <div><b>{t.all}</b><span>พนักงาน</span></div>

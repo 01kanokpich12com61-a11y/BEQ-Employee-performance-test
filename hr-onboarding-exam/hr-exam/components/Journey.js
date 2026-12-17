@@ -10,7 +10,7 @@ const LABEL = {
 };
 
 export default function Journey({ stops, today, size = 'lg', stamp = false }) {
-  const last = stops[stops.length - 1]?.day || 120;
+  const last = stops[stops.length - 1]?.day || 119;
   // Fill the track up to "today" so the employee sees how far along they are.
   const reachedIdx = stops.reduce((acc, s, i) => (today >= s.day ? i : acc), -1);
   const fillPct = stops.length > 1
