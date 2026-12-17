@@ -1,0 +1,216 @@
+'use client';
+import { useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { api, Modal, ImportBox, ActionButton } from '@/components/ui';
+import { thDate, STATUS_TH } from '@/lib/util';
+
+const EMPTY = { emp_code: '', full_name: '', department: '', position: '', phone: '', email: '', start_date: '' };
+
+export default function EmployeesClient({ employees, exams }) {
+  const router = useRouter();
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState('active');
+  const [edit, setEdit] = useState(null);
+  const [importing, setImporting] = useState(false);
+  const [codeFor, setCodeFor] = useState(null);
+  const [assignFor, setAssignFor] = useState(null);
+
+  const list = useMemo(() => {
+    const s = search.trim().toLowerCase();
+    return employees.filter((e) => {
+      if (filter === 'active' && !e.active) return false;
+      if (filter === 'inactive' && e.active) return false;
+      if (filter === 'unlinked' && (e.linked || !e.active)) return false;
+      if (filter === 'probation' && (!e.active || e.days > 120)) return false;
+      if (!s) return true;
+      return [e.emp_code, e.full_name, e.department, e.position, e.phone].some((v) => (v || '').toLowerCase().includes(s));
+    });
+  }, [employees, search, filter]);
+
+  return (
+    <>
+      <div className="topbar">
+        <h1>พนักงาน</h1>
+        <span className="muted small">{employees.filter((e) => e.active).length} คนที่ใช้งาน</span>
+        <div className="spacer" />
+        <a className="btn ghost" href="/api/admin/export?type=employees">ส่งออก CSV</a>
+        <button className="btn ghost" onClick={() => setImporting(true)}>นำเข้าจาก Excel</button>
+        <button className="btn" onClick={() => setEdit({ ...EMPTY })}>+ เพิ่มพนักงาน</button>
+      </div>
+
+      <div className="card">
+        <div className="row" style={{ marginBottom: 12 }}>
+          <input type="search" placeholder="ค้นหา ชื่อ / รหัส / แผนก" value={search} onChange={(e) => setSearch(e.target.value)} style={{ maxWidth: 320 }} />
+          <select className="inline" value={filter} onChange={(e) => setFilter(e.target.value)}>
+            <option value="active">ใช้งานอยู่</option>
+            <option value="probation">อยู่ในช่วงทดลองงาน (≤120 วัน)</option>
+            <option value="unlinked">ยังไม่ผูก LINE</option>
+            <option value="inactive">ปิดใช้งาน</option>
+            <option value="all">ทั้งหมด</option>
+          </select>
+          <span className="muted small">{list.length} รายการ</span>
+        </div>
+        <div className="tw">
+          <table className="t">
+            <thead><tr><th>รหัส</th><th>ชื่อ-นามสกุล</th><th>แผนก / ตำแหน่ง</th><th>เริ่มงาน</th><th>LINE</th><th>ความคืบหน้าแบบทดสอบ</th><th></th></tr></thead>
+            <tbody>
+              {list.length === 0 && <tr><td colSpan={7} className="empty">ไม่พบพนักงาน</td></tr>}
+              {list.map((e) => (
+                <tr key={e.id} style={e.active ? undefined : { opacity: 0.55 }}>
+                  <td className="mono">{e.emp_code}</td>
+                  <td>{e.full_name}{!e.active && <> <span className="pill">ปิดใช้งาน</span></>}</td>
+                  <td className="small">{e.department || '-'}<div className="muted">{e.position}</div></td>
+                  <td className="nowrap small">{thDate(e.start_date)}<div className="muted">อายุงาน {e.days} วัน</div></td>
+                  <td>
+                    {e.linked
+                      ? <span className="pill ok" title={e.line_display_name || ''}>ผูกแล้ว</span>
+                      : <button className="btn ghost sm" onClick={() => setCodeFor(e)}>รหัส {e.link_code}</button>}
+                  </td>
+                  <td>
+                    <div className="chips">
+                      {exams.map((x) => {
+                        const a = e.asg[x.id];
+                        const cls = !a ? (e.days >= x.milestone_day ? 'pending' : '') : a.status === 'graded' ? (a.passed ? 'graded' : 'fail') : a.status;
+                        const title = a ? `${x.title}: ${STATUS_TH[a.status]}${a.score ? ' ' + a.score : ''}` : `${x.title}: ยังไม่ถึงกำหนด/ยังไม่สร้าง`;
+                        return <span key={x.id} className={`chip ${cls}`} title={title}>{x.milestone_day}{a?.status === 'graded' ? (a.passed ? ' ✓' : ' ✗') : ''}</span>;
+                      })}
+                    </div>
+                  </td>
+                  <td className="nowrap">
+                    <button className="btn ghost sm" onClick={() => setEdit({ ...e })}>แก้ไข</button>{' '}
+                    <button className="btn ghost sm" onClick={() => setAssignFor(e)}>ส่งข้อสอบ</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="muted small" style={{ marginBottom: 0 }}>
+          ช่องตัวเลข = แบบทดสอบตามอายุงาน (วัน) · สีฟ้า = ส่งแล้ว/กำลังทำ · ส้ม = รอตรวจ · เขียว ✓ = ผ่าน · แดง ✗ = ไม่ผ่าน · เส้นประ = ถึงกำหนดแล้วแต่ยังไม่ได้สร้าง
+        </p>
+      </div>
+
+      {edit && <EmployeeForm emp={edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); router.refresh(); }} />}
+
+      {importing && (
+        <Modal title="นำเข้าพนักงานจาก Excel / CSV" onClose={() => setImporting(false)}>
+          <ImportBox
+            url="/api/admin/employees/import"
+            templateName="แบบฟอร์มนำเข้าพนักงาน.xlsx"
+            templateRows={[
+              { 'รหัสพนักงาน': 'EMP001', 'ชื่อ-นามสกุล': 'สมชาย ใจดี', 'แผนก': 'ฝ่ายผลิต', 'ตำแหน่ง': 'พนักงานฝ่ายผลิต', 'เบอร์โทร': '0812345678', 'อีเมล': '', 'วันเริ่มงาน': '01/12/2569' },
+              { 'รหัสพนักงาน': 'EMP002', 'ชื่อ-นามสกุล': 'สมหญิง รักงาน', 'แผนก': 'ฝ่ายขาย', 'ตำแหน่ง': 'พนักงานขาย', 'เบอร์โทร': '0898765432', 'อีเมล': 'somying@example.com', 'วันเริ่มงาน': '2026-12-08' },
+            ]}
+            help={<>คอลัมน์ที่ต้องมี: <b>รหัสพนักงาน, ชื่อ-นามสกุล, วันเริ่มงาน</b> (ไม่บังคับ: แผนก, ตำแหน่ง, เบอร์โทร, อีเมล) · วันที่ใช้ได้ทั้ง วว/ดด/ปปปป (พ.ศ. หรือ ค.ศ.) และ ปปปป-ดด-วว · ถ้ารหัสพนักงานซ้ำกับที่มีอยู่ ระบบจะอัปเดตข้อมูลให้</>}
+          />
+          <div className="actions"><button className="btn ghost" onClick={() => setImporting(false)}>ปิด</button></div>
+        </Modal>
+      )}
+
+      {codeFor && (
+        <Modal title="รหัสผูกบัญชี LINE" onClose={() => setCodeFor(null)}>
+          <p>ให้ <b>{codeFor.full_name}</b> เพิ่มเพื่อน LINE OA ของบริษัท แล้วพิมพ์รหัสนี้ในแชต:</p>
+          <div style={{ fontSize: 40, fontWeight: 700, letterSpacing: 8, textAlign: 'center', margin: '14px 0', color: 'var(--brand)' }}>{codeFor.link_code}</div>
+          <p className="muted small">หลังผูกบัญชีแล้ว แบบทดสอบที่ค้างอยู่จะถูกส่งให้ทันที</p>
+          <div className="actions">
+            <ActionButton url={`/api/admin/employees/${codeFor.id}`} method="PUT" data={{ action: 'newcode' }} confirm="สร้างรหัสใหม่? รหัสเดิมจะใช้ไม่ได้" onDone={() => setCodeFor(null)}>สร้างรหัสใหม่</ActionButton>
+            <button className="btn" onClick={() => setCodeFor(null)}>ปิด</button>
+          </div>
+        </Modal>
+      )}
+
+      {assignFor && <AssignForm emp={assignFor} exams={exams} onClose={() => setAssignFor(null)} />}
+    </>
+  );
+}
+
+function EmployeeForm({ emp, onClose, onSaved }) {
+  const [f, setF] = useState(emp);
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const isNew = !emp.id;
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  return (
+    <Modal title={isNew ? 'เพิ่มพนักงาน' : `แก้ไข: ${emp.full_name}`} onClose={onClose}>
+      <form onSubmit={async (e) => {
+        e.preventDefault(); setBusy(true); setErr('');
+        try {
+          await api(isNew ? '/api/admin/employees' : `/api/admin/employees/${emp.id}`, isNew ? 'POST' : 'PUT', f);
+          onSaved();
+        } catch (x) { setErr(x.message); setBusy(false); }
+      }}>
+        <div className="grid g2">
+          <label className="f"><span>รหัสพนักงาน *</span><input type="text" value={f.emp_code} onChange={set('emp_code')} required /></label>
+          <label className="f"><span>วันเริ่มงาน *</span><input type="date" value={f.start_date || ''} onChange={set('start_date')} required /></label>
+        </div>
+        <label className="f"><span>ชื่อ-นามสกุล *</span><input type="text" value={f.full_name} onChange={set('full_name')} required /></label>
+        <div className="grid g2">
+          <label className="f"><span>แผนก</span><input type="text" value={f.department || ''} onChange={set('department')} /></label>
+          <label className="f"><span>ตำแหน่ง</span><input type="text" value={f.position || ''} onChange={set('position')} /></label>
+          <label className="f"><span>เบอร์โทร</span><input type="text" value={f.phone || ''} onChange={set('phone')} /></label>
+          <label className="f"><span>อีเมล</span><input type="email" value={f.email || ''} onChange={set('email')} /></label>
+        </div>
+        {!isNew && (
+          <div className="alert info small">
+            LINE: {emp.linked ? <>ผูกแล้ว {emp.line_display_name && `(${emp.line_display_name})`}</> : <>ยังไม่ผูก · รหัสผูก <b>{emp.link_code}</b></>}
+          </div>
+        )}
+        {err && <div className="alert bad">{err}</div>}
+        <div className="actions" style={{ justifyContent: 'space-between' }}>
+          <div className="row">
+            {!isNew && emp.linked && <ActionButton url={`/api/admin/employees/${emp.id}`} method="PUT" data={{ action: 'unlink' }} confirm="ยกเลิกการผูก LINE ของพนักงานคนนี้? (เช่น เปลี่ยนโทรศัพท์)" onDone={onClose}>ยกเลิกผูก LINE</ActionButton>}
+            {!isNew && <ActionButton url={`/api/admin/employees/${emp.id}`} method="PUT" data={{ action: 'toggle' }} onDone={onClose}>{emp.active ? 'ปิดใช้งาน (ลาออก)' : 'เปิดใช้งาน'}</ActionButton>}
+            {!isNew && <ActionButton className="btn danger sm" url={`/api/admin/employees/${emp.id}`} method="DELETE" confirm={`ลบ ${emp.full_name} และผลสอบทั้งหมดของคนนี้ถาวร? กู้คืนไม่ได้`} onDone={onClose}>ลบ</ActionButton>}
+          </div>
+          <div className="row">
+            <button type="button" className="btn ghost" onClick={onClose}>ยกเลิก</button>
+            <button className="btn" disabled={busy}>{busy ? 'กำลังบันทึก…' : 'บันทึก'}</button>
+          </div>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function AssignForm({ emp, exams, onClose }) {
+  const router = useRouter();
+  const available = exams.filter((x) => !emp.asg[x.id]);
+  const [examId, setExamId] = useState(available[0]?.id || '');
+  const [send, setSend] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+  return (
+    <Modal title={`ส่งแบบทดสอบให้ ${emp.full_name}`} onClose={onClose}>
+      {available.length === 0 ? <p>พนักงานคนนี้มีแบบทดสอบครบทุกชุดแล้ว ดูได้ที่ <Link href="/admin/assignments">การส่งแบบทดสอบ</Link></p> : <>
+        <p className="muted small">ปกติระบบส่งให้อัตโนมัติตามอายุงาน ใช้เมนูนี้เมื่อต้องการส่งก่อนกำหนดหรือส่งย้อนหลัง</p>
+        <label className="f"><span>แบบทดสอบ</span>
+          <select value={examId} onChange={(e) => setExamId(e.target.value)}>
+            {available.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
+          </select>
+        </label>
+        <label className="row small"><input type="checkbox" checked={send} onChange={(e) => setSend(e.target.checked)} /> ส่งลิงก์ทาง LINE ทันที {!emp.linked && <span className="pill warn">พนักงานยังไม่ผูก LINE</span>}</label>
+      </>}
+      {msg && <div className={`alert ${msg.ok ? 'ok' : 'warn'}`} style={{ marginTop: 12 }}>{msg.text}</div>}
+      <div className="actions">
+        <button className="btn ghost" onClick={onClose}>ปิด</button>
+        {available.length > 0 && !msg && (
+          <button className="btn" disabled={busy} onClick={async () => {
+            setBusy(true);
+            try {
+              const r = await api('/api/admin/assignments', 'POST', { employee_id: emp.id, exam_id: examId, send });
+              const link = `${window.location.origin}/exam/${r.token}`;
+              setMsg({
+                ok: !send || r.sendResult?.ok,
+                text: <>สร้างแบบทดสอบแล้ว{send && (r.sendResult?.ok ? ' และส่ง LINE เรียบร้อย' : ` แต่ส่ง LINE ไม่สำเร็จ: ${r.sendResult?.error}`)}
+                  <div className="small mono" style={{ marginTop: 6, wordBreak: 'break-all' }}>{link}</div></>,
+              });
+              router.refresh();
+            } catch (e) { setMsg({ ok: false, text: e.message }); }
+            setBusy(false);
+          }}>{busy ? 'กำลังสร้าง…' : 'สร้างแบบทดสอบ'}</button>
+        )}
+      </div>
+    </Modal>
+  );
+}
