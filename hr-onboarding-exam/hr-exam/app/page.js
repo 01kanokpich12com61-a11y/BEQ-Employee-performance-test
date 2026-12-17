@@ -2,7 +2,7 @@ import { getSetting } from '@/lib/db';
 import Home from './Home';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'แบบทดสอบพนักงานใหม่' };
+export const metadata = { title: 'แบบทดสอบพนักงาน' };
 
 export default async function Page() {
   let company = '';
