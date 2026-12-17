@@ -11,7 +11,7 @@ export async function api(url, method = 'POST', data) {
   let j = {};
   try { j = await res.json(); } catch {}
   if (res.status === 401 && url.startsWith('/api/admin')) {
-    window.location.href = '/admin/login';
+    window.location.href = '/?hr=1';
   }
   if (!res.ok || j.ok === false) throw new Error(j.error || `เกิดข้อผิดพลาด (${res.status})`);
   return j;

@@ -1,6 +1,4 @@
-import '@fontsource/line-seed-sans-th/400.css';
-import '@fontsource/line-seed-sans-th/700.css';
-import '@fontsource/line-seed-sans-th/800.css';
+import '@fontsource-variable/noto-sans-thai/wght.css';
 import './globals.css';
 
 export const metadata = {
@@ -8,7 +6,7 @@ export const metadata = {
   description: 'แจ้งเตือนและสอบวัดผลพนักงานตามอายุงาน',
 };
 
-export const viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#0b5e40' };
+export const viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#0a3d2e' };
 
 export default function RootLayout({ children }) {
   return (

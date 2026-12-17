@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Journey from '@/components/Journey';
+import Brand from '@/components/Brand';
 
 const TH = ['ก', 'ข', 'ค', 'ง', 'จ', 'ฉ'];
 
@@ -94,62 +95,63 @@ export default function ExamClient({ token, info, questions, journey }) {
   };
 
   /* ---------------- intro ---------------- */
-  if (phase === 'intro') {
-    return (
-      <div className="xi">
-        <section className="xi-hero">
-          <div className="xi-hero-in">
-            {info.company && <div className="xi-co">{info.company}</div>}
-            <h1 className="xi-hello">สวัสดีคุณ{firstName}</h1>
-            <p className="xi-today">วันนี้เป็นวันที่ <b>{journey.today}</b> ของคุณกับเรา</p>
-            <Journey stops={journey.stops} today={journey.today} />
-          </div>
-        </section>
-        <section className="xi-sheet">
-          <div className="xi-sheet-in">
-            {kicker && <p className="xi-kicker">{kicker}</p>}
-            <h2 className="xi-subject">{subject}</h2>
-            {info.description && <p className="xi-desc">{info.description}</p>}
-            <dl className="xi-facts">
-              <div><dt>จำนวนข้อ</dt><dd>{total} ข้อ<small>เลือกตอบ {info.mcCount}{info.essayCount > 0 && `, เขียนตอบ ${info.essayCount}`}</small></dd></div>
-              <div><dt>เวลา</dt><dd>{info.timeLimit ? `${info.timeLimit} นาที` : 'ไม่จำกัด'}<small>{info.timeLimit ? 'เริ่มนับเมื่อกดเริ่ม' : 'ทำได้ตามสะดวก'}</small></dd></div>
-              <div><dt>ส่งภายใน</dt><dd>{info.due}</dd></div>
-            </dl>
-            <ul className="xi-notes">
-              <li>คำตอบถูกบันทึกในเครื่องตลอด ปิดหน้าแล้วกลับมาทำต่อได้</li>
-              <li>ก่อนส่งจะมีหน้าให้ตรวจทาน ส่งแล้วแก้ไขไม่ได้</li>
-              {info.essayCount > 0 && <li>ข้อเลือกตอบรู้ผลทันที ข้อเขียนตอบฝ่าย HR จะตรวจให้</li>}
-            </ul>
-            <div className="xi-cta">
-              <button className="xbtn primary" onClick={start} disabled={busy}>{busy ? 'กำลังเปิดแบบทดสอบ…' : 'เริ่มทำแบบทดสอบ'}</button>
-            </div>
-          </div>
-        </section>
-      </div>
-    );
-  }
-
-  /* ---------------- done ---------------- */
-  if (phase === 'done') {
+  if (phase === 'intro' || phase === 'done') {
+    const done = phase === 'done';
     const got = Number(result?.mcScore || 0);
     const max = Number(result?.needsGrading ? result?.mcMax : result?.max) || 0;
     return (
-      <div className="xi">
-        <section className="xi-hero done">
-          <div className="xi-hero-in">
-            <h1 className="xi-hello">ส่งด่าน {info.milestone} วันเรียบร้อย</h1>
-            <p className="xi-today">ขอบคุณคุณ{firstName} ที่ตั้งใจทำแบบทดสอบ</p>
-            <Journey stops={journey.stops} today={journey.today} stamp />
-          </div>
-        </section>
-        <section className="xi-sheet">
-          <div className="xi-sheet-in center">
-            <p className="xi-kicker">{result?.needsGrading ? 'คะแนนข้อเลือกตอบ' : 'คะแนนของคุณ'}</p>
-            <div className="xd-score"><b>{fmt(got)}</b><span>จาก {fmt(max)}</span></div>
-            <p className="xi-desc">{result?.needsGrading ? 'ข้อเขียนตอบรอฝ่าย HR ตรวจ ผลรวมจะแจ้งให้ทราบภายหลัง' : 'บันทึกผลเรียบร้อยแล้ว'}</p>
-            <p className="xi-small">ปิดหน้านี้ได้เลย</p>
-          </div>
-        </section>
+      <div className={`hp ${done ? 'hp-done' : ''}`}>
+        <header className="hp-nav">
+          <div className="hp-wrap hp-nav-in"><Brand company={info.company} light /></div>
+        </header>
+        <main className="hp-wrap hp-grid">
+          <section className="hp-intro">
+            {done ? (
+              <>
+                <p className="hp-eyebrow">ส่งคำตอบเรียบร้อย</p>
+                <h1 className="hp-h1">ผ่านด่าน<br />{info.milestone} วันแล้ว</h1>
+                <p className="hp-lead">ขอบคุณคุณ{firstName} ที่ตั้งใจทำแบบทดสอบ ด่านต่อไประบบจะแจ้งทาง LINE</p>
+              </>
+            ) : (
+              <>
+                <p className="hp-eyebrow">วันที่ {journey.today} ของคุณกับเรา</p>
+                <h1 className="hp-h1">สวัสดี<br />คุณ{firstName}</h1>
+                <p className="hp-lead">ถึงด่าน {info.milestone} วันแล้ว ใช้เวลาไม่นาน ตอบตามที่เข้าใจได้เลย</p>
+              </>
+            )}
+            <Journey stops={journey.stops} today={journey.today} stamp={done} />
+          </section>
+
+          <section className="hp-card">
+            {done ? (
+              <div className="center">
+                <p className="hp-label">{result?.needsGrading ? 'คะแนนข้อเลือกตอบ' : 'คะแนนของคุณ'}</p>
+                <div className="xd-score"><b>{fmt(got)}</b><span>/ {fmt(max)}</span></div>
+                <p className="hp-muted">{result?.needsGrading ? 'ข้อเขียนตอบรอฝ่าย HR ตรวจ ผลรวมจะแจ้งให้ทราบภายหลัง' : 'บันทึกผลเรียบร้อยแล้ว'}</p>
+                <a className="xbtn ghost wide" href="/" style={{ marginTop: 18 }}>กลับหน้าแรก</a>
+              </div>
+            ) : (
+              <>
+                {kicker && <p className="hp-label">{kicker}</p>}
+                <h2 className="hp-h2">{subject}</h2>
+                {info.description && <p className="hp-muted">{info.description}</p>}
+                <dl className="xi-facts">
+                  <div><dt>จำนวนข้อ</dt><dd>{total} ข้อ<small>เลือกตอบ {info.mcCount}{info.essayCount > 0 && `, เขียนตอบ ${info.essayCount}`}</small></dd></div>
+                  <div><dt>เวลา</dt><dd>{info.timeLimit ? `${info.timeLimit} นาที` : 'ไม่จำกัด'}<small>{info.timeLimit ? 'เริ่มนับเมื่อกดเริ่ม' : 'ทำได้ตามสะดวก'}</small></dd></div>
+                  <div><dt>ส่งภายใน</dt><dd>{info.due}</dd></div>
+                </dl>
+                <ul className="xi-notes">
+                  <li>คำตอบถูกบันทึกในเครื่องตลอด ปิดหน้าแล้วกลับมาทำต่อได้</li>
+                  <li>ก่อนส่งจะมีหน้าให้ตรวจทาน ส่งแล้วแก้ไขไม่ได้</li>
+                  {info.essayCount > 0 && <li>ข้อเลือกตอบรู้ผลทันที ข้อเขียนตอบฝ่าย HR จะตรวจให้</li>}
+                </ul>
+                <div className="xi-cta">
+                  <button className="xbtn primary wide" onClick={start} disabled={busy}>{busy ? 'กำลังเปิดแบบทดสอบ…' : 'เริ่มทำแบบทดสอบ'}</button>
+                </div>
+              </>
+            )}
+          </section>
+        </main>
       </div>
     );
   }

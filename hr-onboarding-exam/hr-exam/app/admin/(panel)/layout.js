@@ -6,7 +6,7 @@ import Shell from '@/components/Shell';
 export const dynamic = 'force-dynamic';
 
 export default async function PanelLayout({ children }) {
-  if (!(await isAdmin())) redirect('/admin/login');
+  if (!(await isAdmin())) redirect('/?hr=1');
   const [p, company] = await Promise.all([
     one("SELECT count(*)::int n FROM assignments WHERE status='submitted'"),
     getSetting('company_name', ''),
