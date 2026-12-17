@@ -105,7 +105,7 @@ export default function EmployeesClient({ employees, exams }) {
         <Modal title="รหัสผูกบัญชี LINE" onClose={() => setCodeFor(null)}>
           <p>ให้ <b>{codeFor.full_name}</b> เพิ่มเพื่อน LINE OA ของบริษัท แล้วพิมพ์รหัสนี้ในแชต:</p>
           <div style={{ fontSize: 40, fontWeight: 700, letterSpacing: 8, textAlign: 'center', margin: '14px 0', color: 'var(--brand)' }}>{codeFor.link_code}</div>
-          <p className="muted small">หลังผูกบัญชีแล้ว แบบทดสอบที่ค้างอยู่จะถูกส่งให้ทันที</p>
+          <p className="muted small">หลังผูกบัญชีแล้ว แบบทดสอบที่ค้างอยู่จะถูกส่งให้ทันที รหัสนี้ใช้เข้าดูแบบทดสอบที่หน้าแรกของเว็บได้ด้วย (คู่กับรหัสพนักงาน)</p>
           <div className="actions">
             <ActionButton url={`/api/admin/employees/${codeFor.id}`} method="PUT" data={{ action: 'newcode' }} confirm="สร้างรหัสใหม่? รหัสเดิมจะใช้ไม่ได้" onDone={() => setCodeFor(null)}>สร้างรหัสใหม่</ActionButton>
             <button className="btn" onClick={() => setCodeFor(null)}>ปิด</button>
