@@ -12,12 +12,12 @@ export default function Shell({ pendingGrading = 0, company = '', children }) {
     <div className="shell">
       <div className="mtop">
         <button type="button" aria-label="เปิดเมนู" onClick={() => setOpen(true)}>☰</button>
-        <b>{company ? `${company} · ` : ''}HR แบบทดสอบ</b>
+        <b>แบบทดสอบพนักงาน</b>
         {pendingGrading > 0 && <span className="badge" title="รอตรวจ">{pendingGrading}</span>}
       </div>
       <div className={`drawer-bg ${open ? 'open' : ''}`} onClick={() => setOpen(false)} />
       <aside className={`side ${open ? 'open' : ''}`}>
-        <div className="logo">{company || 'ระบบแบบทดสอบพนักงานใหม่'}<small>{company ? 'ระบบแบบทดสอบพนักงานใหม่' : 'HR Onboarding Exam'}</small></div>
+        <div className="logo">แบบทดสอบพนักงาน{company && <small>{company}</small>}</div>
         <Nav pendingGrading={pendingGrading} />
         <div style={{ marginTop: 24, padding: '0 10px' }}><Logout /></div>
       </aside>

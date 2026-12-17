@@ -1,15 +1,14 @@
-import '@fontsource/anuphan/600.css';
-import '@fontsource/anuphan/700.css';
-import '@fontsource/ibm-plex-sans-thai-looped/400.css';
-import '@fontsource/ibm-plex-sans-thai-looped/600.css';
+import '@fontsource/line-seed-sans-th/400.css';
+import '@fontsource/line-seed-sans-th/700.css';
+import '@fontsource/line-seed-sans-th/800.css';
 import './globals.css';
 
 export const metadata = {
-  title: 'ระบบแบบทดสอบพนักงานใหม่ | HR',
+  title: 'แบบทดสอบพนักงาน',
   description: 'แจ้งเตือนและสอบวัดผลพนักงานตามอายุงาน',
 };
 
-export const viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#1d1a5c' };
+export const viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#0b5e40' };
 
 export default function RootLayout({ children }) {
   return (

@@ -2,13 +2,22 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
+const I = {
+  home: <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />,
+  users: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.6-3.4 3.3-5.5 6.5-5.5s5.9 2.1 6.5 5.5" /><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c2 .7 3.2 2.6 3.5 5.2" /></>,
+  book: <><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z" /><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5" /></>,
+  send: <path d="M21 3 3 10.5l7 2.5 2.5 7zM10 13l11-10" />,
+  check: <><path d="M9 11.5 11.5 14 16 9" /><rect x="3.5" y="3.5" width="17" height="17" rx="4" /></>,
+  gear: <><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></>,
+};
+
 const ITEMS = [
-  ['/admin', 'ภาพรวม', '📊'],
-  ['/admin/employees', 'พนักงาน', '👥'],
-  ['/admin/exams', 'คลังข้อสอบ', '📚'],
-  ['/admin/assignments', 'การส่งแบบทดสอบ', '📨'],
-  ['/admin/grading', 'ตรวจข้อสอบ', '✍️'],
-  ['/admin/settings', 'ตั้งค่า / LINE', '⚙️'],
+  ['/admin', 'ภาพรวม', 'home'],
+  ['/admin/employees', 'พนักงาน', 'users'],
+  ['/admin/exams', 'คลังข้อสอบ', 'book'],
+  ['/admin/assignments', 'การส่งแบบทดสอบ', 'send'],
+  ['/admin/grading', 'ตรวจข้อสอบ', 'check'],
+  ['/admin/settings', 'ตั้งค่า / LINE', 'gear'],
 ];
 
 export default function Nav({ pendingGrading = 0 }) {
@@ -19,7 +28,8 @@ export default function Nav({ pendingGrading = 0 }) {
         const on = href === '/admin' ? path === '/admin' : path.startsWith(href);
         return (
           <Link key={href} href={href} className={on ? 'active' : ''}>
-            <span aria-hidden>{icon}</span> {label}
+            <svg className="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{I[icon]}</svg>
+            {label}
             {href === '/admin/grading' && pendingGrading > 0 && <span className="badge">{pendingGrading}</span>}
           </Link>
         );
