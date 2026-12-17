@@ -109,14 +109,14 @@ export default function ExamClient({ token, info, questions, journey }) {
             {done ? (
               <>
                 <p className="hp-eyebrow">ส่งคำตอบเรียบร้อย</p>
-                <h1 className="hp-h1">ผ่านด่าน<br />{info.milestone} วันแล้ว</h1>
-                <p className="hp-lead">ขอบคุณคุณ{firstName} ที่ตั้งใจทำแบบทดสอบ ด่านต่อไประบบจะแจ้งทาง LINE</p>
+                <h1 className="hp-h1">ส่งแบบทดสอบ<br />ด่าน {info.milestone} วันแล้ว</h1>
+                <p className="hp-lead">ขอบคุณคุณ{firstName} ฝ่าย HR จะตรวจและแจ้งผล ด่านต่อไประบบจะส่งให้ทาง LINE</p>
               </>
             ) : (
               <>
                 <p className="hp-eyebrow">วันที่ {journey.today} ของคุณกับเรา</p>
                 <h1 className="hp-h1">สวัสดี<br />คุณ{firstName}</h1>
-                <p className="hp-lead">ถึงด่าน {info.milestone} วันแล้ว ใช้เวลาไม่นาน ตอบตามที่เข้าใจได้เลย</p>
+                <p className="hp-lead">{info.milestone - journey.today === 1 ? `พรุ่งนี้คุณจะครบ ${info.milestone} วัน` : `ด่าน ${info.milestone} วัน`} ทำแบบทดสอบให้เสร็จ{info.dueToday ? 'ภายในวันนี้' : `ภายใน ${info.due}`} ใช้เวลาไม่นาน ตอบตามที่เข้าใจได้เลย</p>
               </>
             )}
             <Journey stops={journey.stops} today={journey.today} stamp={done} />
