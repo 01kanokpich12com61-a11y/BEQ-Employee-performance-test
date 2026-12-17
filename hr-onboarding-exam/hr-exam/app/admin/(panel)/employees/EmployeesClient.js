@@ -3,7 +3,8 @@ import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { api, Modal, ImportBox, ActionButton } from '@/components/ui';
-import { thDate, STATUS_TH } from '@/lib/util';
+import { thDate } from '@/lib/util';
+import Journey, { stopState } from '@/components/Journey';
 
 const EMPTY = { emp_code: '', full_name: '', department: '', position: '', phone: '', email: '', start_date: '' };
 
@@ -53,7 +54,7 @@ export default function EmployeesClient({ employees, exams }) {
         </div>
         <div className="tw">
           <table className="t resp">
-            <thead><tr><th>ชื่อ-นามสกุล / รหัส</th><th>แผนก / ตำแหน่ง</th><th>เริ่มงาน</th><th>LINE</th><th>ความคืบหน้าแบบทดสอบ</th><th></th></tr></thead>
+            <thead><tr><th>ชื่อ-นามสกุล / รหัส</th><th>แผนก / ตำแหน่ง</th><th>เริ่มงาน</th><th>LINE</th><th>เส้นทาง 120 วัน</th><th></th></tr></thead>
             <tbody>
               {list.length === 0 && <tr><td colSpan={6} className="empty">ไม่พบพนักงาน</td></tr>}
               {list.map((e) => (
@@ -66,15 +67,8 @@ export default function EmployeesClient({ employees, exams }) {
                       ? <span className="pill ok" title={e.line_display_name || ''}>ผูกแล้ว</span>
                       : <button className="btn ghost sm" onClick={() => setCodeFor(e)}>รหัส {e.link_code}</button>}
                   </td>
-                  <td data-label="แบบทดสอบ">
-                    <div className="chips">
-                      {exams.map((x) => {
-                        const a = e.asg[x.id];
-                        const cls = !a ? (e.days >= x.milestone_day ? 'pending' : '') : a.status === 'graded' ? (a.passed ? 'graded' : 'fail') : a.status;
-                        const title = a ? `${x.title}: ${STATUS_TH[a.status]}${a.score ? ' ' + a.score : ''}` : `${x.title}: ยังไม่ถึงกำหนด/ยังไม่สร้าง`;
-                        return <span key={x.id} className={`chip ${cls}`} title={title}>{x.milestone_day}{a?.status === 'graded' ? (a.passed ? ' ✓' : ' ✗') : ''}</span>;
-                      })}
-                    </div>
+                  <td data-label="เส้นทาง">
+                    <Journey size="sm" today={e.days} stops={exams.map((x) => ({ day: x.milestone_day, state: stopState(e.asg[x.id], x.milestone_day, e.days) }))} />
                   </td>
                   <td className="nowrap">
                     <button className="btn ghost sm" onClick={() => setEdit({ ...e })}>แก้ไข</button>{' '}
@@ -86,7 +80,7 @@ export default function EmployeesClient({ employees, exams }) {
           </table>
         </div>
         <p className="muted small" style={{ marginBottom: 0 }}>
-          ช่องตัวเลข = แบบทดสอบตามอายุงาน (วัน) · สีฟ้า = ส่งแล้ว/กำลังทำ · ส้ม = รอตรวจ · เขียว ✓ = ผ่าน · แดง ✗ = ไม่ผ่าน · เส้นประ = ถึงกำหนดแล้วแต่ยังไม่ได้สร้าง
+          <span className="lg-dot passed" />ผ่าน <span className="lg-dot failed" />ไม่ผ่าน <span className="lg-dot waiting" />รอ HR ตรวจ <span className="lg-dot open" />ส่งแล้ว รอพนักงานทำ <span className="lg-dot missed" />เลยกำหนด ไม่ได้ทำ <span className="lg-dot" />ยังไม่ถึง
         </p>
       </div>
 

@@ -1,9 +1,15 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Journey from '@/components/Journey';
 
 const TH = ['ก', 'ข', 'ค', 'ง', 'จ', 'ฉ'];
 
-export default function ExamClient({ token, info, questions }) {
+function splitTitle(t) {
+  const i = t.indexOf(':');
+  return i > 0 ? [t.slice(0, i).trim(), t.slice(i + 1).trim()] : ['', t];
+}
+
+export default function ExamClient({ token, info, questions, journey }) {
   const key = `exam-draft-${token}`;
   const [phase, setPhase] = useState(info.startedAt ? 'doing' : 'intro');
   const [answers, setAnswers] = useState({});
@@ -14,11 +20,12 @@ export default function ExamClient({ token, info, questions }) {
   const [err, setErr] = useState('');
   const [review, setReview] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
-  const [saved, setSaved] = useState(false);
   const [result, setResult] = useState(null);
   const submitted = useRef(false);
   const total = questions.length;
   const q = questions[idx];
+  const [kicker, subject] = splitTitle(info.title);
+  const firstName = info.name.replace(/^\[TEST\]\s*/, '').split(/\s+/)[0];
 
   useEffect(() => {
     try {
@@ -28,9 +35,7 @@ export default function ExamClient({ token, info, questions }) {
   }, [key, total]);
   useEffect(() => {
     if (phase !== 'doing') return;
-    try { localStorage.setItem(key, JSON.stringify({ answers, idx })); setSaved(true); } catch {}
-    const t = setTimeout(() => setSaved(false), 1200);
-    return () => clearTimeout(t);
+    try { localStorage.setItem(key, JSON.stringify({ answers, idx })); } catch {}
   }, [key, answers, idx, phase]);
 
   const isAnswered = useCallback((qq) => answers[qq.id] !== undefined && String(answers[qq.id]).trim() !== '', [answers]);
@@ -52,7 +57,7 @@ export default function ExamClient({ token, info, questions }) {
       setResult(j); setReview(false); setPhase('done'); window.scrollTo(0, 0);
     } catch (e) {
       submitted.current = false;
-      setErr(e.message + ' — กรุณาตรวจสอบอินเทอร์เน็ตแล้วกดส่งอีกครั้ง');
+      setErr(`${e.message} ตรวจสอบอินเทอร์เน็ตแล้วกดส่งอีกครั้ง คำตอบของคุณยังอยู่ครบ`);
     }
     setBusy(false);
   }, [answers, token, key]);
@@ -67,9 +72,8 @@ export default function ExamClient({ token, info, questions }) {
   const go = useCallback((i) => { setIdx(Math.max(0, Math.min(total - 1, i))); setNavOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }, [total]);
   const choose = useCallback((id, v) => setAnswers((a) => ({ ...a, [id]: v })), []);
 
-  // Keyboard shortcuts on desktop: 1-6 choose, arrows move, Enter = next
   useEffect(() => {
-    if (phase !== 'doing' || review) return;
+    if (phase !== 'doing' || review || navOpen) return;
     const onKey = (e) => {
       if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT' || e.metaKey || e.ctrlKey || e.altKey) return;
       if (q?.type === 'mc' && /^[1-6]$/.test(e.key)) {
@@ -80,7 +84,7 @@ export default function ExamClient({ token, info, questions }) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [phase, review, q, idx, total, go, choose]);
+  }, [phase, review, navOpen, q, idx, total, go, choose]);
 
   const start = async () => {
     setBusy(true);
@@ -92,25 +96,35 @@ export default function ExamClient({ token, info, questions }) {
   /* ---------------- intro ---------------- */
   if (phase === 'intro') {
     return (
-      <div className="ex-page">
-        <div className="ex-intro">
-          <div className="ex-brand">{info.company || 'ฝ่ายบุคคล'}</div>
-          <div className="ex-badge">อายุงาน {info.milestone} วัน</div>
-          <h1 className="ex-title">{info.title}</h1>
-          <p className="ex-hello">สวัสดีคุณ<b>{info.name}</b> <span className="muted">({info.code})</span></p>
-          {info.description && <p className="ex-desc">{info.description}</p>}
-          <div className="ex-facts">
-            <div><span className="ex-ico">📝</span><b>{total} ข้อ</b><small>ปรนัย {info.mcCount}{info.essayCount > 0 && ` · อัตนัย ${info.essayCount}`}</small></div>
-            <div><span className="ex-ico">⏱</span><b>{info.timeLimit ? `${info.timeLimit} นาที` : 'ไม่จำกัดเวลา'}</b><small>{info.timeLimit ? 'นับจากกดเริ่ม' : 'ทำตามสะดวก'}</small></div>
-            <div><span className="ex-ico">📅</span><b>{info.due}</b><small>ทำให้เสร็จภายใน</small></div>
+      <div className="xi">
+        <section className="xi-hero">
+          <div className="xi-hero-in">
+            {info.company && <div className="xi-co">{info.company}</div>}
+            <h1 className="xi-hello">สวัสดีคุณ{firstName}</h1>
+            <p className="xi-today">วันนี้เป็นวันที่ <b>{journey.today}</b> ของคุณกับเรา</p>
+            <Journey stops={journey.stops} today={journey.today} />
           </div>
-          <ul className="ex-rules">
-            <li>ระบบบันทึกคำตอบในเครื่องให้อัตโนมัติ ปิดแล้วกลับมาทำต่อได้</li>
-            <li>ส่งคำตอบได้ครั้งเดียว ก่อนส่งจะมีหน้าให้ตรวจทาน</li>
-            {info.essayCount > 0 && <li>ข้อปรนัยตรวจทันที ข้ออัตนัยฝ่าย HR จะตรวจภายหลัง</li>}
-          </ul>
-          <button className="btn lg block" onClick={start} disabled={busy}>{busy ? 'กำลังเริ่ม…' : 'เริ่มทำแบบทดสอบ →'}</button>
-        </div>
+        </section>
+        <section className="xi-sheet">
+          <div className="xi-sheet-in">
+            {kicker && <p className="xi-kicker">{kicker}</p>}
+            <h2 className="xi-subject">{subject}</h2>
+            {info.description && <p className="xi-desc">{info.description}</p>}
+            <dl className="xi-facts">
+              <div><dt>จำนวนข้อ</dt><dd>{total} ข้อ<small>เลือกตอบ {info.mcCount}{info.essayCount > 0 && `, เขียนตอบ ${info.essayCount}`}</small></dd></div>
+              <div><dt>เวลา</dt><dd>{info.timeLimit ? `${info.timeLimit} นาที` : 'ไม่จำกัด'}<small>{info.timeLimit ? 'เริ่มนับเมื่อกดเริ่ม' : 'ทำได้ตามสะดวก'}</small></dd></div>
+              <div><dt>ส่งภายใน</dt><dd>{info.due}</dd></div>
+            </dl>
+            <ul className="xi-notes">
+              <li>คำตอบถูกบันทึกในเครื่องตลอด ปิดหน้าแล้วกลับมาทำต่อได้</li>
+              <li>ก่อนส่งจะมีหน้าให้ตรวจทาน ส่งแล้วแก้ไขไม่ได้</li>
+              {info.essayCount > 0 && <li>ข้อเลือกตอบรู้ผลทันที ข้อเขียนตอบฝ่าย HR จะตรวจให้</li>}
+            </ul>
+            <div className="xi-cta">
+              <button className="xbtn primary" onClick={start} disabled={busy}>{busy ? 'กำลังเปิดแบบทดสอบ…' : 'เริ่มทำแบบทดสอบ'}</button>
+            </div>
+          </div>
+        </section>
       </div>
     );
   }
@@ -119,15 +133,23 @@ export default function ExamClient({ token, info, questions }) {
   if (phase === 'done') {
     const got = Number(result?.mcScore || 0);
     const max = Number(result?.needsGrading ? result?.mcMax : result?.max) || 0;
-    const pct = max ? Math.round((got / max) * 100) : 0;
     return (
-      <div className="ex-page">
-        <div className="ex-intro center">
-          <div className="ring" style={{ '--p': pct }}><div><b>{fmt(got)}</b><span>/ {fmt(max)}</span></div></div>
-          <h1 className="ex-title" style={{ marginTop: 18 }}>ส่งคำตอบเรียบร้อย 🎉</h1>
-          <p className="muted">{result?.needsGrading ? 'นี่คือคะแนนส่วนปรนัย ข้ออัตนัยฝ่าย HR จะตรวจและแจ้งผลภายหลัง' : 'ขอบคุณที่ทำแบบทดสอบ'}</p>
-          <p className="muted small">ปิดหน้านี้ได้เลย</p>
-        </div>
+      <div className="xi">
+        <section className="xi-hero done">
+          <div className="xi-hero-in">
+            <h1 className="xi-hello">ส่งด่าน {info.milestone} วันเรียบร้อย</h1>
+            <p className="xi-today">ขอบคุณคุณ{firstName} ที่ตั้งใจทำแบบทดสอบ</p>
+            <Journey stops={journey.stops} today={journey.today} stamp />
+          </div>
+        </section>
+        <section className="xi-sheet">
+          <div className="xi-sheet-in center">
+            <p className="xi-kicker">{result?.needsGrading ? 'คะแนนข้อเลือกตอบ' : 'คะแนนของคุณ'}</p>
+            <div className="xd-score"><b>{fmt(got)}</b><span>จาก {fmt(max)}</span></div>
+            <p className="xi-desc">{result?.needsGrading ? 'ข้อเขียนตอบรอฝ่าย HR ตรวจ ผลรวมจะแจ้งให้ทราบภายหลัง' : 'บันทึกผลเรียบร้อยแล้ว'}</p>
+            <p className="xi-small">ปิดหน้านี้ได้เลย</p>
+          </div>
+        </section>
       </div>
     );
   }
@@ -137,102 +159,101 @@ export default function ExamClient({ token, info, questions }) {
   const ss = left !== null ? Math.floor((left % 60000) / 1000) : 0;
   const last = idx === total - 1;
 
-  const Navigator = (
-    <div className="qnav">
-      <div className="qnav-head"><b>ข้อสอบทั้งหมด</b><span className="muted small">ตอบแล้ว {doneCount}/{total}</span>{navOpen && <button type="button" className="btn ghost sm" onClick={() => setNavOpen(false)} aria-label="ปิด">✕</button>}</div>
-      <div className="qnav-grid">
+  const Grid = (
+    <div className="xg">
+      <div className="xg-head">
+        <b>ไปยังข้อ</b>
+        <span>ตอบแล้ว {doneCount} จาก {total}</span>
+      </div>
+      <div className="xg-grid">
         {questions.map((qq, i) => (
           <button key={qq.id} type="button" onClick={() => go(i)}
-            className={`qn-btn ${isAnswered(qq) ? 'done' : ''} ${i === idx ? 'cur' : ''} ${qq.type === 'essay' ? 'essay' : ''}`}
-            aria-label={`ข้อ ${i + 1}${isAnswered(qq) ? ' ตอบแล้ว' : ''}`}>{i + 1}</button>
+            className={`xg-n ${isAnswered(qq) ? 'done' : ''} ${i === idx ? 'cur' : ''} ${qq.type === 'essay' ? 'essay' : ''}`}
+            aria-label={`ข้อ ${i + 1}${isAnswered(qq) ? ' ตอบแล้ว' : ' ยังไม่ตอบ'}`}>{i + 1}</button>
         ))}
       </div>
-      <div className="qnav-legend small muted"><span className="dot done" /> ตอบแล้ว <span className="dot" /> ยังไม่ตอบ <span className="dot essay" /> อัตนัย</div>
-      <button type="button" className="btn block" style={{ marginTop: 12 }} onClick={() => { setNavOpen(false); setReview(true); }}>ตรวจทานและส่งคำตอบ</button>
-      <div className="kbd-hint small muted">คีย์ลัด: <kbd>1</kbd>–<kbd>4</kbd> เลือกคำตอบ · <kbd>←</kbd><kbd>→</kbd> เปลี่ยนข้อ</div>
+      <p className="xg-legend"><i className="done" />ตอบแล้ว <i />ยังไม่ตอบ <i className="essay" />เขียนตอบ</p>
+      <button type="button" className="xbtn primary wide" onClick={() => { setNavOpen(false); setReview(true); }}>ตรวจทานและส่ง</button>
+      <p className="xg-keys">ใช้แป้น 1–4 เลือกคำตอบ และ ← → เปลี่ยนข้อ</p>
     </div>
   );
 
   return (
-    <div className="ex-doing">
-      <header className="ex-top">
-        <div className="ex-top-in">
-          <div className="ex-top-title">
-            <span className="ex-top-name">{info.title}</span>
-            <span className="ex-top-sub">{info.name}</span>
-          </div>
-          {left !== null && <span className={`chip-timer ${left < 60000 ? 'low' : ''}`}>⏱ {mm}:{String(ss).padStart(2, '0')}</span>}
-          <span className={`save-dot ${saved ? 'on' : ''}`} title="บันทึกอัตโนมัติ">✓ บันทึกแล้ว</span>
-          <button type="button" className="btn ghost sm nav-toggle" onClick={() => setNavOpen(true)}>☰ {doneCount}/{total}</button>
+    <div className="xq">
+      <header className="xq-top">
+        <div className="xq-top-in">
+          <button type="button" className="xq-count" onClick={() => setNavOpen(true)} aria-label="ดูทุกข้อ">
+            ข้อ <b>{idx + 1}</b> จาก {total}
+            <span className="xq-caret" aria-hidden>▾</span>
+          </button>
+          <span className="xq-subject">{subject}</span>
+          {left !== null && <span className={`xq-timer ${left < 60000 ? 'low' : ''}`} aria-label="เวลาที่เหลือ">{mm}:{String(ss).padStart(2, '0')}</span>}
         </div>
-        <div className="ex-progress"><div style={{ width: `${(doneCount / total) * 100}%` }} /></div>
+        <div className="xq-seg" aria-hidden>
+          {questions.map((qq, i) => <span key={qq.id} className={`${isAnswered(qq) ? 'done' : ''} ${i === idx ? 'cur' : ''}`} />)}
+        </div>
       </header>
 
-      <div className="ex-layout">
-        <main className="ex-main">
-          <div className="ex-card" key={q.id}>
-            <div className="ex-qmeta">
-              <span className="ex-qnum">ข้อ {idx + 1}<span className="muted"> / {total}</span></span>
-              <span className={`pill ${q.type === 'mc' ? 'sent' : 'submitted'}`}>{q.type === 'mc' ? 'ปรนัย' : 'อัตนัย'} · {q.points} คะแนน</span>
+      <div className="xq-layout">
+        <main className="xq-main" key={q.id}>
+          <p className="xq-type">{q.type === 'mc' ? 'เลือกคำตอบที่ถูกที่สุด' : 'เขียนตอบ'}<span>{q.points} คะแนน</span></p>
+          <h2 className="xq-body">{q.body}</h2>
+          {q.type === 'mc' ? (
+            <div className="xq-choices" role="radiogroup" aria-label={`ตัวเลือกข้อ ${idx + 1}`}>
+              {q.choices.map((c, j) => {
+                const on = answers[q.id] === j;
+                return (
+                  <button key={j} type="button" role="radio" aria-checked={on} className={`xq-choice ${on ? 'on' : ''}`} onClick={() => choose(q.id, j)}>
+                    <span className="xq-letter">{TH[j]}</span>
+                    <span className="xq-ctext">{c}</span>
+                  </button>
+                );
+              })}
             </div>
-            <div className="ex-qbody">{q.body}</div>
-            {q.type === 'mc' ? (
-              <div className="ex-choices" role="radiogroup">
-                {q.choices.map((c, j) => {
-                  const on = answers[q.id] === j;
-                  return (
-                    <button key={j} type="button" role="radio" aria-checked={on} className={`ex-choice ${on ? 'on' : ''}`} onClick={() => choose(q.id, j)}>
-                      <span className="ex-letter">{on ? '✓' : TH[j]}</span>
-                      <span className="ex-ctext">{c}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            ) : (
-              <>
-                <textarea className="ex-essay" rows={8} value={answers[q.id] || ''} onChange={(e) => choose(q.id, e.target.value)} placeholder="พิมพ์คำตอบของคุณที่นี่…" />
-                <div className="small muted right">{(answers[q.id] || '').length} ตัวอักษร</div>
-              </>
-            )}
-          </div>
+          ) : (
+            <div className="xq-essay">
+              <textarea rows={9} value={answers[q.id] || ''} onChange={(e) => choose(q.id, e.target.value)} placeholder="พิมพ์คำตอบของคุณ" aria-label={`คำตอบข้อ ${idx + 1}`} />
+              <span>{(answers[q.id] || '').length} ตัวอักษร</span>
+            </div>
+          )}
         </main>
-        <aside className="ex-side">{Navigator}</aside>
+        <aside className="xq-side">{Grid}</aside>
       </div>
 
-      <footer className="ex-bottom">
-        <div className="ex-bottom-in">
-          <button type="button" className="btn ghost" onClick={() => go(idx - 1)} disabled={idx === 0}>← ก่อนหน้า</button>
-          <span className="ex-step muted small">{idx + 1} / {total}</span>
-          {last
-            ? <button type="button" className="btn" onClick={() => setReview(true)}>ตรวจทานและส่ง</button>
-            : <button type="button" className="btn" onClick={() => go(idx + 1)}>ถัดไป →</button>}
+      <footer className="xq-bar">
+        <div className="xq-bar-in">
+          <div className="xq-bar-btns">
+            <button type="button" className="xbtn ghost" onClick={() => go(idx - 1)} disabled={idx === 0}>ก่อนหน้า</button>
+            {last
+              ? <button type="button" className="xbtn primary" onClick={() => setReview(true)}>ตรวจทานและส่ง</button>
+              : <button type="button" className="xbtn primary" onClick={() => go(idx + 1)}>{isAnswered(q) ? 'ข้อถัดไป' : 'ข้ามไปข้อถัดไป'}</button>}
+          </div>
         </div>
       </footer>
 
       {navOpen && (
-        <div className="sheet-bg" onMouseDown={(e) => e.target === e.currentTarget && setNavOpen(false)}>
-          <div className="sheet">{Navigator}</div>
+        <div className="xs-bg" onMouseDown={(e) => e.target === e.currentTarget && setNavOpen(false)}>
+          <div className="xs" role="dialog" aria-label="ไปยังข้อ">
+            <button type="button" className="xs-x" onClick={() => setNavOpen(false)} aria-label="ปิด">✕</button>
+            {Grid}
+          </div>
         </div>
       )}
 
       {review && (
-        <div className="sheet-bg" onMouseDown={(e) => e.target === e.currentTarget && !busy && setReview(false)}>
-          <div className="sheet">
-            <h2 style={{ marginBottom: 6 }}>ตรวจทานก่อนส่ง</h2>
-            <p className="muted" style={{ marginTop: 0 }}>ตอบแล้ว <b style={{ color: 'var(--ink)' }}>{doneCount}</b> จาก {total} ข้อ</p>
-            {missing.length > 0 ? (
-              <div className="alert warn">
-                ยังไม่ได้ตอบ {missing.length} ข้อ:
-                <div className="row" style={{ marginTop: 8, gap: 6 }}>
-                  {missing.map((i) => <button key={i} type="button" className="qn-btn" onClick={() => { setReview(false); go(i); }}>{i + 1}</button>)}
-                </div>
+        <div className="xs-bg" onMouseDown={(e) => e.target === e.currentTarget && !busy && setReview(false)}>
+          <div className="xs" role="dialog" aria-label="ตรวจทานก่อนส่ง">
+            <h2 className="xs-h">{missing.length ? `ยังเหลือ ${missing.length} ข้อที่ยังไม่ได้ตอบ` : 'ตอบครบทุกข้อแล้ว'}</h2>
+            <p className="xs-p">{missing.length ? 'แตะเลขข้อเพื่อกลับไปตอบ หรือส่งตามนี้ก็ได้ ข้อที่ไม่ได้ตอบจะได้ 0 คะแนน' : 'ส่งแล้วจะแก้ไขคำตอบไม่ได้ ตรวจทานให้เรียบร้อยก่อนนะ'}</p>
+            {missing.length > 0 && (
+              <div className="xg-grid" style={{ marginBottom: 18 }}>
+                {missing.map((i) => <button key={i} type="button" className="xg-n" onClick={() => { setReview(false); go(i); }}>{i + 1}</button>)}
               </div>
-            ) : <div className="alert ok">ตอบครบทุกข้อแล้ว 👍</div>}
-            <p className="small muted">เมื่อส่งแล้วจะแก้ไขคำตอบไม่ได้</p>
-            {err && <div className="alert bad">{err}</div>}
-            <div className="row" style={{ justifyContent: 'flex-end' }}>
-              <button type="button" className="btn ghost" onClick={() => setReview(false)} disabled={busy}>กลับไปแก้ไข</button>
-              <button type="button" className="btn" onClick={submit} disabled={busy}>{busy ? 'กำลังส่ง…' : missing.length ? 'ส่งเลย' : 'ยืนยันส่งคำตอบ'}</button>
+            )}
+            {err && <div className="xs-err">{err}</div>}
+            <div className="xs-actions">
+              <button type="button" className="xbtn ghost" onClick={() => setReview(false)} disabled={busy}>กลับไปแก้ไข</button>
+              <button type="button" className="xbtn primary" onClick={submit} disabled={busy}>{busy ? 'กำลังส่ง…' : 'ส่งคำตอบ'}</button>
             </div>
           </div>
         </div>
