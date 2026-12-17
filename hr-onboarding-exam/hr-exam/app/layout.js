@@ -1,9 +1,7 @@
-import '@fontsource/ibm-plex-sans-thai/400.css';
-import '@fontsource/ibm-plex-sans-thai/500.css';
-import '@fontsource/ibm-plex-sans-thai/600.css';
-import '@fontsource/bai-jamjuree/300.css';
-import '@fontsource/bai-jamjuree/500.css';
-import '@fontsource/bai-jamjuree/600.css';
+import '@fontsource/prompt/300.css';
+import '@fontsource/prompt/400.css';
+import '@fontsource/prompt/500.css';
+import '@fontsource/prompt/600.css';
 import './globals.css';
 
 export const metadata = {

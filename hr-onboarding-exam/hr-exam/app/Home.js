@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import DayRuler from '@/components/DayRuler';
+import StopChips from '@/components/StopChips';
 import Brand from '@/components/Brand';
 import SecretInput from '@/components/SecretInput';
 
@@ -71,7 +71,7 @@ export default function Home({ company }) {
               <p className="hp-lead">ช่วงทดลองงานมีแบบทดสอบ 6 ด่าน ระบบส่งให้ทาง LINE ก่อนถึงแต่ละด่าน 1 วัน ทำให้เสร็จในวันนั้น แล้วฝ่าย HR จะตรวจและรายงานผลต่อผู้บริหาร</p>
             </>
           )}
-          <div className="hp-ruler-in"><DayRuler stops={me ? me.stops : PREVIEW} today={me ? me.today : 0} /></div>
+          <StopChips stops={me ? me.stops : PREVIEW} today={me ? me.today : 0} />
         </section>
 
         <section className="hp-card">
@@ -131,29 +131,7 @@ export default function Home({ company }) {
         </section>
       </main>
 
-      <section className="hp-wrap hp-ruler hp-ruler-out" aria-label="เส้นทางทดลองงาน">
-        <DayRuler stops={me ? me.stops : PREVIEW} today={me ? me.today : 0} />
-      </section>
 
-      {!me && (
-        <section className="hp-wrap hp-how" aria-label="ขั้นตอน">
-          <h2 className="hp-how-h">ทำงานอย่างไร</h2>
-          <ol className="hp-steps">
-            <li>
-              <span className="hp-step-n">วันแรก</span>
-              <div><b>ผูก LINE ครั้งเดียว</b><p>เพิ่มเพื่อน LINE ของบริษัท แล้วพิมพ์รหัสส่วนตัว 6 หลักที่ได้จาก HR</p></div>
-            </li>
-            <li>
-              <span className="hp-step-n">ก่อนครบ 1 วัน</span>
-              <div><b>ได้ลิงก์แบบทดสอบ</b><p>ลิงก์ส่งมาทาง LINE ตอน 8 โมงเช้า แตะเปิดแล้วทำให้เสร็จภายในวันนั้น</p></div>
-            </li>
-            <li>
-              <span className="hp-step-n">วันครบด่าน</span>
-              <div><b>HR ตรวจและรายงานผล</b><p>ฝ่าย HR ตรวจคำตอบ แล้วรายงานผลต่อผู้บริหาร</p></div>
-            </li>
-          </ol>
-        </section>
-      )}
 
       <footer className="hp-wrap hp-footer">
         <span>{company || 'แบบทดสอบพนักงาน'}</span>
