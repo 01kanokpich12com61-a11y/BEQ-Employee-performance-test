@@ -785,3 +785,7 @@ body { font-family: var(--text); font-weight: 400; letter-spacing: 0; }
   .sc-i { justify-content: center; flex-wrap: wrap; row-gap: 4px; border-radius: 18px; }
   .sc-i small { margin-left: 0; flex-basis: 100%; text-align: center; }
 }
+@media (min-width: 901px) and (max-width: 1250px) {
+  .sc { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 440px; }
+  .sc-i { justify-content: center; }
+}
