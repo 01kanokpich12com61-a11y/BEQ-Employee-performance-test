@@ -35,7 +35,7 @@ export default function ExamClient({ exam, questions }) {
       </div>
 
       <div className="grid g4" style={{ marginBottom: 16 }}>
-        <div className="stat"><div className="n">{exam.milestone_day} วัน</div><div className="l">ส่งก่อนครบ {exam.send_before_days} วัน · ต้องส่งคำตอบก่อนครบ {exam.due_before_days} วัน · รายงานผู้บริหารวันที่ครบ</div></div>
+        <div className="stat"><div className="n">{exam.milestone_day} วัน</div><div className="l">ส่งก่อนครบ {exam.send_before_days} วัน{exam.send_before_days === exam.due_before_days ? ' ทำให้เสร็จในวันนั้น' : `, ส่งคำตอบก่อนครบ ${exam.due_before_days} วัน`} และรายงานผู้บริหารวันที่ครบ</div></div>
         <div className={`stat ${mc < exam.mc_count ? 'hl' : ''}`}><div className="n">{mc} <span className="muted" style={{ fontSize: 15 }}>/ สุ่ม {exam.mc_count}</span></div><div className="l">ข้อปรนัยในคลัง (ตรวจอัตโนมัติ)</div></div>
         <div className={`stat ${es < exam.essay_count ? 'hl' : ''}`}><div className="n">{es} <span className="muted" style={{ fontSize: 15 }}>/ สุ่ม {exam.essay_count}</span></div><div className="l">ข้ออัตนัยในคลัง (HR ตรวจ)</div></div>
         <div className="stat"><div className="n">{exam.pass_percent}%</div><div className="l">เกณฑ์ผ่าน{exam.time_limit_min ? ` · จำกัดเวลา ${exam.time_limit_min} นาที` : ' · ไม่จำกัดเวลา'}</div></div>
@@ -203,7 +203,7 @@ function Timeline({ milestone, send, due }) {
   if (!Number.isFinite(send) || !Number.isFinite(due)) return null;
   return (
     <div className="alert info small">
-      ตัวอย่าง: เริ่มงาน 26 ต.ค. → ส่งแบบทดสอบ <b>{f(milestone - send)}</b> → ต้องส่งคำตอบภายใน <b>{f(milestone - due)}</b> → HR ตรวจ → รายงานผู้บริหาร <b>{f(milestone)}</b> (ครบ {milestone} วัน)
+      ตัวอย่าง: เริ่มงาน 26 ต.ค. → ส่งแบบทดสอบเช้า <b>{f(milestone - send)}</b> → {send === due ? <>ต้องทำให้เสร็จ<b>ในวันเดียวกัน</b></> : <>ต้องส่งคำตอบภายใน <b>{f(milestone - due)}</b></>} → HR ตรวจ → รายงานผู้บริหารเช้า <b>{f(milestone)}</b> (ครบ {milestone} วัน)
     </div>
   );
 }

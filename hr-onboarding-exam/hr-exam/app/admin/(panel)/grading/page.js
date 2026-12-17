@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function GradingPage() {
   const [queue, done] = await Promise.all([
-    q(`SELECT a.*, e.full_name, e.emp_code, e.department, x.title,
+    q(`SELECT a.*, e.full_name, e.emp_code, e.department, x.title, ((a.submitted_at AT TIME ZONE 'Asia/Bangkok')::date > a.due_date) AS late,
               (SELECT count(*)::int FROM answers an WHERE an.assignment_id=a.id AND an.essay_text IS NOT NULL AND an.score IS NULL) todo
          FROM assignments a JOIN employees e ON e.id=a.employee_id JOIN exams x ON x.id=a.exam_id
         WHERE a.status='submitted' ORDER BY a.submitted_at`),
@@ -24,7 +24,7 @@ export default async function GradingPage() {
             <tbody>{queue.map((a) => (
               <tr key={a.id}>
                 <td className="cell-main">{a.full_name}<div className="muted small" style={{ fontWeight: 400 }}>{a.emp_code} · {a.department || '-'}</div></td>
-                <td data-label="ส่งเมื่อ" className="small nowrap">{thDateTime(a.submitted_at)}</td>
+                <td data-label="ส่งเมื่อ" className="small nowrap">{thDateTime(a.submitted_at)}{a.late && <> <span className="pill warn">ส่งช้า</span></>}</td>
                 <td data-label="ชุด" className="small">{a.title}</td>
                 <td data-label="ปรนัย">{fmtScore(a.mc_score)}/{fmtScore(a.mc_max)}</td>
                 <td data-label="อัตนัยรอตรวจ">{a.todo} ข้อ</td>

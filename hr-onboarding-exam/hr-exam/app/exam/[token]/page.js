@@ -1,6 +1,6 @@
 import { loadByToken } from '@/lib/exam';
 import { getSetting, q } from '@/lib/db';
-import { thDate, thDateTime } from '@/lib/util';
+import { thDate, thDateTime, bkkToday } from '@/lib/util';
 import { stopState } from '@/components/Journey';
 import ExamClient from './ExamClient';
 
@@ -54,7 +54,7 @@ export default async function ExamPage({ params }) {
       journey={{ stops, today }}
       info={{
         company, title: a.title, description: a.description, name: a.full_name, code: a.emp_code, milestone: a.milestone_day,
-        due: thDate(a.due), timeLimit: a.time_limit_min, startedAt: a.started_at ? new Date(a.started_at).toISOString() : null,
+        due: thDate(a.due), dueToday: a.due === bkkToday(), overdue: a.due < bkkToday(), timeLimit: a.time_limit_min, startedAt: a.started_at ? new Date(a.started_at).toISOString() : null,
         mcCount: questions.filter((x) => x.type === 'mc').length, essayCount: questions.filter((x) => x.type === 'essay').length,
       }}
       questions={questions}

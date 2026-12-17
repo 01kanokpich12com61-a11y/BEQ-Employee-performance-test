@@ -44,6 +44,7 @@ export default async function ReportPage({ params }) {
                 </div>
                 <div className="rp-res">
                   {(p.state === 'passed' || p.state === 'failed') && <span className="rp-score">{fmtScore(p.total_score)}<small>/{fmtScore(p.max_score)}</small></span>}
+                  {p.late && <span className="hm-st wait">ส่งช้า</span>}
                   <span className={`hm-st ${cls}`}>{label}{p.pct !== null && (p.state === 'passed' || p.state === 'failed') ? ` ${p.pct}%` : ''}</span>
                 </div>
               </div>

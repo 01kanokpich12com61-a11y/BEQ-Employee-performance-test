@@ -41,9 +41,9 @@ export async function createAssignment(employeeId, examId) {
 
   const row = await one(
     // Deadline = a few days before the milestone, so HR can grade and report to management on the milestone day.
-    // If the employee was added late, give at least until tomorrow.
+    // If the employee was added late, the deadline is today.
     `INSERT INTO assignments (employee_id, exam_id, milestone_day, token, layout, set_signature, due_date)
-     SELECT $1,$2,$3,$4,$5,$6, GREATEST(e.start_date + ($3::int - $7::int), (now() AT TIME ZONE 'Asia/Bangkok')::date + 1)
+     SELECT $1,$2,$3,$4,$5,$6, GREATEST(e.start_date + ($3::int - $7::int), (now() AT TIME ZONE 'Asia/Bangkok')::date)
        FROM employees e WHERE e.id=$1
      ON CONFLICT (employee_id, exam_id) DO NOTHING RETURNING *`,
     [employeeId, examId, exam.milestone_day, randomToken(), JSON.stringify(layout), sig, exam.due_before_days]
@@ -286,10 +286,10 @@ export async function notifyResult(assignmentId) {
 
 /**
  * Daily job (08:00):
- *  1. send each exam `send_before_days` before its milestone (deadline `due_before_days` before it)
- *  2. retry unsent, remind the day before the deadline
- *  3. warn HR the day before a milestone if answers still need grading
- *  4. on the milestone day, send the results report to management (CEO/COO)
+ *  1. send each exam `send_before_days` before its milestone (default: the day before, to be done that same day)
+ *  2. retry unsent
+ *  3. on the milestone day, send the results report to management (CEO/COO)
+ * The afternoon job (runAfternoon) reminds employees who haven't submitted and warns HR about tomorrow's reports.
  * graceDays: how many days after a milestone an exam is still created automatically for late-added staff.
  */
 export async function runDaily({ dryRun = false } = {}) {
@@ -330,20 +330,25 @@ export async function runDaily({ dryRun = false } = {}) {
     r.ok ? summary.sent++ : summary.failed++;
   }
 
-  // Reminder one day before (or on) the due date, once.
+  const { sendDueExecReports } = await import('./report');
+  try { summary.reports = await sendDueExecReports(); } catch (e) { summary.errors.push('รายงานผู้บริหาร: ' + e.message); }
+  return summary;
+}
+
+/** Afternoon job (16:00): nudge anyone whose exam is due today and not yet submitted, then brief HR. */
+export async function runAfternoon() {
+  const summary = { reminders: 0, errors: [] };
   const remind = await q(
     `SELECT a.id FROM assignments a JOIN employees e ON e.id=a.employee_id
       WHERE a.status IN ('sent','in_progress') AND a.reminder_sent_at IS NULL AND e.active
         AND e.line_user_id IS NOT NULL
-        AND a.due_date - (now() AT TIME ZONE 'Asia/Bangkok')::date BETWEEN 0 AND 1`
+        AND a.due_date <= (now() AT TIME ZONE 'Asia/Bangkok')::date`
   );
   for (const r0 of remind) {
     const r = await sendAssignment(r0.id, { reminder: true });
     if (r.ok) summary.reminders++;
   }
-
-  const { warnHRBeforeReport, sendDueExecReports } = await import('./report');
+  const { warnHRBeforeReport } = await import('./report');
   try { summary.hrWarned = await warnHRBeforeReport(); } catch (e) { summary.errors.push('แจ้ง HR: ' + e.message); }
-  try { summary.reports = await sendDueExecReports(); } catch (e) { summary.errors.push('รายงานผู้บริหาร: ' + e.message); }
   return summary;
 }

@@ -138,7 +138,7 @@ export default function ExamClient({ token, info, questions, journey }) {
                 <dl className="xi-facts">
                   <div><dt>จำนวนข้อ</dt><dd>{total} ข้อ<small>เลือกตอบ {info.mcCount}{info.essayCount > 0 && `, เขียนตอบ ${info.essayCount}`}</small></dd></div>
                   <div><dt>เวลา</dt><dd>{info.timeLimit ? `${info.timeLimit} นาที` : 'ไม่จำกัด'}<small>{info.timeLimit ? 'เริ่มนับเมื่อกดเริ่ม' : 'ทำได้ตามสะดวก'}</small></dd></div>
-                  <div><dt>ส่งภายใน</dt><dd>{info.due}</dd></div>
+                  <div><dt>ส่งภายใน</dt><dd className={info.overdue ? 'late' : ''}>{info.dueToday ? `วันนี้ ${info.due}` : info.due}{info.overdue && <small>เลยกำหนดแล้ว ยังส่งได้แต่จะบันทึกว่าส่งช้า</small>}</dd></div>
                 </dl>
                 <ul className="xi-notes">
                   <li>คำตอบถูกบันทึกในเครื่องตลอด ปิดหน้าแล้วกลับมาทำต่อได้</li>

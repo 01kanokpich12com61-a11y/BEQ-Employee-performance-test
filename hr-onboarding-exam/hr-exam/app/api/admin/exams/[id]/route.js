@@ -27,7 +27,7 @@ export async function PUT(req, { params }) {
     int(b.send_before_days, 0, 60) ?? 5,
     int(b.due_before_days, 0, 30) ?? 2,
   ];
-  if (vals[7] >= vals[6] && vals[6] > 0) return bad('วันกำหนดส่งต้องอยู่หลังวันที่ส่งแบบทดสอบ (ส่งล่วงหน้าต้องมากกว่ากำหนดส่งก่อนครบ)');
+  if (vals[7] > vals[6]) return bad('กำหนดส่งต้องไม่ก่อนวันที่ส่งแบบทดสอบ (ใส่เท่ากันได้ ถ้าต้องการให้ทำในวันเดียว)');
   if (vals[2] + vals[3] === 0) return bad('ต้องมีจำนวนข้อสอบอย่างน้อย 1 ข้อ');
   await q(
     `UPDATE exams SET title=$2, description=$3, mc_count=$4, essay_count=$5, pass_percent=$6, time_limit_min=$7, send_before_days=$8, due_before_days=$9 WHERE id=$1`,

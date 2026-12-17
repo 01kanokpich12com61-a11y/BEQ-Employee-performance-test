@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { thDate } from './util';
+import { thDate, bkkToday } from './util';
 
 const API = 'https://api.line.me/v2/bot';
 
@@ -63,7 +63,7 @@ export function examCard({ name, title, milestone, qCount, dueDate, url, reminde
     ['จำนวน', `${qCount} ข้อ`],
   ];
   if (timeLimit) rows.push(['เวลา', `${timeLimit} นาที`]);
-  if (dueDate) rows.push(['ทำภายใน', thDate(dueDate)]);
+  if (dueDate) rows.push(['ทำภายใน', dueDate === bkkToday() ? `วันนี้ (${thDate(dueDate)})` : dueDate < bkkToday() ? `${thDate(dueDate)} (เลยกำหนดแล้ว)` : thDate(dueDate)]);
   return {
     type: 'flex',
     altText: `${head} - ${title}`,
