@@ -62,8 +62,14 @@ export default function Home({ company }) {
           {me ? (
             <>
               <p className="hp-eyebrow">สวัสดี คุณ{firstName}</p>
-              <h1 className="hp-big"><span className="hp-num">{me.today}</span><span className="hp-unit">วันแล้ว<br />ที่คุณอยู่กับเรา</span></h1>
-              <p className="hp-lead">{me.open.length ? 'มีแบบทดสอบรอคุณอยู่ ใช้เวลาไม่นาน ทำให้เสร็จภายในวันนี้นะ' : me.next ? `ด่านต่อไปคือ ${me.next.milestone} วัน อีก ${me.next.inDays} วัน ระบบจะส่งลิงก์ให้ทาง LINE` : 'คุณผ่านเส้นทางทดลองงานครบทุกด่านแล้ว'}</p>
+              {me.today < 0 ? (
+                <h1 className="hp-big"><span className="hp-num">{-me.today}</span><span className="hp-unit">วัน<br />ก่อนเริ่มงานวันแรก</span></h1>
+              ) : me.today === 0 ? (
+                <h1 className="hp-big"><span className="hp-unit">วันนี้วันแรก<br />ยินดีต้อนรับ</span></h1>
+              ) : (
+                <h1 className="hp-big"><span className="hp-num">{me.today}</span><span className="hp-unit">วันแล้ว<br />ที่คุณอยู่กับเรา</span></h1>
+              )}
+              <p className="hp-lead">{me.open.length ? 'มีแบบทดสอบรอคุณอยู่ ใช้เวลาไม่นาน ทำให้เสร็จภายในวันนี้นะ' : me.next ? `${me.today < 0 ? 'แบบทดสอบด่านแรก' : 'ด่านต่อไป'}คือ ${me.next.milestone} วัน ระบบจะส่งลิงก์ให้ทาง LINE ${me.next.sendIn > 0 ? `ในอีก ${me.next.sendIn} วัน` : "วันนี้"}` : 'คุณผ่านเส้นทางทดลองงานครบทุกด่านแล้ว'}</p>
             </>
           ) : (
             <>

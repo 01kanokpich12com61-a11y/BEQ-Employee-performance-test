@@ -9,6 +9,7 @@ const LABEL = {
 export default function StopChips({ stops, today = 0, stamp = false }) {
   return (
     <div className="sc-wrap">
+      {today < 0 && <p className="sc-today">เริ่มงานในอีก <b>{-today}</b> วัน</p>}
       {today > 0 && <p className="sc-today">วันนี้เป็นวันที่ <b>{today}</b> ของการทดลองงาน</p>}
       <ul className="sc" aria-label="ด่านแบบทดสอบช่วงทดลองงาน">
         {stops.map((s, i) => {

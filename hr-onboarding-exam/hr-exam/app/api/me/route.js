@@ -19,7 +19,7 @@ export async function POST(req) {
     return bad('รหัสพนักงานหรือรหัสส่วนตัวไม่ตรงกัน ตรวจสอบอีกครั้ง หรือสอบถามฝ่าย HR', 401);
   }
   const [exams, asg] = await Promise.all([
-    q('SELECT id, milestone_day, title FROM exams WHERE active ORDER BY milestone_day'),
+    q('SELECT id, milestone_day, title, send_before_days FROM exams WHERE active ORDER BY milestone_day'),
     q(`SELECT a.exam_id, a.status, a.passed, a.token, a.due_date::text due, a.total_score, a.max_score, x.title, x.milestone_day
          FROM assignments a JOIN exams x ON x.id=a.exam_id WHERE a.employee_id=$1 ORDER BY x.milestone_day`, [e.id]),
   ]);
@@ -37,6 +37,6 @@ export async function POST(req) {
     stops,
     open: openOnes.map((a) => ({ token: a.token, title: a.title, milestone: a.milestone_day, due: thDate(a.due), started: a.status === 'in_progress', overdue: a.due < new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10) })),
     done: asg.filter((a) => ['submitted', 'graded'].includes(a.status)).map((a) => ({ title: a.title, milestone: a.milestone_day, status: a.status, passed: a.passed })),
-    next: next ? { milestone: next.milestone_day, inDays: next.milestone_day - today } : null,
+    next: next ? { milestone: next.milestone_day, inDays: next.milestone_day - today, sendIn: Math.max(0, next.milestone_day - next.send_before_days - today) } : null,
   });
 }
