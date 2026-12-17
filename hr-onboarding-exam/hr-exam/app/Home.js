@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import Journey from '@/components/Journey';
 import Brand from '@/components/Brand';
+import SecretInput from '@/components/SecretInput';
 
 const PREVIEW = [7, 14, 30, 60, 90, 119].map((day) => ({ day, state: 'ahead' }));
 
@@ -85,7 +86,7 @@ export default function Home({ company }) {
               </label>
               <label className="fld">
                 <span>รหัสส่วนตัว</span>
-                <input value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" placeholder="6 หลัก" className="fld-pin" required />
+                <SecretInput value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" autoComplete="off" placeholder="6 หลัก" className="fld-pin" maxLength={6} required />
               </label>
               {err && <div className="note-err">{err}</div>}
               <button className="xbtn primary wide" disabled={busy || pin.length !== 6 || !empCode.trim()}>{busy ? 'กำลังตรวจสอบ…' : 'ดูแบบทดสอบของฉัน'}</button>
@@ -131,6 +132,31 @@ export default function Home({ company }) {
         </section>
       </main>
 
+      {!me && (
+        <section className="hp-wrap hp-how" aria-label="ขั้นตอน">
+          <h2 className="hp-how-h">ทำงานอย่างไร</h2>
+          <ol className="hp-steps">
+            <li>
+              <span className="hp-step-n">1</span>
+              <div><b>วันแรกที่เริ่มงาน</b><p>เพิ่มเพื่อน LINE ของบริษัท แล้วพิมพ์รหัสส่วนตัว 6 หลักที่ได้จาก HR ทำครั้งเดียว</p></div>
+            </li>
+            <li>
+              <span className="hp-step-n">2</span>
+              <div><b>วันก่อนครบแต่ละด่าน</b><p>ได้ลิงก์แบบทดสอบทาง LINE ตอน 8 โมงเช้า แตะเปิดแล้วทำให้เสร็จภายในวันนั้น</p></div>
+            </li>
+            <li>
+              <span className="hp-step-n">3</span>
+              <div><b>วันที่ครบด่าน</b><p>ฝ่าย HR ตรวจคำตอบ และรายงานผลต่อผู้บริหาร</p></div>
+            </li>
+          </ol>
+        </section>
+      )}
+
+      <footer className="hp-wrap hp-footer">
+        <span>{company || 'แบบทดสอบพนักงาน'}</span>
+        <span>มีปัญหาการใช้งาน ติดต่อฝ่าย HR</span>
+      </footer>
+
       {hrOpen && (
         <div className="xs-bg" onMouseDown={(e) => e.target === e.currentTarget && !hrBusy && setHrOpen(false)}>
           <form className="xs" role="dialog" aria-label="เข้าสู่ระบบ HR" onSubmit={hrLogin}>
@@ -139,7 +165,7 @@ export default function Home({ company }) {
             <p className="hp-muted">สำหรับเจ้าหน้าที่ฝ่ายบุคคลเท่านั้น</p>
             <label className="fld">
               <span>รหัสผ่าน</span>
-              <input type="password" value={hrPw} onChange={(e) => setHrPw(e.target.value)} autoComplete="current-password" autoFocus required />
+              <SecretInput value={hrPw} onChange={(e) => setHrPw(e.target.value)} autoComplete="current-password" autoFocus required />
             </label>
             {hrErr && <div className="note-err">{hrErr}</div>}
             <button className="xbtn primary wide" disabled={hrBusy || !hrPw}>{hrBusy ? 'กำลังตรวจสอบ…' : 'เข้าสู่ระบบ'}</button>
