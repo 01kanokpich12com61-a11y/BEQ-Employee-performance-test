@@ -406,7 +406,7 @@ input, textarea, select { font-size: 16px; }
 .hm-st.ok { background: var(--ok-soft); color: var(--leaf); }
 .hm-st.no { background: #fdeee6; color: #c2410c; }
 .hm-st.wait { background: var(--marigold-soft); color: #9a5b00; }
-.hm-hr { display: block; text-align: center; margin-top: 34px; font-size: 14px; color: var(--muted); }
+.hm-hr { display: block; width: 100%; text-align: center; margin-top: 34px; font: inherit; font-size: 14px; color: var(--muted); background: none; border: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 820px) {
   .home .xi-sheet { padding-bottom: calc(32px + env(safe-area-inset-bottom)); }
   .hm-exam { padding: 12px; gap: 12px; }

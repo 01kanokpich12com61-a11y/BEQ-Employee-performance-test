@@ -6,7 +6,7 @@ export const COOKIE = 'hr_admin';
 
 export function adminToken() {
   const pw = process.env.ADMIN_PASSWORD || '';
-  return crypto.createHmac('sha256', pw).update('hr-admin-v1').digest('hex');
+  return crypto.createHmac('sha256', pw).update('hr-admin-v2').digest('hex');
 }
 
 export function checkPassword(input) {

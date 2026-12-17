@@ -10,6 +10,21 @@ export default function Home({ company }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [me, setMe] = useState(null);
+  const [hrOpen, setHrOpen] = useState(false);
+  const [hrPw, setHrPw] = useState('');
+  const [hrErr, setHrErr] = useState('');
+  const [hrBusy, setHrBusy] = useState(false);
+
+  const hrLogin = async (e) => {
+    e.preventDefault();
+    setHrBusy(true); setHrErr('');
+    try {
+      const res = await fetch('/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: hrPw }) });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(j.error || 'เข้าสู่ระบบไม่สำเร็จ');
+      window.location.href = '/admin';
+    } catch (x) { setHrErr(x.message); setHrBusy(false); }
+  };
 
   // Remember the employee code (never the personal code) so returning is one field.
   useEffect(() => { try { setEmpCode(localStorage.getItem('emp_code') || ''); } catch {} }, []);
@@ -109,9 +124,25 @@ export default function Home({ company }) {
               <button type="button" className="xbtn ghost wide" style={{ marginTop: 22 }} onClick={() => { setMe(null); setErr(''); }}>ออกจากหน้านี้</button>
             </div>
           )}
-          <a href="/admin" className="hm-hr">สำหรับฝ่าย HR: เข้าหลังบ้าน</a>
+          <button type="button" className="hm-hr" onClick={() => { setHrOpen(true); setHrPw(''); setHrErr(''); }}>สำหรับฝ่าย HR: เข้าหลังบ้าน</button>
         </div>
       </section>
+
+      {hrOpen && (
+        <div className="xs-bg" onMouseDown={(e) => e.target === e.currentTarget && !hrBusy && setHrOpen(false)}>
+          <form className="xs" role="dialog" aria-label="เข้าสู่ระบบ HR" onSubmit={hrLogin}>
+            <button type="button" className="xs-x" onClick={() => setHrOpen(false)} aria-label="ปิด">✕</button>
+            <h2 className="xs-h">เข้าหลังบ้าน HR</h2>
+            <p className="xs-p">ใส่รหัสผ่านของฝ่าย HR</p>
+            <label className="hm-field">
+              <span>รหัสผ่าน</span>
+              <input type="password" value={hrPw} onChange={(e) => setHrPw(e.target.value)} autoComplete="current-password" autoFocus required />
+            </label>
+            {hrErr && <div className="xs-err">{hrErr}</div>}
+            <button className="xbtn primary wide" disabled={hrBusy || !hrPw}>{hrBusy ? 'กำลังตรวจสอบ…' : 'เข้าสู่ระบบ'}</button>
+          </form>
+        </div>
+      )}
     </div>
   );
 }
