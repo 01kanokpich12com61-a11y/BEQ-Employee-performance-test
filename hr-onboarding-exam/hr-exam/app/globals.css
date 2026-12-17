@@ -789,3 +789,15 @@ body { font-family: var(--text); font-weight: 400; letter-spacing: 0; }
   .sc { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 440px; }
   .sc-i { justify-content: center; }
 }
+/* admin loading skeleton: shows instantly on menu click while the page loads */
+.ld { display: grid; gap: 18px; }
+.ld-bar { position: fixed; top: 0; left: 0; height: 3px; width: 100%; z-index: 80; background: linear-gradient(90deg, transparent, var(--lime, #c6f36b), var(--brand), transparent); background-size: 50% 100%; background-repeat: no-repeat; animation: ldbar 1s linear infinite; }
+.ld-h, .ld-card, .ld-block { border-radius: 16px; background: linear-gradient(90deg, #e9efeb 0%, #f5f8f6 50%, #e9efeb 100%); background-size: 200% 100%; animation: ldsh 1.2s ease-in-out infinite; }
+.ld-h { height: 34px; width: 260px; }
+.ld-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.ld-card { height: 96px; }
+.ld-block { height: 320px; }
+@keyframes ldsh { to { background-position: -200% 0; } }
+@keyframes ldbar { from { background-position: -50% 0; } to { background-position: 150% 0; } }
+@media (max-width: 900px) { .ld-row { grid-template-columns: 1fr 1fr; } .ld-row .ld-card:last-child { display: none; } }
+@media (prefers-reduced-motion: reduce) { .ld-bar, .ld-h, .ld-card, .ld-block { animation: none; } }
