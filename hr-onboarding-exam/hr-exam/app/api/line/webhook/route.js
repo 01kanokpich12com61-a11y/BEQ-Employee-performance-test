@@ -38,17 +38,21 @@ async function handle(ev) {
   const msg = ev.message.text.trim();
   const digits = msg.replace(/[\s-]/g, '');
 
-  // HR registration: "HR 12345678"
-  const hrMatch = msg.match(/^hr\s*(\d{8})$/i);
-  if (hrMatch) {
-    const code = await getSetting('hr_link_code');
-    if (!code || code !== hrMatch[1]) return reply(ev.replyToken, text('รหัส HR ไม่ถูกต้อง'));
+  // HR registration: "HR 12345678"  ·  Executive registration: "ผู้บริหาร 12345678" or "EXEC 12345678"
+  const regMatch = msg.match(/^(hr|exec|ผู้บริหาร)\s*(\d{8})$/i);
+  if (regMatch) {
+    const role = regMatch[1].toLowerCase() === 'hr' ? 'hr' : 'exec';
+    const code = await getSetting(role === 'hr' ? 'hr_link_code' : 'exec_link_code');
+    if (!code || code !== regMatch[2]) return reply(ev.replyToken, text('รหัสลงทะเบียนไม่ถูกต้อง สอบถามฝ่าย HR'));
     const prof = await getProfile(userId);
     await q(
-      'INSERT INTO hr_recipients(line_user_id, display_name) VALUES ($1,$2) ON CONFLICT (line_user_id) DO UPDATE SET display_name=EXCLUDED.display_name',
-      [userId, prof?.displayName || null]
+      `INSERT INTO hr_recipients(line_user_id, display_name, role) VALUES ($1,$2,$3)
+       ON CONFLICT (line_user_id) DO UPDATE SET display_name=EXCLUDED.display_name, role=EXCLUDED.role`,
+      [userId, prof?.displayName || null, role]
     );
-    return reply(ev.replyToken, text('✅ ลงทะเบียนผู้ตรวจ (HR) เรียบร้อย จะได้รับแจ้งเตือนเมื่อมีข้อสอบรอตรวจ'));
+    return reply(ev.replyToken, text(role === 'hr'
+      ? '✅ ลงทะเบียนผู้ตรวจ (HR) เรียบร้อย จะได้รับแจ้งเตือนเมื่อมีข้อสอบรอตรวจ'
+      : '✅ ลงทะเบียนผู้บริหารเรียบร้อย จะได้รับรายงานผลแบบทดสอบพนักงานในวันที่พนักงานครบแต่ละด่าน'));
   }
 
   // Employee link code: 6 digits

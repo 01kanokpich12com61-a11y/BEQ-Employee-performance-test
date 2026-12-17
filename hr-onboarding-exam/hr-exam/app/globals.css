@@ -499,3 +499,25 @@ h1, h2, h3 { font-family: var(--display); }
   .xs-bg { align-items: flex-end; padding: 0; }
   .xs { max-width: none; border-radius: 24px 24px 0 0; padding: 26px 20px calc(22px + env(safe-area-inset-bottom)); }
 }
+
+/* executive report */
+.rp-head { padding: 40px 0 36px; }
+.rp-head .hp-h1 { margin-bottom: 26px; }
+.rp-stats { display: flex; gap: 34px; flex-wrap: wrap; color: #fff; }
+.rp-stats div { display: flex; flex-direction: column; }
+.rp-stats b { font-size: 40px; font-weight: 300; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.rp-stats b.g { color: #9be3c2; }
+.rp-stats b.r { color: #ffb4a8; }
+.rp-stats span { font-size: 13px; color: rgba(255,255,255,.65); }
+.rp-card { margin-bottom: 60px; }
+.rp-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 16px 0; border-bottom: 1px solid var(--line); }
+.rp-row:last-child { border-bottom: 0; }
+.rp-who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rp-who b { font-size: 16.5px; font-weight: 650; }
+.rp-who span { font-size: 13.5px; color: var(--muted); }
+.rp-who em { font-size: 13.5px; color: #4b5c55; font-style: normal; margin-top: 4px; }
+.rp-res { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+.rp-score { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.rp-score small { font-size: 14px; color: var(--muted); font-weight: 400; }
+.hm-st.miss { background: #eef1ef; color: #5f6f68; }
+@media (max-width: 640px) { .rp-row { flex-direction: column; align-items: flex-start; } .rp-stats { gap: 22px; } .rp-stats b { font-size: 32px; } }

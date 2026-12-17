@@ -7,9 +7,10 @@ export const dynamic = 'force-dynamic';
 
 export default async function SettingsPage() {
   const configured = lineConfigured();
-  const [info, hr, hrCode, grace, notifyResult, logs, company] = await Promise.all([
+  const [info, hr, execCode, hrCode, grace, notifyResult, logs, company] = await Promise.all([
     configured ? botInfo() : null,
-    q('SELECT id, display_name, created_at FROM hr_recipients ORDER BY id'),
+    q('SELECT id, display_name, created_at, role FROM hr_recipients ORDER BY role, id'),
+    getSetting('exec_link_code'),
     getSetting('hr_link_code'),
     getSetting('grace_days', '3'),
     getSetting('notify_result', '0'),
@@ -22,6 +23,7 @@ export default async function SettingsPage() {
       webhookUrl={`${appUrl()}/api/line/webhook`}
       hr={hr.map((h) => ({ ...h, created_at: thDateTime(h.created_at) }))}
       hrCode={hrCode}
+      execCode={execCode}
       grace={grace}
       company={company}
       notifyResult={notifyResult}

@@ -18,6 +18,10 @@ export async function POST(req) {
       await setSetting('hr_link_code', randomDigits(8));
       return ok();
     }
+    case 'exec_code': {
+      await setSetting('exec_link_code', randomDigits(8));
+      return ok();
+    }
     case 'hr_remove': {
       await q('DELETE FROM hr_recipients WHERE id=$1', [b.id]);
       return ok();

@@ -35,7 +35,7 @@ export default function ExamClient({ exam, questions }) {
       </div>
 
       <div className="grid g4" style={{ marginBottom: 16 }}>
-        <div className="stat"><div className="n">{exam.milestone_day} วัน</div><div className="l">ส่งเมื่ออายุงานครบ · ทำภายใน {exam.due_days} วัน</div></div>
+        <div className="stat"><div className="n">{exam.milestone_day} วัน</div><div className="l">ส่งก่อนครบ {exam.send_before_days} วัน · ต้องส่งคำตอบก่อนครบ {exam.due_before_days} วัน · รายงานผู้บริหารวันที่ครบ</div></div>
         <div className={`stat ${mc < exam.mc_count ? 'hl' : ''}`}><div className="n">{mc} <span className="muted" style={{ fontSize: 15 }}>/ สุ่ม {exam.mc_count}</span></div><div className="l">ข้อปรนัยในคลัง (ตรวจอัตโนมัติ)</div></div>
         <div className={`stat ${es < exam.essay_count ? 'hl' : ''}`}><div className="n">{es} <span className="muted" style={{ fontSize: 15 }}>/ สุ่ม {exam.essay_count}</span></div><div className="l">ข้ออัตนัยในคลัง (HR ตรวจ)</div></div>
         <div className="stat"><div className="n">{exam.pass_percent}%</div><div className="l">เกณฑ์ผ่าน{exam.time_limit_min ? ` · จำกัดเวลา ${exam.time_limit_min} นาที` : ' · ไม่จำกัดเวลา'}</div></div>
@@ -177,9 +177,11 @@ function SettingsForm({ exam, onClose, onSaved }) {
           <label className="f"><span>สุ่มข้อปรนัย (ข้อ)</span><input type="number" min="0" value={f.mc_count} onChange={set('mc_count')} /></label>
           <label className="f"><span>สุ่มข้ออัตนัย (ข้อ)</span><input type="number" min="0" value={f.essay_count} onChange={set('essay_count')} /></label>
           <label className="f"><span>เกณฑ์ผ่าน (%)</span><input type="number" min="0" max="100" value={f.pass_percent} onChange={set('pass_percent')} /></label>
-          <label className="f"><span>ต้องทำภายใน (วัน หลังได้รับลิงก์)</span><input type="number" min="1" value={f.due_days} onChange={set('due_days')} /></label>
+          <label className="f"><span>ส่งแบบทดสอบล่วงหน้า (วัน ก่อนครบ {exam.milestone_day} วัน)</span><input type="number" min="0" value={f.send_before_days} onChange={set('send_before_days')} /></label>
+          <label className="f"><span>กำหนดส่งคำตอบ (วัน ก่อนครบ {exam.milestone_day} วัน)</span><input type="number" min="0" value={f.due_before_days} onChange={set('due_before_days')} /></label>
           <label className="f"><span>จำกัดเวลาทำ (นาที, เว้นว่าง = ไม่จำกัด)</span><input type="number" min="1" value={f.time_limit_min} onChange={set('time_limit_min')} /></label>
         </div>
+        <Timeline milestone={exam.milestone_day} send={Number(f.send_before_days)} due={Number(f.due_before_days)} />
         {err && <div className="alert bad">{err}</div>}
         <div className="actions" style={{ justifyContent: 'space-between' }}>
           <ActionButton url={`/api/admin/exams/${exam.id}`} method="PUT" data={{ action: 'toggle' }} onDone={onClose}>{exam.active ? 'ปิดใช้งานชุดนี้' : 'เปิดใช้งานชุดนี้'}</ActionButton>
@@ -190,5 +192,18 @@ function SettingsForm({ exam, onClose, onSaved }) {
         </div>
       </form>
     </Modal>
+  );
+}
+
+const TH_M = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+function Timeline({ milestone, send, due }) {
+  // Worked example with a start date of 26 Oct 2026 so HR can sanity-check the schedule.
+  const start = Date.UTC(2026, 9, 26);
+  const f = (n) => { const d = new Date(start + n * 86400000); return `${d.getUTCDate()} ${TH_M[d.getUTCMonth()]}`; };
+  if (!Number.isFinite(send) || !Number.isFinite(due)) return null;
+  return (
+    <div className="alert info small">
+      ตัวอย่าง: เริ่มงาน 26 ต.ค. → ส่งแบบทดสอบ <b>{f(milestone - send)}</b> → ต้องส่งคำตอบภายใน <b>{f(milestone - due)}</b> → HR ตรวจ → รายงานผู้บริหาร <b>{f(milestone)}</b> (ครบ {milestone} วัน)
+    </div>
   );
 }

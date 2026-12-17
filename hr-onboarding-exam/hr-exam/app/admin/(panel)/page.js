@@ -18,11 +18,12 @@ export default async function Dashboard() {
         (SELECT count(*)::int FROM assignments WHERE status='graded' AND graded_at > now() - interval '30 days') graded30,
         (SELECT count(*)::int FROM assignments WHERE status='graded' AND passed AND graded_at > now() - interval '30 days') passed30`),
     q(`SELECT e.id, e.full_name, e.emp_code, e.department, e.line_user_id, x.title, x.milestone_day,
-              (e.start_date + x.milestone_day)::text AS due_on,
-              (e.start_date + x.milestone_day) - (now() AT TIME ZONE 'Asia/Bangkok')::date AS in_days
+              (e.start_date + x.milestone_day - x.send_before_days)::text AS due_on,
+              (e.start_date + x.milestone_day)::text AS report_on,
+              (e.start_date + x.milestone_day - x.send_before_days) - (now() AT TIME ZONE 'Asia/Bangkok')::date AS in_days
          FROM employees e CROSS JOIN exams x
         WHERE e.active AND x.active
-          AND (e.start_date + x.milestone_day) BETWEEN (now() AT TIME ZONE 'Asia/Bangkok')::date AND (now() AT TIME ZONE 'Asia/Bangkok')::date + 7
+          AND (e.start_date + x.milestone_day - x.send_before_days) BETWEEN (now() AT TIME ZONE 'Asia/Bangkok')::date AND (now() AT TIME ZONE 'Asia/Bangkok')::date + 7
           AND NOT EXISTS (SELECT 1 FROM assignments a WHERE a.employee_id=e.id AND a.exam_id=x.id)
         ORDER BY due_on, e.full_name LIMIT 30`),
     q(`SELECT a.id, a.status, a.total_score, a.max_score, a.mc_score, a.mc_max, a.passed, a.submitted_at,
@@ -74,15 +75,16 @@ export default async function Dashboard() {
 
       <div className="grid g2">
         <div className="card">
-          <h2>📅 ครบกำหนดสอบใน 7 วันข้างหน้า</h2>
+          <h2>📅 จะส่งแบบทดสอบใน 7 วันข้างหน้า</h2>
           {upcoming.length === 0 ? <div className="empty">ไม่มี</div> : (
-            <div className="tw"><table className="t"><thead><tr><th>พนักงาน</th><th>แบบทดสอบ</th><th>วันที่ส่ง</th></tr></thead><tbody>
+            <div className="tw"><table className="t"><thead><tr><th>พนักงาน</th><th>แบบทดสอบ</th><th>วันที่ส่ง</th><th>รายงาน</th></tr></thead><tbody>
               {upcoming.map((u, i) => (
                 <tr key={i}>
                   <td>{u.full_name} <span className="muted small">{u.emp_code}</span>
                     {!u.line_user_id && <div><span className="pill warn">ยังไม่ผูก LINE</span></div>}</td>
                   <td>{u.milestone_day} วัน</td>
                   <td className="nowrap">{thDate(u.due_on)}<div className="muted small">{u.in_days === 0 ? 'วันนี้' : `อีก ${u.in_days} วัน`}</div></td>
+                  <td className="nowrap small">{thDate(u.report_on)}</td>
                 </tr>))}
             </tbody></table></div>
           )}
@@ -118,7 +120,7 @@ export default async function Dashboard() {
             </tr>))}
         </tbody></table></div>
         <p className="muted small" style={{ marginBottom: 0 }}>
-          ระบบตรวจทุกวันเวลา 08:00 น. แล้วส่งลิงก์ทาง LINE ให้พนักงานที่อายุงานครบตามกำหนด
+          ทุกวัน 08:00 น. ระบบส่งแบบทดสอบล่วงหน้าก่อนครบแต่ละด่าน และส่งรายงานให้ผู้บริหารในวันที่ครบ
           {lastCron && <> · รอบล่าสุด {thDateTime(lastCron.created_at)} {lastCron.ok ? '✓' : '⚠️'}</>}
         </p>
       </div>

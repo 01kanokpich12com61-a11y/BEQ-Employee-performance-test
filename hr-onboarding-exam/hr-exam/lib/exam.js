@@ -40,10 +40,13 @@ export async function createAssignment(employeeId, examId) {
   ];
 
   const row = await one(
+    // Deadline = a few days before the milestone, so HR can grade and report to management on the milestone day.
+    // If the employee was added late, give at least until tomorrow.
     `INSERT INTO assignments (employee_id, exam_id, milestone_day, token, layout, set_signature, due_date)
-     VALUES ($1,$2,$3,$4,$5,$6, ((now() AT TIME ZONE 'Asia/Bangkok')::date + $7::int))
+     SELECT $1,$2,$3,$4,$5,$6, GREATEST(e.start_date + ($3::int - $7::int), (now() AT TIME ZONE 'Asia/Bangkok')::date + 1)
+       FROM employees e WHERE e.id=$1
      ON CONFLICT (employee_id, exam_id) DO NOTHING RETURNING *`,
-    [employeeId, examId, exam.milestone_day, randomToken(), JSON.stringify(layout), sig, exam.due_days]
+    [employeeId, examId, exam.milestone_day, randomToken(), JSON.stringify(layout), sig, exam.due_before_days]
   );
   if (!row) {
     const again = await one('SELECT * FROM assignments WHERE employee_id=$1 AND exam_id=$2', [employeeId, examId]);
@@ -245,7 +248,7 @@ export async function gradeAssignment(assignmentId, scores, note, grader) {
 /** Tell registered HR LINE accounts that an exam needs grading. */
 export async function notifyHR(assignmentId) {
   if (!lineConfigured()) return;
-  const hr = await q('SELECT line_user_id FROM hr_recipients');
+  const hr = await q("SELECT line_user_id FROM hr_recipients WHERE role='hr'");
   if (!hr.length) return;
   const a = await one(
     `SELECT a.id, a.milestone_day, e.full_name, e.emp_code, x.title FROM assignments a
@@ -282,9 +285,12 @@ export async function notifyResult(assignmentId) {
 }
 
 /**
- * Daily job: create + send due exams, retry unsent ones, send reminders.
- * graceDays: how many days after a milestone the exam is still created automatically
- * (so a missed cron day or a late-added employee still gets it, without flooding long-time staff).
+ * Daily job (08:00):
+ *  1. send each exam `send_before_days` before its milestone (deadline `due_before_days` before it)
+ *  2. retry unsent, remind the day before the deadline
+ *  3. warn HR the day before a milestone if answers still need grading
+ *  4. on the milestone day, send the results report to management (CEO/COO)
+ * graceDays: how many days after a milestone an exam is still created automatically for late-added staff.
  */
 export async function runDaily({ dryRun = false } = {}) {
   const grace = Number(await getSetting('grace_days', '3'));
@@ -295,7 +301,7 @@ export async function runDaily({ dryRun = false } = {}) {
             ((now() AT TIME ZONE 'Asia/Bangkok')::date - e.start_date) AS days
        FROM employees e CROSS JOIN exams x
       WHERE e.active AND x.active
-        AND ((now() AT TIME ZONE 'Asia/Bangkok')::date - e.start_date) BETWEEN x.milestone_day AND x.milestone_day + $1
+        AND ((now() AT TIME ZONE 'Asia/Bangkok')::date - e.start_date) BETWEEN x.milestone_day - x.send_before_days AND x.milestone_day + $1
         AND NOT EXISTS (SELECT 1 FROM assignments a WHERE a.employee_id=e.id AND a.exam_id=x.id)
       ORDER BY e.id, x.milestone_day`,
     [grace]
@@ -335,5 +341,9 @@ export async function runDaily({ dryRun = false } = {}) {
     const r = await sendAssignment(r0.id, { reminder: true });
     if (r.ok) summary.reminders++;
   }
+
+  const { warnHRBeforeReport, sendDueExecReports } = await import('./report');
+  try { summary.hrWarned = await warnHRBeforeReport(); } catch (e) { summary.errors.push('แจ้ง HR: ' + e.message); }
+  try { summary.reports = await sendDueExecReports(); } catch (e) { summary.errors.push('รายงานผู้บริหาร: ' + e.message); }
   return summary;
 }

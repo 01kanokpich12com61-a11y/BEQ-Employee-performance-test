@@ -3,13 +3,15 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { api, ActionButton, CopyButton } from '@/components/ui';
 
-const KIND = { exam_link: 'ส่งลิงก์ข้อสอบ', reminder: 'เตือนใกล้ครบกำหนด', hr_alert: 'แจ้ง HR มีข้อสอบรอตรวจ', result: 'แจ้งผลสอบ', cron: 'รอบตรวจประจำวัน' };
+const KIND = { exec_report: 'รายงานผู้บริหาร', hr_prereport: 'เตือน HR ก่อนรายงาน', exam_link: 'ส่งลิงก์ข้อสอบ', reminder: 'เตือนใกล้ครบกำหนด', hr_alert: 'แจ้ง HR มีข้อสอบรอตรวจ', result: 'แจ้งผลสอบ', cron: 'รอบตรวจประจำวัน' };
 
-export default function SettingsClient({ line, webhookUrl, hr, hrCode, grace, notifyResult, cronReady, logs, company }) {
+export default function SettingsClient({ line, webhookUrl, hr: allRecipients, hrCode, execCode, grace, notifyResult, cronReady, logs, company }) {
   const router = useRouter();
   const [wh, setWh] = useState(null);
   const [busy, setBusy] = useState(false);
   const [g, setG] = useState(grace);
+  const hr = allRecipients.filter((h) => h.role !== 'exec');
+  const execs = allRecipients.filter((h) => h.role === 'exec');
   const [co, setCo] = useState(company || '');
 
   const setKey = async (key, value) => {
@@ -79,10 +81,28 @@ export default function SettingsClient({ line, webhookUrl, hr, hrCode, grace, no
         </div>
 
         <div className="card">
+          <h2>📊 ผู้บริหารที่รับรายงานทาง LINE</h2>
+          <p className="small muted">เช่น CEO และ COO จะได้รับสรุปผลแบบทดสอบทุกเช้าในวันที่พนักงานครบแต่ละด่าน พร้อมลิงก์ดูรายละเอียด</p>
+          {execCode ? (
+            <div className="alert info">วิธีลงทะเบียน: เพิ่มเพื่อน LINE OA แล้วพิมพ์ <b className="mono">ผู้บริหาร {execCode}</b></div>
+          ) : <p className="small">ยังไม่มีรหัสลงทะเบียนผู้บริหาร</p>}
+          <ActionButton url="/api/admin/settings" data={{ action: 'exec_code' }} confirm={execCode ? 'สร้างรหัสใหม่? รหัสเดิมจะใช้ลงทะเบียนไม่ได้' : undefined}>{execCode ? 'สร้างรหัสใหม่' : 'สร้างรหัสลงทะเบียนผู้บริหาร'}</ActionButton>
+          <table className="t" style={{ marginTop: 12 }}><tbody>
+            {execs.length === 0 && <tr><td className="muted small">ยังไม่มีผู้บริหารลงทะเบียน</td></tr>}
+            {execs.map((h) => (
+              <tr key={h.id}><td>{h.display_name || '(ไม่ทราบชื่อ)'}</td><td className="small muted">{h.created_at}</td>
+                <td className="right"><ActionButton url="/api/admin/settings" data={{ action: 'hr_remove', id: h.id }} confirm="นำออกจากรายชื่อรับรายงาน?">นำออก</ActionButton></td></tr>
+            ))}
+          </tbody></table>
+        </div>
+      </div>
+
+      <div className="grid g2">
+        <div className="card">
           <h2>⏱ การส่งอัตโนมัติ</h2>
-          <p className="small">ระบบตรวจทุกวัน <b>08:00 น.</b> และส่งลิงก์แบบทดสอบทาง LINE ให้พนักงานที่อายุงานครบ 7, 14, 30, 60, 90, 119 วัน (ตามชุดที่เปิดใช้งาน) พร้อมเตือนอีกครั้ง 1 วันก่อนครบกำหนด</p>
+          <p className="small">ระบบทำงานทุกวัน <b>08:00 น.</b>: ส่งแบบทดสอบทาง LINE <b>ล่วงหน้าก่อน</b>พนักงานครบ 7, 14, 30, 60, 90, 119 วัน เตือนพนักงาน 1 วันก่อนกำหนดส่ง เตือน HR วันก่อนรายงานถ้ายังมีข้อสอบรอตรวจ และส่งรายงานผลให้ผู้บริหาร<b>ในวันที่ครบ</b> (ตั้งจำนวนวันล่วงหน้าได้ที่หน้าคลังข้อสอบ แต่ละชุด)</p>
           {!cronReady && <div className="alert warn small">ยังไม่ได้ตั้งค่า CRON_SECRET — รอบอัตโนมัติจะไม่ทำงาน</div>}
-          <label className="f"><span>ส่งย้อนหลังได้ไม่เกิน (วัน หลังครบกำหนด)</span>
+          <label className="f"><span>ถ้าเพิ่มพนักงานช้า ยังส่งให้อัตโนมัติได้ถึง (วัน หลังวันที่ครบ)</span>
             <div className="row" style={{ flexWrap: 'nowrap' }}>
               <input type="number" min="0" max="30" value={g} onChange={(e) => setG(e.target.value)} style={{ maxWidth: 100 }} />
               <button className="btn ghost sm" onClick={() => setKey('grace_days', g)}>บันทึก</button>
