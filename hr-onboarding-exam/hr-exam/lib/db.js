@@ -27,7 +27,17 @@ function ensureSchema() {
     _schema = (async () => {
       const s = sql();
       const v = await s.query("SELECT value FROM settings WHERE key='schema_v'").catch(() => []);
-      if (Number(v[0]?.value || 0) >= 3) return;
+      const ver = Number(v[0]?.value || 0);
+      if (ver >= 4) return;
+      if (ver === 3) {
+        // v4: the trial-data feature was removed; clear anything it created (DEMO employees, [ตัวอย่าง] questions).
+        await s.query("DELETE FROM assignments WHERE employee_id IN (SELECT id FROM employees WHERE emp_code IN ('DEMO01','DEMO02'))");
+        await s.query("DELETE FROM employees WHERE emp_code IN ('DEMO01','DEMO02')");
+        await s.query("UPDATE questions SET active=false WHERE body LIKE '[ตัวอย่าง] %' AND id IN (SELECT question_id FROM answers)");
+        await s.query("DELETE FROM questions WHERE body LIKE '[ตัวอย่าง] %' AND id NOT IN (SELECT question_id FROM answers)");
+        await s.query("UPDATE settings SET value='4' WHERE key='schema_v'");
+        return;
+      }
       await s.query('CREATE TABLE IF NOT EXISTS holidays (d DATE PRIMARY KEY, name TEXT NOT NULL)');
       const added = await s.query(
         "SELECT 1 FROM information_schema.columns WHERE table_name='exams' AND column_name='count_mode'"
@@ -49,7 +59,7 @@ function ensureSchema() {
           [HOLIDAYS.map((h) => h[0]), HOLIDAYS.map((h) => h[1])]
         );
       }
-      await s.query("INSERT INTO settings(key,value) VALUES('schema_v','3') ON CONFLICT(key) DO UPDATE SET value='3'");
+      await s.query("INSERT INTO settings(key,value) VALUES('schema_v','4') ON CONFLICT(key) DO UPDATE SET value='4'");
     })().catch((e) => { _schema = null; throw e; });
   }
   return _schema;
