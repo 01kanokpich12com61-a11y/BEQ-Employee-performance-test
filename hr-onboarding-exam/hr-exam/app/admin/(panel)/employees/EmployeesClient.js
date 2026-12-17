@@ -52,22 +52,21 @@ export default function EmployeesClient({ employees, exams }) {
           <span className="muted small">{list.length} รายการ</span>
         </div>
         <div className="tw">
-          <table className="t">
-            <thead><tr><th>รหัส</th><th>ชื่อ-นามสกุล</th><th>แผนก / ตำแหน่ง</th><th>เริ่มงาน</th><th>LINE</th><th>ความคืบหน้าแบบทดสอบ</th><th></th></tr></thead>
+          <table className="t resp">
+            <thead><tr><th>ชื่อ-นามสกุล / รหัส</th><th>แผนก / ตำแหน่ง</th><th>เริ่มงาน</th><th>LINE</th><th>ความคืบหน้าแบบทดสอบ</th><th></th></tr></thead>
             <tbody>
-              {list.length === 0 && <tr><td colSpan={7} className="empty">ไม่พบพนักงาน</td></tr>}
+              {list.length === 0 && <tr><td colSpan={6} className="empty">ไม่พบพนักงาน</td></tr>}
               {list.map((e) => (
                 <tr key={e.id} style={e.active ? undefined : { opacity: 0.55 }}>
-                  <td className="mono">{e.emp_code}</td>
-                  <td>{e.full_name}{!e.active && <> <span className="pill">ปิดใช้งาน</span></>}</td>
-                  <td className="small">{e.department || '-'}<div className="muted">{e.position}</div></td>
-                  <td className="nowrap small">{thDate(e.start_date)}<div className="muted">อายุงาน {e.days} วัน</div></td>
-                  <td>
+                  <td className="cell-main">{e.full_name} <span className="muted mono" style={{ fontWeight: 400 }}>{e.emp_code}</span>{!e.active && <> <span className="pill">ปิดใช้งาน</span></>}</td>
+                  <td data-label="แผนก" className="small">{e.department || '-'}<div className="muted">{e.position}</div></td>
+                  <td data-label="เริ่มงาน" className="nowrap small">{thDate(e.start_date)}<div className="muted">อายุงาน {e.days} วัน</div></td>
+                  <td data-label="LINE">
                     {e.linked
                       ? <span className="pill ok" title={e.line_display_name || ''}>ผูกแล้ว</span>
                       : <button className="btn ghost sm" onClick={() => setCodeFor(e)}>รหัส {e.link_code}</button>}
                   </td>
-                  <td>
+                  <td data-label="แบบทดสอบ">
                     <div className="chips">
                       {exams.map((x) => {
                         const a = e.asg[x.id];

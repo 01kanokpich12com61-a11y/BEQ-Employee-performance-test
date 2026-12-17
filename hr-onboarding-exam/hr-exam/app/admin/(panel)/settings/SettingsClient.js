@@ -5,11 +5,12 @@ import { api, ActionButton, CopyButton } from '@/components/ui';
 
 const KIND = { exam_link: 'ส่งลิงก์ข้อสอบ', reminder: 'เตือนใกล้ครบกำหนด', hr_alert: 'แจ้ง HR มีข้อสอบรอตรวจ', result: 'แจ้งผลสอบ', cron: 'รอบตรวจประจำวัน' };
 
-export default function SettingsClient({ line, webhookUrl, hr, hrCode, grace, notifyResult, cronReady, logs }) {
+export default function SettingsClient({ line, webhookUrl, hr, hrCode, grace, notifyResult, cronReady, logs, company }) {
   const router = useRouter();
   const [wh, setWh] = useState(null);
   const [busy, setBusy] = useState(false);
   const [g, setG] = useState(grace);
+  const [co, setCo] = useState(company || '');
 
   const setKey = async (key, value) => {
     try { await api('/api/admin/settings', 'POST', { action: 'set', key, value }); router.refresh(); } catch (e) { alert(e.message); }
@@ -18,6 +19,15 @@ export default function SettingsClient({ line, webhookUrl, hr, hrCode, grace, no
   return (
     <>
       <div className="topbar"><h1>ตั้งค่า / LINE</h1></div>
+
+      <div className="card">
+        <h2>🏢 ชื่อบริษัท</h2>
+        <p className="small muted" style={{ marginTop: -6 }}>แสดงบนหน้าทำแบบทดสอบของพนักงานและเมนูหลังบ้าน</p>
+        <div className="row" style={{ flexWrap: 'nowrap', maxWidth: 480 }}>
+          <input type="text" value={co} maxLength={60} placeholder="เช่น บริษัท บีอีคิว จำกัด" onChange={(e) => setCo(e.target.value)} />
+          <button type="button" className="btn" onClick={() => setKey('company_name', co.trim())}>บันทึก</button>
+        </div>
+      </div>
 
       <div className="card">
         <h2>💬 LINE Official Account</h2>

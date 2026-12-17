@@ -7,13 +7,14 @@ export const dynamic = 'force-dynamic';
 
 export default async function SettingsPage() {
   const configured = lineConfigured();
-  const [info, hr, hrCode, grace, notifyResult, logs] = await Promise.all([
+  const [info, hr, hrCode, grace, notifyResult, logs, company] = await Promise.all([
     configured ? botInfo() : null,
     q('SELECT id, display_name, created_at FROM hr_recipients ORDER BY id'),
     getSetting('hr_link_code'),
     getSetting('grace_days', '3'),
     getSetting('notify_result', '0'),
     q(`SELECT l.*, e.full_name FROM notification_log l LEFT JOIN employees e ON e.id=l.employee_id ORDER BY l.created_at DESC LIMIT 40`),
+    getSetting('company_name', ''),
   ]);
   return (
     <SettingsClient
@@ -22,6 +23,7 @@ export default async function SettingsPage() {
       hr={hr.map((h) => ({ ...h, created_at: thDateTime(h.created_at) }))}
       hrCode={hrCode}
       grace={grace}
+      company={company}
       notifyResult={notifyResult}
       cronReady={!!process.env.CRON_SECRET}
       logs={logs.map((l) => ({ id: l.id, kind: l.kind, ok: l.ok, detail: l.detail, name: l.full_name, at: thDateTime(l.created_at) }))}

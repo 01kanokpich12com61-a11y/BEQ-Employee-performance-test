@@ -19,15 +19,15 @@ export default async function GradingPage() {
       <div className="topbar"><h1>ตรวจข้อสอบอัตนัย</h1><span className="muted small">รอตรวจ {queue.length} ชุด</span></div>
       <div className="card">
         {queue.length === 0 ? <div className="empty">🎉 ไม่มีข้อสอบรอตรวจ</div> : (
-          <div className="tw"><table className="t">
-            <thead><tr><th>ส่งเมื่อ</th><th>พนักงาน</th><th>ชุด</th><th>ปรนัย (ตรวจแล้ว)</th><th>อัตนัยรอตรวจ</th><th></th></tr></thead>
+          <div className="tw"><table className="t resp">
+            <thead><tr><th>พนักงาน</th><th>ส่งเมื่อ</th><th>ชุด</th><th>ปรนัย (ตรวจแล้ว)</th><th>อัตนัยรอตรวจ</th><th></th></tr></thead>
             <tbody>{queue.map((a) => (
               <tr key={a.id}>
-                <td className="small nowrap">{thDateTime(a.submitted_at)}</td>
-                <td>{a.full_name}<div className="muted small">{a.emp_code} · {a.department || '-'}</div></td>
-                <td className="small">{a.title}</td>
-                <td>{fmtScore(a.mc_score)}/{fmtScore(a.mc_max)}</td>
-                <td>{a.todo} ข้อ</td>
+                <td className="cell-main">{a.full_name}<div className="muted small" style={{ fontWeight: 400 }}>{a.emp_code} · {a.department || '-'}</div></td>
+                <td data-label="ส่งเมื่อ" className="small nowrap">{thDateTime(a.submitted_at)}</td>
+                <td data-label="ชุด" className="small">{a.title}</td>
+                <td data-label="ปรนัย">{fmtScore(a.mc_score)}/{fmtScore(a.mc_max)}</td>
+                <td data-label="อัตนัยรอตรวจ">{a.todo} ข้อ</td>
                 <td><Link className="btn sm" href={`/admin/grading/${a.id}`}>ตรวจ</Link></td>
               </tr>))}
             </tbody></table></div>

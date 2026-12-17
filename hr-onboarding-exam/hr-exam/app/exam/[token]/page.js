@@ -1,4 +1,5 @@
 import { loadByToken } from '@/lib/exam';
+import { getSetting } from '@/lib/db';
 import { thDate, thDateTime } from '@/lib/util';
 import ExamClient from './ExamClient';
 
@@ -7,10 +8,12 @@ export const metadata = { title: 'แบบทดสอบพนักงาน'
 
 function Card({ icon, title, children }) {
   return (
-    <div className="center-card">
-      <div style={{ fontSize: 46 }}>{icon}</div>
-      <h1>{title}</h1>
-      <div className="muted">{children}</div>
+    <div className="ex-page">
+      <div className="ex-intro center">
+        <div style={{ fontSize: 52, lineHeight: 1 }}>{icon}</div>
+        <h1 className="ex-title" style={{ marginTop: 14 }}>{title}</h1>
+        <div className="muted">{children}</div>
+      </div>
     </div>
   );
 }
@@ -29,11 +32,12 @@ export default async function ExamPage({ params }) {
       </Card>
     );
   }
+  const company = await getSetting('company_name', '');
   return (
     <ExamClient
       token={token}
       info={{
-        title: a.title, description: a.description, name: a.full_name, code: a.emp_code, milestone: a.milestone_day,
+        company, title: a.title, description: a.description, name: a.full_name, code: a.emp_code, milestone: a.milestone_day,
         due: thDate(a.due), timeLimit: a.time_limit_min, startedAt: a.started_at ? new Date(a.started_at).toISOString() : null,
         mcCount: questions.filter((x) => x.type === 'mc').length, essayCount: questions.filter((x) => x.type === 'essay').length,
       }}

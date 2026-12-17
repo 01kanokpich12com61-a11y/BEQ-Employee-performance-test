@@ -58,7 +58,7 @@ export default async function AssignmentsPage({ searchParams }) {
           <span className="muted small">{rows.length} รายการ{rows.length === 300 && ' (แสดง 300 รายการล่าสุด)'}</span>
         </form>
         <div className="tw">
-          <table className="t">
+          <table className="t resp">
             <thead><tr><th>พนักงาน</th><th>ชุด</th><th>สถานะ</th><th>ส่งลิงก์ / กำหนด</th><th>คะแนน</th><th></th></tr></thead>
             <tbody>
               {rows.length === 0 && <tr><td colSpan={6} className="empty">ไม่มีรายการ</td></tr>}
@@ -67,19 +67,19 @@ export default async function AssignmentsPage({ searchParams }) {
                 const overdue = open && a.due && a.due < today;
                 return (
                   <tr key={a.id}>
-                    <td>{a.full_name}<div className="muted small">{a.emp_code} · {a.department || '-'}</div></td>
-                    <td className="nowrap">{a.milestone_day} วัน</td>
-                    <td>
+                    <td className="cell-main">{a.full_name}<div className="muted small" style={{ fontWeight: 400 }}>{a.emp_code} · {a.department || '-'}</div></td>
+                    <td data-label="ชุด" className="nowrap">{a.milestone_day} วัน</td>
+                    <td data-label="สถานะ">
                       <span className={`pill ${a.status}`}>{STATUS_TH[a.status]}</span>
                       {overdue && <> <span className="pill bad">เลยกำหนด</span></>}
                       {a.notify_error && a.status === 'pending' && <div className="small" style={{ color: 'var(--bad)', maxWidth: 220 }}>{a.notify_error}</div>}
                     </td>
-                    <td className="small nowrap">
+                    <td data-label="ส่ง / กำหนด" className="small nowrap">
                       {a.sent_at ? thDateTime(a.sent_at) : <span className="muted">ยังไม่ส่ง</span>}
                       <div className="muted">กำหนด {thDate(a.due)}</div>
                       {a.reminder_sent_at && <div className="muted">เตือนแล้ว {thDate(new Date(a.reminder_sent_at).toISOString())}</div>}
                     </td>
-                    <td className="nowrap">
+                    <td data-label="คะแนน" className="nowrap">
                       {a.status === 'graded' ? <>{fmtScore(a.total_score)}/{fmtScore(a.max_score)} <span className={`pill ${a.passed ? 'ok' : 'bad'}`}>{a.passed ? 'ผ่าน' : 'ไม่ผ่าน'}</span></>
                         : a.status === 'submitted' ? <span className="small">ปรนัย {fmtScore(a.mc_score)}/{fmtScore(a.mc_max)}</span> : '-'}
                     </td>
