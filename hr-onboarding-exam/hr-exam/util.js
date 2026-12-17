@@ -1,0 +1,102 @@
+export function appUrl() {
+  if (process.env.APP_URL) return process.env.APP_URL.replace(/\/$/, '');
+  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) return 'https://' + process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  if (process.env.VERCEL_URL) return 'https://' + process.env.VERCEL_URL;
+  return 'http://localhost:3000';
+}
+
+export function examLink(token) {
+  return `${appUrl()}/exam/${token}`;
+}
+
+const TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+
+/** 'YYYY-MM-DD' or Date -> '17 ธ.ค. 2569' */
+export function thDate(d) {
+  if (!d) return '-';
+  const s = typeof d === 'string' ? d.slice(0, 10) : isoDate(d);
+  const [y, m, dd] = s.split('-').map(Number);
+  if (!y) return '-';
+  return `${dd} ${TH_MONTHS[m - 1]} ${y + 543}`;
+}
+
+export function thDateTime(d) {
+  if (!d) return '-';
+  const dt = new Date(d);
+  const bkk = new Date(dt.getTime() + 7 * 3600 * 1000);
+  const hh = String(bkk.getUTCHours()).padStart(2, '0');
+  const mm = String(bkk.getUTCMinutes()).padStart(2, '0');
+  return `${thDate(bkk.toISOString().slice(0, 10))} ${hh}:${mm}`;
+}
+
+/** Date object from Postgres DATE -> 'YYYY-MM-DD' (Postgres DATE arrives as local-midnight Date) */
+export function isoDate(d) {
+  if (!d) return null;
+  if (typeof d === 'string') return d.slice(0, 10);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${dd}`;
+}
+
+export function bkkToday() {
+  return new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
+/**
+ * Parse a date typed by HR: YYYY-MM-DD, DD/MM/YYYY, D/M/YY, Buddhist years (25xx), Excel serial numbers.
+ * Returns 'YYYY-MM-DD' or null.
+ */
+export function parseDateInput(v) {
+  if (v === null || v === undefined || v === '') return null;
+  if (typeof v === 'number' && v > 20000 && v < 80000) {
+    const ms = Math.round((v - 25569) * 86400 * 1000);
+    return new Date(ms).toISOString().slice(0, 10);
+  }
+  const s = String(v).trim();
+  let y, m, d;
+  let mt = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
+  if (mt) { y = +mt[1]; m = +mt[2]; d = +mt[3]; }
+  else {
+    mt = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})$/);
+    if (!mt) return null;
+    d = +mt[1]; m = +mt[2]; y = +mt[3];
+    if (y < 100) y += y > 50 ? 2500 : 2000; // 2-digit: 67 -> 2567 (BE), 24 -> 2024
+  }
+  if (y > 2400) y -= 543;
+  if (m < 1 || m > 12 || d < 1 || d > 31) return null;
+  const iso = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  const chk = new Date(iso + 'T00:00:00Z');
+  if (isNaN(chk) || chk.getUTCDate() !== d) return null;
+  return iso;
+}
+
+export function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+export function num(v) {
+  if (v === null || v === undefined) return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+export function fmtScore(v) {
+  const n = num(v);
+  if (n === null) return '-';
+  return Number.isInteger(n) ? String(n) : n.toFixed(1);
+}
+
+export const STATUS_TH = {
+  pending: 'รอส่ง',
+  sent: 'ส่งแล้ว',
+  in_progress: 'กำลังทำ',
+  submitted: 'รอตรวจ',
+  graded: 'ตรวจแล้ว',
+  expired: 'ยกเลิก',
+};
