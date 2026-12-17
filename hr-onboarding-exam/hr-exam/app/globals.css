@@ -805,3 +805,6 @@ body { font-family: var(--text); font-weight: 400; letter-spacing: 0; }
 .sc { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 520px; }
 .sc-i { justify-content: center; }
 @media (max-width: 900px) { .sc { gap: 8px; } .sc-i { padding: 9px 6px; } .sc-i b { font-size: 15px; } .sc-i span { font-size: 12px; } }
+.demo { background: linear-gradient(135deg, #f3fbe4, #ffffff 60%); }
+.demo-people { display: grid; gap: 8px; margin-top: 14px; }
+.demo-p { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: space-between; background: #fff; border-radius: 14px; padding: 12px 14px; box-shadow: 0 6px 18px -14px rgba(10,42,30,.4); }

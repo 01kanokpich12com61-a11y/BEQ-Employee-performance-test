@@ -3,12 +3,15 @@ import { q, one } from '@/lib/db';
 import { thDate, thDateTime, fmtScore, STATUS_TH, bkkToday } from '@/lib/util';
 import { lineConfigured } from '@/lib/line';
 import RunDaily from './RunDaily';
+import DemoBox from './DemoBox';
+import { demoStatus } from '@/lib/demo';
 import { loadPlans, addDays, daysBetween } from '@/lib/schedule';
 
 export const dynamic = 'force-dynamic';
 
 export default async function Dashboard() {
-  const [stats, plans, recent, banks, lastCron] = await Promise.all([
+  const [demo, stats, plans, recent, banks, lastCron] = await Promise.all([
+    demoStatus(),
     one(`SELECT
         (SELECT count(*)::int FROM employees WHERE active) employees,
         (SELECT count(*)::int FROM employees WHERE active AND line_user_id IS NULL) unlinked,
@@ -48,6 +51,8 @@ export default async function Dashboard() {
         <div className="spacer" />
         <RunDaily />
       </div>
+
+      <DemoBox status={demo} />
 
       {!lineConfigured() && (
         <div className="alert warn">ยังไม่ได้เชื่อม LINE OA ระบบจะสร้างแบบทดสอบได้ แต่ยังส่งแจ้งเตือนไม่ได้ — ไปที่ <Link href="/admin/settings">ตั้งค่า / LINE</Link></div>
