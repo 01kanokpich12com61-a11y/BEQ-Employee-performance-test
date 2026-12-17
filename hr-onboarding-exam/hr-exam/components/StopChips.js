@@ -16,7 +16,7 @@ export default function StopChips({ stops, today = 0, stamp = false }) {
           const st = stamp && s.state === 'current' ? 'sent' : s.state;
           return (
             <li key={s.day} className={`sc-i is-${st}`} style={{ '--i': i }}>
-              <b>{s.day}</b><span>วัน</span>
+              {s.day === 1 ? <b>วันแรก</b> : <><b>{s.day}</b><span>{s.unit || 'วัน'}</span></>}
               {LABEL[st] && <small>{LABEL[st]}</small>}
             </li>
           );

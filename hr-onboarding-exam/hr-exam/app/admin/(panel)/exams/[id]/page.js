@@ -15,5 +15,6 @@ export default async function ExamPage({ params }) {
        FROM questions qq WHERE exam_id=$1 ORDER BY qq.active DESC, qq.qtype, qq.id`,
     [id]
   );
-  return <ExamClient exam={exam} questions={questions.map((x) => ({ ...x, points: Number(x.points) }))} />;
+  const hol = await q('SELECT d::text AS d FROM holidays');
+  return <ExamClient exam={exam} holidays={hol.map((h) => h.d)} questions={questions.map((x) => ({ ...x, points: Number(x.points) }))} />;
 }

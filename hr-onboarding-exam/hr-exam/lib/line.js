@@ -59,7 +59,7 @@ export function examCard({ name, title, milestone, qCount, dueDate, url, reminde
   const head = reminder ? '⏰ เตือนความจำ: แบบทดสอบใกล้ครบกำหนด' : '📝 ถึงเวลาทำแบบทดสอบแล้ว';
   const rows = [
     ['ผู้ทำ', name],
-    ['อายุงาน', `${milestone} วัน`],
+    ['ด่าน', milestone === 1 ? 'วันแรก' : `ครบ ${milestone} วัน`],
     ['จำนวน', `${qCount} ข้อ`],
   ];
   if (timeLimit) rows.push(['เวลา', `${timeLimit} นาที`]);

@@ -2,13 +2,14 @@ import { q, one, getSetting } from './db';
 import { randomToken } from './auth';
 import { shuffle, examLink, num, bkkToday, fmtScore, appUrl } from './util';
 import { push, examCard, text, lineConfigured } from './line';
+import { getCalendar, loadPlans, addDays } from './schedule';
 
 /**
  * Draw a random question set for an employee and create the assignment.
  * Avoids handing out a set identical to one already given for the same exam.
  * Returns the assignment row, or the existing one if already created.
  */
-export async function createAssignment(employeeId, examId) {
+export async function createAssignment(employeeId, examId, dueDate = null) {
   const existing = await one('SELECT * FROM assignments WHERE employee_id=$1 AND exam_id=$2', [employeeId, examId]);
   if (existing) return { assignment: existing, created: false };
 
@@ -39,14 +40,20 @@ export async function createAssignment(employeeId, examId) {
     ...es.map((x) => ({ q: x.id })),
   ];
 
+  // Deadline = due_before_days working days before the milestone (the day it is sent, by default),
+  // so HR can grade and report to management on the milestone day. Never earlier than today.
+  if (!dueDate) {
+    const emp = await one('SELECT start_date::text AS sd FROM employees WHERE id=$1', [employeeId]);
+    if (!emp) throw new Error('ไม่พบพนักงาน');
+    dueDate = (await getCalendar()).plan(emp.sd, exam).due;
+  }
+  const today = bkkToday();
+  if (dueDate < today) dueDate = today;
   const row = await one(
-    // Deadline = a few days before the milestone, so HR can grade and report to management on the milestone day.
-    // If the employee was added late, the deadline is today.
     `INSERT INTO assignments (employee_id, exam_id, milestone_day, token, layout, set_signature, due_date)
-     SELECT $1,$2,$3,$4,$5,$6, GREATEST(e.start_date + ($3::int - $7::int), (now() AT TIME ZONE 'Asia/Bangkok')::date)
-       FROM employees e WHERE e.id=$1
+     VALUES ($1,$2,$3,$4,$5,$6,$7::date)
      ON CONFLICT (employee_id, exam_id) DO NOTHING RETURNING *`,
-    [employeeId, examId, exam.milestone_day, randomToken(), JSON.stringify(layout), sig, exam.due_before_days]
+    [employeeId, examId, exam.milestone_day, randomToken(), JSON.stringify(layout), sig, dueDate]
   );
   if (!row) {
     const again = await one('SELECT * FROM assignments WHERE employee_id=$1 AND exam_id=$2', [employeeId, examId]);
@@ -286,7 +293,8 @@ export async function notifyResult(assignmentId) {
 
 /**
  * Daily job (08:00):
- *  1. send each exam `send_before_days` before its milestone (default: the day before, to be done that same day)
+ *  1. on working days, send each exam `send_before_days` working days before its milestone
+ *     (default 1: sent on working day 6, done that day, HR reports on working day 7)
  *  2. retry unsent
  *  3. on the milestone day, send the results report to management (CEO/COO)
  * The afternoon job (runAfternoon) reminds employees who haven't submitted and warns HR about tomorrow's reports.
@@ -296,21 +304,18 @@ export async function runDaily({ dryRun = false } = {}) {
   const grace = Number(await getSetting('grace_days', '3'));
   const summary = { today: bkkToday(), created: 0, sent: 0, failed: 0, reminders: 0, errors: [], items: [] };
 
-  const due = await q(
-    `SELECT e.id AS employee_id, e.full_name, x.id AS exam_id, x.milestone_day, x.title,
-            ((now() AT TIME ZONE 'Asia/Bangkok')::date - e.start_date) AS days
-       FROM employees e CROSS JOIN exams x
-      WHERE e.active AND x.active
-        AND ((now() AT TIME ZONE 'Asia/Bangkok')::date - e.start_date) BETWEEN x.milestone_day - x.send_before_days AND x.milestone_day + $1
-        AND NOT EXISTS (SELECT 1 FROM assignments a WHERE a.employee_id=e.id AND a.exam_id=x.id)
-      ORDER BY e.id, x.milestone_day`,
-    [grace]
-  );
+  // Calendar-day exams go out every day, weekends included. Working-day exams only on working days.
+  // Exams marked auto_send=false (the day-1 exam) are sent by HR by hand.
+  const { cal, today, rows } = await loadPlans();
+  const due = rows
+    .filter((r) => !r.a && r.x.auto_send !== false && (r.x.count_mode !== 'work' || cal.isWork(today)))
+    .filter((r) => today >= r.plan.send && today <= addDays(r.plan.report, grace))
+    .map((r) => ({ employee_id: r.e.id, full_name: r.e.full_name, exam_id: r.x.id, title: r.x.title, due: r.plan.due }));
   for (const d of due) {
     summary.items.push(`${d.full_name}: ${d.title}`);
     if (dryRun) continue;
     try {
-      const { assignment, created } = await createAssignment(d.employee_id, d.exam_id);
+      const { assignment, created } = await createAssignment(d.employee_id, d.exam_id, d.due);
       if (created) summary.created++;
       const r = await sendAssignment(assignment.id);
       r.ok ? summary.sent++ : summary.failed++;

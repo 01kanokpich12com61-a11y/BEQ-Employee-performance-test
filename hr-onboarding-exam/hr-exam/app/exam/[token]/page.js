@@ -1,7 +1,7 @@
 import { loadByToken } from '@/lib/exam';
 import { getSetting, q } from '@/lib/db';
 import { thDate, thDateTime, bkkToday } from '@/lib/util';
-import { stopState } from '@/components/Journey';
+import { getCalendar, stopStateByDate, daysBetween } from '@/lib/schedule';
 import ExamClient from './ExamClient';
 
 export const dynamic = 'force-dynamic';
@@ -35,25 +35,31 @@ export default async function ExamPage({ params }) {
     );
   }
 
-  const [company, exams, mine, daysRow] = await Promise.all([
+  const [company, exams, mine, emp, cal] = await Promise.all([
     getSetting('company_name', ''),
-    q('SELECT id, milestone_day FROM exams WHERE active ORDER BY milestone_day'),
+    q('SELECT * FROM exams WHERE active ORDER BY milestone_day'),
     q('SELECT exam_id, status, passed FROM assignments WHERE employee_id=$1', [a.employee_id]),
-    q(`SELECT ((now() AT TIME ZONE 'Asia/Bangkok')::date - start_date) d FROM employees WHERE id=$1`, [a.employee_id]),
+    q('SELECT start_date::text AS sd FROM employees WHERE id=$1', [a.employee_id]),
+    getCalendar(),
   ]);
-  const today = Number(daysRow[0]?.d || 0);
+  const sd = emp[0].sd;
+  const todayIso = bkkToday();
+  const diff = daysBetween(sd, todayIso);
+  const today = diff < 0 ? diff : diff + 1;
   const byExam = Object.fromEntries(mine.map((m) => [m.exam_id, m]));
   const stops = exams.map((x) => ({
     day: x.milestone_day,
-    state: x.id === a.exam_id ? 'current' : stopState(byExam[x.id], x.milestone_day, today),
+    unit: x.count_mode === 'work' ? 'วันทำงาน' : 'วัน',
+    state: x.id === a.exam_id ? 'current' : stopStateByDate(byExam[x.id], cal.plan(sd, x), todayIso),
   }));
-
+  const mine1 = exams.find((x) => x.id === a.exam_id);
+  const report = mine1 ? cal.plan(sd, mine1).report : null;
   return (
     <ExamClient
       token={token}
       journey={{ stops, today }}
       info={{
-        company, title: a.title, description: a.description, name: a.full_name, code: a.emp_code, milestone: a.milestone_day,
+        company, title: a.title, unit: mine1?.count_mode === 'work' ? 'วันทำงาน' : 'วัน', reportOn: report ? thDate(report) : null, reportTomorrow: report ? daysBetween(todayIso, report) === 1 : false, description: a.description, name: a.full_name, code: a.emp_code, milestone: a.milestone_day,
         due: thDate(a.due), dueToday: a.due === bkkToday(), overdue: a.due < bkkToday(), timeLimit: a.time_limit_min, startedAt: a.started_at ? new Date(a.started_at).toISOString() : null,
         mcCount: questions.filter((x) => x.type === 'mc').length, essayCount: questions.filter((x) => x.type === 'essay').length,
       }}

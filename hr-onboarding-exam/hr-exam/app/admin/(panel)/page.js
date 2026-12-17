@@ -3,11 +3,12 @@ import { q, one } from '@/lib/db';
 import { thDate, thDateTime, fmtScore, STATUS_TH, bkkToday } from '@/lib/util';
 import { lineConfigured } from '@/lib/line';
 import RunDaily from './RunDaily';
+import { loadPlans, addDays, daysBetween } from '@/lib/schedule';
 
 export const dynamic = 'force-dynamic';
 
 export default async function Dashboard() {
-  const [stats, upcoming, recent, banks, lastCron] = await Promise.all([
+  const [stats, plans, recent, banks, lastCron] = await Promise.all([
     one(`SELECT
         (SELECT count(*)::int FROM employees WHERE active) employees,
         (SELECT count(*)::int FROM employees WHERE active AND line_user_id IS NULL) unlinked,
@@ -17,26 +18,25 @@ export default async function Dashboard() {
         (SELECT count(*)::int FROM assignments WHERE status IN ('sent','in_progress') AND due_date < (now() AT TIME ZONE 'Asia/Bangkok')::date) overdue,
         (SELECT count(*)::int FROM assignments WHERE status='graded' AND graded_at > now() - interval '30 days') graded30,
         (SELECT count(*)::int FROM assignments WHERE status='graded' AND passed AND graded_at > now() - interval '30 days') passed30`),
-    q(`SELECT e.id, e.full_name, e.emp_code, e.department, e.line_user_id, x.title, x.milestone_day,
-              (e.start_date + x.milestone_day - x.send_before_days)::text AS due_on,
-              (e.start_date + x.milestone_day)::text AS report_on,
-              (e.start_date + x.milestone_day - x.send_before_days) - (now() AT TIME ZONE 'Asia/Bangkok')::date AS in_days
-         FROM employees e CROSS JOIN exams x
-        WHERE e.active AND x.active
-          AND (e.start_date + x.milestone_day - x.send_before_days) BETWEEN (now() AT TIME ZONE 'Asia/Bangkok')::date AND (now() AT TIME ZONE 'Asia/Bangkok')::date + 7
-          AND NOT EXISTS (SELECT 1 FROM assignments a WHERE a.employee_id=e.id AND a.exam_id=x.id)
-        ORDER BY due_on, e.full_name LIMIT 30`),
+    loadPlans(),
     q(`SELECT a.id, a.status, a.total_score, a.max_score, a.mc_score, a.mc_max, a.passed, a.submitted_at,
               e.full_name, e.emp_code, x.title
          FROM assignments a JOIN employees e ON e.id=a.employee_id JOIN exams x ON x.id=a.exam_id
         WHERE a.submitted_at IS NOT NULL ORDER BY a.submitted_at DESC LIMIT 10`),
-    q(`SELECT x.id, x.title, x.milestone_day, x.mc_count, x.essay_count, x.active,
+    q(`SELECT x.id, x.title, x.milestone_day, x.count_mode, x.mc_count, x.essay_count, x.active,
               count(qq.*) FILTER (WHERE qq.qtype='mc' AND qq.active)::int mc,
               count(qq.*) FILTER (WHERE qq.qtype='essay' AND qq.active)::int es
          FROM exams x LEFT JOIN questions qq ON qq.exam_id=x.id GROUP BY x.id ORDER BY x.milestone_day`),
     one("SELECT created_at, ok, detail FROM notification_log WHERE kind='cron' ORDER BY created_at DESC LIMIT 1"),
   ]);
 
+  const { today } = plans;
+  const upcoming = plans.rows
+    .filter((r) => !r.a && r.plan.send >= today && r.plan.send <= addDays(today, 7))
+    .sort((a, b) => (a.plan.send < b.plan.send ? -1 : a.plan.send > b.plan.send ? 1 : a.e.full_name.localeCompare(b.e.full_name)))
+    .slice(0, 30)
+    .map((r) => ({ full_name: r.e.full_name, emp_code: r.e.emp_code, line_user_id: r.e.line_user_id, milestone_day: r.x.milestone_day,
+      unit: r.x.count_mode === 'work' ? 'วันทำงาน' : 'วัน', manual: r.x.auto_send === false, due_on: r.plan.send, report_on: r.plan.report, in_days: daysBetween(today, r.plan.send) }));
   const thinBanks = banks.filter((b) => b.active && (b.mc < b.mc_count || b.es < b.essay_count));
   const passRate = stats.graded30 ? Math.round((stats.passed30 / stats.graded30) * 100) : null;
 
@@ -82,7 +82,7 @@ export default async function Dashboard() {
                 <tr key={i}>
                   <td>{u.full_name} <span className="muted small">{u.emp_code}</span>
                     {!u.line_user_id && <div><span className="pill warn">ยังไม่ผูก LINE</span></div>}</td>
-                  <td>{u.milestone_day} วัน</td>
+                  <td>{u.manual ? <>วันแรก <span className="muted small">(HR กดส่งเอง)</span></> : <>{u.milestone_day} {u.unit}</>}</td>
                   <td className="nowrap">{thDate(u.due_on)}<div className="muted small">{u.in_days === 0 ? 'วันนี้' : `อีก ${u.in_days} วัน`}</div></td>
                   <td className="nowrap small">{thDate(u.report_on)}</td>
                 </tr>))}
@@ -112,7 +112,7 @@ export default async function Dashboard() {
         <div className="tw"><table className="t"><thead><tr><th>อายุงาน</th><th>ชุด</th><th className="right">ปรนัยในคลัง / สุ่ม</th><th className="right">อัตนัยในคลัง / สุ่ม</th><th></th></tr></thead><tbody>
           {banks.map((b) => (
             <tr key={b.id}>
-              <td className="nowrap"><b>{b.milestone_day} วัน</b></td>
+              <td className="nowrap"><b>{b.milestone_day} {b.count_mode === 'work' ? 'วันทำงาน' : 'วัน'}</b></td>
               <td><Link href={`/admin/exams/${b.id}`}>{b.title}</Link></td>
               <td className="right" style={{ color: b.mc < b.mc_count ? 'var(--bad)' : undefined }}>{b.mc} / {b.mc_count}</td>
               <td className="right" style={{ color: b.es < b.essay_count ? 'var(--bad)' : undefined }}>{b.es} / {b.essay_count}</td>
@@ -120,7 +120,7 @@ export default async function Dashboard() {
             </tr>))}
         </tbody></table></div>
         <p className="muted small" style={{ marginBottom: 0 }}>
-          ทุกวัน 08:00 น. ระบบส่งแบบทดสอบล่วงหน้าก่อนครบแต่ละด่าน และส่งรายงานให้ผู้บริหารในวันที่ครบ
+          ทุกวัน 08:00 น. ระบบส่งแบบทดสอบก่อนครบแต่ละด่าน 1 วัน และส่งรายงานให้ HR ในวันที่ครบ (นับรวมเสาร์–อาทิตย์และวันหยุด) แบบทดสอบวันแรก HR กดส่งเองจากหน้าพนักงาน
           {lastCron && <> · รอบล่าสุด {thDateTime(lastCron.created_at)} {lastCron.ok ? '✓' : '⚠️'}</>}
         </p>
       </div>

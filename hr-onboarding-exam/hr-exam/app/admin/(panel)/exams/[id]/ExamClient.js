@@ -1,4 +1,5 @@
 'use client';
+import { WorkCalendar } from '@/lib/workcal';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -6,7 +7,7 @@ import { api, Modal, ImportBox, ActionButton } from '@/components/ui';
 
 const TH = ['ก', 'ข', 'ค', 'ง', 'จ', 'ฉ'];
 
-export default function ExamClient({ exam, questions }) {
+export default function ExamClient({ exam, questions, holidays = [] }) {
   const router = useRouter();
   const [tab, setTab] = useState('all');
   const [edit, setEdit] = useState(null);
@@ -35,7 +36,7 @@ export default function ExamClient({ exam, questions }) {
       </div>
 
       <div className="grid g4" style={{ marginBottom: 16 }}>
-        <div className="stat"><div className="n">{exam.milestone_day} วัน</div><div className="l">ส่งก่อนครบ {exam.send_before_days} วัน{exam.send_before_days === exam.due_before_days ? ' ทำให้เสร็จในวันนั้น' : `, ส่งคำตอบก่อนครบ ${exam.due_before_days} วัน`} และรายงานผู้บริหารวันที่ครบ</div></div>
+        <div className="stat"><div className="n">{exam.milestone_day === 1 ? 'วันแรก' : `${exam.milestone_day} ${exam.count_mode === 'work' ? 'วันทำงาน' : 'วัน'}`}</div><div className="l">{exam.auto_send === false ? 'HR กดส่งเองจากหน้าพนักงาน ทำให้เสร็จในวันนั้น' : <>ส่งก่อนครบ {exam.send_before_days} {exam.count_mode === 'work' ? 'วันทำงาน' : 'วัน'}{exam.send_before_days === exam.due_before_days ? ' ทำให้เสร็จในวันนั้น' : `, ส่งคำตอบก่อนครบ ${exam.due_before_days} วัน`} และ HR รายงานผู้บริหารวันที่ครบ</>}</div></div>
         <div className={`stat ${mc < exam.mc_count ? 'hl' : ''}`}><div className="n">{mc} <span className="muted" style={{ fontSize: 15 }}>/ สุ่ม {exam.mc_count}</span></div><div className="l">ข้อปรนัยในคลัง (ตรวจอัตโนมัติ)</div></div>
         <div className={`stat ${es < exam.essay_count ? 'hl' : ''}`}><div className="n">{es} <span className="muted" style={{ fontSize: 15 }}>/ สุ่ม {exam.essay_count}</span></div><div className="l">ข้ออัตนัยในคลัง (HR ตรวจ)</div></div>
         <div className="stat"><div className="n">{exam.pass_percent}%</div><div className="l">เกณฑ์ผ่าน{exam.time_limit_min ? ` · จำกัดเวลา ${exam.time_limit_min} นาที` : ' · ไม่จำกัดเวลา'}</div></div>
@@ -78,7 +79,7 @@ export default function ExamClient({ exam, questions }) {
       </div>
 
       {edit && <QuestionForm q={edit} examId={exam.id} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); router.refresh(); }} />}
-      {settings && <SettingsForm exam={exam} onClose={() => setSettings(false)} onSaved={() => { setSettings(false); router.refresh(); }} />}
+      {settings && <SettingsForm exam={exam} holidays={holidays} onClose={() => setSettings(false)} onSaved={() => { setSettings(false); router.refresh(); }} />}
       {importing && (
         <Modal title="นำเข้าข้อสอบจาก Excel / CSV" onClose={() => setImporting(false)} wide>
           <ImportBox
@@ -161,7 +162,7 @@ function QuestionForm({ q, examId, onClose, onSaved }) {
   );
 }
 
-function SettingsForm({ exam, onClose, onSaved }) {
+function SettingsForm({ exam, holidays, onClose, onSaved }) {
   const [f, setF] = useState({ ...exam, time_limit_min: exam.time_limit_min ?? '' });
   const [err, setErr] = useState('');
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
@@ -177,11 +178,21 @@ function SettingsForm({ exam, onClose, onSaved }) {
           <label className="f"><span>สุ่มข้อปรนัย (ข้อ)</span><input type="number" min="0" value={f.mc_count} onChange={set('mc_count')} /></label>
           <label className="f"><span>สุ่มข้ออัตนัย (ข้อ)</span><input type="number" min="0" value={f.essay_count} onChange={set('essay_count')} /></label>
           <label className="f"><span>เกณฑ์ผ่าน (%)</span><input type="number" min="0" max="100" value={f.pass_percent} onChange={set('pass_percent')} /></label>
-          <label className="f"><span>ส่งแบบทดสอบล่วงหน้า (วัน ก่อนครบ {exam.milestone_day} วัน)</span><input type="number" min="0" value={f.send_before_days} onChange={set('send_before_days')} /></label>
-          <label className="f"><span>กำหนดส่งคำตอบ (วัน ก่อนครบ {exam.milestone_day} วัน)</span><input type="number" min="0" value={f.due_before_days} onChange={set('due_before_days')} /></label>
+          <label className="f"><span>วิธีส่ง</span>
+            <select value={f.auto_send === false || f.auto_send === 'false' ? 'false' : 'true'} onChange={(e) => setF({ ...f, auto_send: e.target.value === 'true' })}>
+              <option value="true">ส่งอัตโนมัติทาง LINE ตามวันที่</option>
+              <option value="false">HR กดส่งเอง (เช่น วันปฐมนิเทศ)</option>
+            </select></label>
+          <label className="f"><span>นับ {exam.milestone_day} วันแบบไหน</span>
+            <select value={f.count_mode || 'calendar'} onChange={set('count_mode')}>
+              <option value="calendar">นับทุกวัน รวมเสาร์–อาทิตย์และวันหยุด</option>
+              <option value="work">นับเฉพาะวันทำงาน (ข้ามเสาร์–อาทิตย์และวันในเมนูวันหยุด)</option>
+            </select></label>
+          <label className="f"><span>ส่งแบบทดสอบล่วงหน้า (วัน ก่อนวันครบ)</span><input type="number" min="0" value={f.send_before_days} onChange={set('send_before_days')} /></label>
+          <label className="f"><span>กำหนดส่งคำตอบ (วัน ก่อนวันครบ)</span><input type="number" min="0" value={f.due_before_days} onChange={set('due_before_days')} /></label>
           <label className="f"><span>จำกัดเวลาทำ (นาที, เว้นว่าง = ไม่จำกัด)</span><input type="number" min="1" value={f.time_limit_min} onChange={set('time_limit_min')} /></label>
         </div>
-        <Timeline milestone={exam.milestone_day} send={Number(f.send_before_days)} due={Number(f.due_before_days)} />
+        <Timeline milestone={exam.milestone_day} mode={f.count_mode || 'calendar'} send={Number(f.send_before_days)} due={Number(f.due_before_days)} holidays={holidays} />
         {err && <div className="alert bad">{err}</div>}
         <div className="actions" style={{ justifyContent: 'space-between' }}>
           <ActionButton url={`/api/admin/exams/${exam.id}`} method="PUT" data={{ action: 'toggle' }} onDone={onClose}>{exam.active ? 'ปิดใช้งานชุดนี้' : 'เปิดใช้งานชุดนี้'}</ActionButton>
@@ -196,14 +207,16 @@ function SettingsForm({ exam, onClose, onSaved }) {
 }
 
 const TH_M = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-function Timeline({ milestone, send, due }) {
-  // Worked example with a start date of 26 Oct 2026 so HR can sanity-check the schedule.
-  const start = Date.UTC(2026, 9, 26);
-  const f = (n) => { const d = new Date(start + n * 86400000); return `${d.getUTCDate()} ${TH_M[d.getUTCMonth()]}`; };
+const TH_D = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
+function Timeline({ milestone, mode, send, due, holidays }) {
+  // Worked example with a start date of Mon 26 Oct 2026 so HR can sanity-check the schedule.
   if (!Number.isFinite(send) || !Number.isFinite(due)) return null;
+  const cal = new WorkCalendar(holidays);
+  const p = cal.plan('2026-10-26', { milestone_day: milestone, count_mode: mode, send_before_days: send, due_before_days: due });
+  const f = (iso) => { const d = new Date(iso + 'T00:00:00Z'); return `${TH_D[d.getUTCDay()]} ${d.getUTCDate()} ${TH_M[d.getUTCMonth()]}`; };
   return (
     <div className="alert info small">
-      ตัวอย่าง: เริ่มงาน 26 ต.ค. → ส่งแบบทดสอบเช้า <b>{f(milestone - send)}</b> → {send === due ? <>ต้องทำให้เสร็จ<b>ในวันเดียวกัน</b></> : <>ต้องส่งคำตอบภายใน <b>{f(milestone - due)}</b></>} → HR ตรวจ → รายงานผู้บริหารเช้า <b>{f(milestone)}</b> (ครบ {milestone} วัน)
+      ตัวอย่าง: เริ่มงานจันทร์ 26 ต.ค. (วันที่ 1) → ส่งแบบทดสอบเช้า <b>{f(p.send)}</b> → {p.send === p.due ? <>ต้องทำให้เสร็จ<b>ในวันเดียวกัน</b></> : <>ต้องส่งคำตอบภายใน <b>{f(p.due)}</b></>} → HR ตรวจ → รายงานผู้บริหาร <b>{f(p.report)}</b> (ครบ {milestone} {mode === 'work' ? 'วันทำงาน' : 'วัน'})
     </div>
   );
 }

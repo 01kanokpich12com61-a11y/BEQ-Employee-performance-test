@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import { q, one } from './db';
 import { push, text, lineConfigured } from './line';
 import { appUrl, bkkToday, thDate, fmtScore } from './util';
+import { loadPlans, addDays as addD } from './schedule';
 
 function secret() {
   return process.env.CRON_SECRET || process.env.ADMIN_PASSWORD || 'report';
@@ -19,27 +20,23 @@ export function checkSig(date, milestone, sig) {
   return typeof sig === 'string' && sig.length === want.length && crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(want));
 }
 
-function addDays(iso, n) {
-  const d = new Date(iso + 'T00:00:00Z');
-  d.setUTCDate(d.getUTCDate() + n);
-  return d.toISOString().slice(0, 10);
-}
-
 /** Everyone whose milestone `milestone` falls on `date`, with their result for that exam. */
-export async function buildReport(date, milestone) {
+export async function buildReport(date, milestone, plans = null) {
   const exam = await one('SELECT id, title, pass_percent, milestone_day FROM exams WHERE milestone_day=$1', [milestone]);
   if (!exam) return null;
-  const rows = await q(
+  const P = plans || (await loadPlans({ activeOnly: false }));
+  const ids = P.rows.filter((r) => r.x.id === exam.id && r.plan.report === date).map((r) => r.e.id);
+  const rows = ids.length ? await q(
     `SELECT e.id, e.emp_code, e.full_name, e.department, e.position, e.start_date::text start_date,
             a.id AS assignment_id, a.status, a.mc_score, a.mc_max, a.essay_score, a.essay_max, a.total_score, a.max_score,
             a.passed, a.grader_note, a.submitted_at, a.due_date::text due,
             ((a.submitted_at AT TIME ZONE 'Asia/Bangkok')::date > a.due_date) AS late
        FROM employees e
        LEFT JOIN assignments a ON a.employee_id=e.id AND a.exam_id=$2
-      WHERE e.start_date = $1::date - $3::int
+      WHERE e.id = ANY($1::int[])
       ORDER BY e.department NULLS LAST, e.full_name`,
-    [date, exam.id, milestone]
-  );
+    [ids, exam.id]
+  ) : [];
   const people = rows.map((r) => {
     let state = 'missing';
     if (r.status === 'graded') state = r.passed ? 'passed' : 'failed';
@@ -110,13 +107,14 @@ export async function sendReport(date, milestone, { force = false } = {}) {
 export async function sendDueExecReports() {
   if (!lineConfigured()) return 0;
   const today = bkkToday();
-  const exams = await q('SELECT milestone_day FROM exams WHERE active ORDER BY milestone_day');
+  const plans = await loadPlans({ activeOnly: false });
+  const exams = plans.exams;
   const hr = await q("SELECT line_user_id FROM hr_recipients WHERE role='hr'");
   let n = 0;
   for (const x of exams) {
     const already = await one("SELECT 1 FROM notification_log WHERE kind='hr_report' AND detail LIKE $1 LIMIT 1", [`${today} ด่าน ${x.milestone_day} %`]);
     if (already) continue;
-    const rep = await buildReport(today, x.milestone_day);
+    const rep = await buildReport(today, x.milestone_day, plans);
     if (!rep || !rep.people.length) continue;
     const msg = text(`📋 รายงานสำหรับนำเสนอ CEO / COO วันนี้\n\n${reportText(rep)}\n\nส่งให้ผู้บริหารทาง LINE ได้ที่: ${appUrl()}/admin/reports`);
     for (const h of hr) await push(h.line_user_id, msg);
@@ -126,16 +124,17 @@ export async function sendDueExecReports() {
   return n;
 }
 
-/** The day before a report: tell HR what still needs grading. Once per day. */
+/** The day before a report: tell HR what still needs grading. Once per report day. */
 export async function warnHRBeforeReport() {
   if (!lineConfigured()) return 0;
-  const tomorrow = addDays(bkkToday(), 1);
-  const done = await one("SELECT 1 FROM notification_log WHERE kind='hr_prereport' AND detail LIKE $1 LIMIT 1", [`${tomorrow}%`]);
+  const plans = await loadPlans({ activeOnly: false });
+  const { today } = plans;
+  const target = addD(today, 1);
+  const done = await one("SELECT 1 FROM notification_log WHERE kind='hr_prereport' AND detail LIKE $1 LIMIT 1", [`${target}%`]);
   if (done) return 0;
-  const exams = await q('SELECT milestone_day FROM exams WHERE active ORDER BY milestone_day');
   const parts = [];
-  for (const x of exams) {
-    const rep = await buildReport(tomorrow, x.milestone_day);
+  for (const x of plans.exams) {
+    const rep = await buildReport(target, x.milestone_day, plans);
     if (!rep || !rep.people.length) continue;
     const t = rep.totals;
     if (t.grading || t.notSubmitted) {
@@ -144,29 +143,28 @@ export async function warnHRBeforeReport() {
   }
   if (!parts.length) return 0;
   const hr = await q("SELECT line_user_id FROM hr_recipients WHERE role='hr'");
-  const msg = text(`⏰ พรุ่งนี้ (${thDate(tomorrow)}) ต้องรายงานผลให้ CEO / COO\n\n${parts.join('\n')}\n\nตรวจข้อเขียนได้ที่: ${appUrl()}/admin/grading`);
+  const when = 'พรุ่งนี้';
+  const msg = text(`⏰ ${when} (${thDate(target)}) ต้องรายงานผลให้ CEO / COO\n\n${parts.join('\n')}\n\nตรวจข้อเขียนได้ที่: ${appUrl()}/admin/grading`);
   for (const h of hr) await push(h.line_user_id, msg);
-  await q("INSERT INTO notification_log(kind, ok, detail) VALUES ('hr_prereport', true, $1)", [`${tomorrow} ${parts.join(' / ')}`]);
+  await q("INSERT INTO notification_log(kind, ok, detail) VALUES ('hr_prereport', true, $1)", [`${target} ${parts.join(' / ')}`]);
   return hr.length;
 }
 
 /** Upcoming + recent report days for the admin page. */
 export async function reportCalendar(daysBack = 14, daysAhead = 21) {
-  return q(
-    `WITH d AS (
-       SELECT (e.start_date + x.milestone_day) AS rd, x.milestone_day, x.title, a.status
-         FROM employees e CROSS JOIN exams x
-         LEFT JOIN assignments a ON a.employee_id=e.id AND a.exam_id=x.id
-        WHERE x.active
-          AND (e.start_date + x.milestone_day) BETWEEN (now() AT TIME ZONE 'Asia/Bangkok')::date - $1::int AND (now() AT TIME ZONE 'Asia/Bangkok')::date + $2::int
-     )
-     SELECT d.rd::text AS report_date, d.milestone_day, d.title, count(*)::int AS people,
-            count(*) FILTER (WHERE d.status='graded')::int AS graded,
-            count(*) FILTER (WHERE d.status='submitted')::int AS grading,
-            max(r.sent_at) AS sent_at
-       FROM d LEFT JOIN exec_reports r ON r.report_date=d.rd AND r.milestone_day=d.milestone_day
-      GROUP BY d.rd, d.milestone_day, d.title
-      ORDER BY d.rd, d.milestone_day`,
-    [daysBack, daysAhead]
-  );
+  const { rows, today } = await loadPlans({ activeOnly: false });
+  const from = addD(today, -daysBack), to = addD(today, daysAhead);
+  const sent = await q('SELECT report_date::text d, milestone_day, sent_at FROM exec_reports WHERE report_date BETWEEN $1 AND $2', [from, to]);
+  const sentMap = Object.fromEntries(sent.map((r) => [`${r.d}:${r.milestone_day}`, r.sent_at]));
+  const groups = {};
+  for (const r of rows) {
+    const d = r.plan.report;
+    if (d < from || d > to) continue;
+    const k = `${d}:${r.x.milestone_day}`;
+    const g = (groups[k] ||= { report_date: d, milestone_day: r.x.milestone_day, title: r.x.title, people: 0, graded: 0, grading: 0, sent_at: sentMap[k] || null });
+    g.people++;
+    if (r.a?.status === 'graded') g.graded++;
+    if (r.a?.status === 'submitted') g.grading++;
+  }
+  return Object.values(groups).sort((a, b) => (a.report_date === b.report_date ? a.milestone_day - b.milestone_day : a.report_date < b.report_date ? -1 : 1));
 }

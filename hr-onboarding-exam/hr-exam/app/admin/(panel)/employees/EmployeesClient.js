@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { api, Modal, ImportBox, ActionButton } from '@/components/ui';
 import { thDate } from '@/lib/util';
-import Journey, { stopState } from '@/components/Journey';
+import Journey from '@/components/Journey';
 
 const EMPTY = { emp_code: '', full_name: '', department: '', position: '', phone: '', email: '', start_date: '' };
 
@@ -68,7 +68,7 @@ export default function EmployeesClient({ employees, exams }) {
                       : <button className="btn ghost sm" onClick={() => setCodeFor(e)}>รหัส {e.link_code}</button>}
                   </td>
                   <td data-label="เส้นทาง">
-                    <Journey size="sm" today={e.days} stops={exams.map((x) => ({ day: x.milestone_day, state: stopState(e.asg[x.id], x.milestone_day, e.days) }))} />
+                    <Journey size="sm" today={e.days} stops={e.stops} />
                   </td>
                   <td className="nowrap">
                     <button className="btn ghost sm" onClick={() => setEdit({ ...e })}>แก้ไข</button>{' '}

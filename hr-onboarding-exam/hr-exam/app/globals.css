@@ -801,3 +801,7 @@ body { font-family: var(--text); font-weight: 400; letter-spacing: 0; }
 @keyframes ldbar { from { background-position: -50% 0; } to { background-position: 150% 0; } }
 @media (max-width: 900px) { .ld-row { grid-template-columns: 1fr 1fr; } .ld-row .ld-card:last-child { display: none; } }
 @media (prefers-reduced-motion: reduce) { .ld-bar, .ld-h, .ld-card, .ld-block { animation: none; } }
+/* 7 milestones (day 1 + six): an even 4-column grid at every width */
+.sc { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 520px; }
+.sc-i { justify-content: center; }
+@media (max-width: 900px) { .sc { gap: 8px; } .sc-i { padding: 9px 6px; } .sc-i b { font-size: 15px; } .sc-i span { font-size: 12px; } }

@@ -21,7 +21,7 @@ export default async function ReportPage({ params }) {
       <main className="hp-wrap">
         <section className="rp-head">
           <p className="hp-eyebrow">รายงานโดยฝ่าย HR ประจำวันที่ {thDate(date)}</p>
-          <h1 className="hp-h1">ผลแบบทดสอบ<br />ด่าน {rep.milestone} วัน</h1>
+          <h1 className="hp-h1">ผลแบบทดสอบ<br />{rep.milestone === 1 ? 'วันแรก' : `ด่าน ${rep.milestone} วัน`}</h1>
           <div className="rp-stats">
             <div><b>{t.all}</b><span>พนักงาน</span></div>
             <div><b className="g">{t.passed}</b><span>ผ่าน</span></div>
