@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Journey from '@/components/Journey';
+import DayRuler from '@/components/DayRuler';
 import Brand from '@/components/Brand';
 
 const TH = ['ก', 'ข', 'ค', 'ง', 'จ', 'ฉ'];
@@ -114,12 +114,12 @@ export default function ExamClient({ token, info, questions, journey }) {
               </>
             ) : (
               <>
-                <p className="hp-eyebrow">วันที่ {journey.today} ของคุณกับเรา</p>
-                <h1 className="hp-h1">สวัสดี<br />คุณ{firstName}</h1>
+                <p className="hp-eyebrow">สวัสดี คุณ{firstName}</p>
+                <h1 className="hp-big"><span className="hp-num">{info.milestone}</span><span className="hp-unit">วัน<br />แบบทดสอบด่านนี้</span></h1>
                 <p className="hp-lead">{info.milestone - journey.today === 1 ? `พรุ่งนี้คุณจะครบ ${info.milestone} วัน` : `ด่าน ${info.milestone} วัน`} ทำแบบทดสอบให้เสร็จ{info.dueToday ? 'ภายในวันนี้' : `ภายใน ${info.due}`} ใช้เวลาไม่นาน ตอบตามที่เข้าใจได้เลย</p>
               </>
             )}
-            <Journey stops={journey.stops} today={journey.today} stamp={done} />
+            <div className="hp-intro-ruler"><DayRuler stops={journey.stops} today={journey.today} stamp={done} /></div>
           </section>
 
           <section className="hp-card">

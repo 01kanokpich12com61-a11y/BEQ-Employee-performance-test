@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import Journey from '@/components/Journey';
+import DayRuler from '@/components/DayRuler';
 import Brand from '@/components/Brand';
 import SecretInput from '@/components/SecretInput';
 
@@ -61,18 +61,17 @@ export default function Home({ company }) {
         <section className="hp-intro">
           {me ? (
             <>
-              <p className="hp-eyebrow">วันที่ {me.today} ของคุณกับเรา</p>
-              <h1 className="hp-h1">สวัสดี<br />คุณ{firstName}</h1>
-              <p className="hp-lead">{me.open.length ? 'มีแบบทดสอบรอคุณอยู่ ใช้เวลาไม่นาน ทำให้เสร็จก่อนวันครบกำหนดนะ' : me.next ? `ด่านต่อไปคือ ${me.next.milestone} วัน อีก ${me.next.inDays} วัน ระบบจะส่งลิงก์ให้ทาง LINE` : 'คุณผ่านเส้นทางทดลองงานครบทุกด่านแล้ว'}</p>
-              <Journey stops={me.stops} today={me.today} />
+              <p className="hp-eyebrow">สวัสดี คุณ{firstName}</p>
+              <h1 className="hp-big"><span className="hp-num">{me.today}</span><span className="hp-unit">วันแล้ว<br />ที่คุณอยู่กับเรา</span></h1>
+              <p className="hp-lead">{me.open.length ? 'มีแบบทดสอบรอคุณอยู่ ใช้เวลาไม่นาน ทำให้เสร็จภายในวันนี้นะ' : me.next ? `ด่านต่อไปคือ ${me.next.milestone} วัน อีก ${me.next.inDays} วัน ระบบจะส่งลิงก์ให้ทาง LINE` : 'คุณผ่านเส้นทางทดลองงานครบทุกด่านแล้ว'}</p>
             </>
           ) : (
             <>
-              <h1 className="hp-h1">119 วันแรก<br />ของคุณ</h1>
-              <p className="hp-lead">ช่วงทดลองงาน 119 วัน มีแบบทดสอบ 6 ด่าน ระบบจะส่งให้ทาง LINE ก่อนถึงแต่ละด่าน 1 วัน ทำให้เสร็จในวันนั้น แล้วฝ่าย HR จะตรวจและรายงานผลต่อผู้บริหาร</p>
-              <Journey stops={PREVIEW} today={0} />
+              <h1 className="hp-big"><span className="hp-num">119</span><span className="hp-unit">วันแรก<br />ของคุณ</span></h1>
+              <p className="hp-lead">ช่วงทดลองงานมีแบบทดสอบ 6 ด่าน ระบบส่งให้ทาง LINE ก่อนถึงแต่ละด่าน 1 วัน ทำให้เสร็จในวันนั้น แล้วฝ่าย HR จะตรวจและรายงานผลต่อผู้บริหาร</p>
             </>
           )}
+          <div className="hp-ruler-in"><DayRuler stops={me ? me.stops : PREVIEW} today={me ? me.today : 0} /></div>
         </section>
 
         <section className="hp-card">
@@ -132,21 +131,25 @@ export default function Home({ company }) {
         </section>
       </main>
 
+      <section className="hp-wrap hp-ruler hp-ruler-out" aria-label="เส้นทางทดลองงาน">
+        <DayRuler stops={me ? me.stops : PREVIEW} today={me ? me.today : 0} />
+      </section>
+
       {!me && (
         <section className="hp-wrap hp-how" aria-label="ขั้นตอน">
           <h2 className="hp-how-h">ทำงานอย่างไร</h2>
           <ol className="hp-steps">
             <li>
-              <span className="hp-step-n">1</span>
-              <div><b>วันแรกที่เริ่มงาน</b><p>เพิ่มเพื่อน LINE ของบริษัท แล้วพิมพ์รหัสส่วนตัว 6 หลักที่ได้จาก HR ทำครั้งเดียว</p></div>
+              <span className="hp-step-n">วันแรก</span>
+              <div><b>ผูก LINE ครั้งเดียว</b><p>เพิ่มเพื่อน LINE ของบริษัท แล้วพิมพ์รหัสส่วนตัว 6 หลักที่ได้จาก HR</p></div>
             </li>
             <li>
-              <span className="hp-step-n">2</span>
-              <div><b>วันก่อนครบแต่ละด่าน</b><p>ได้ลิงก์แบบทดสอบทาง LINE ตอน 8 โมงเช้า แตะเปิดแล้วทำให้เสร็จภายในวันนั้น</p></div>
+              <span className="hp-step-n">ก่อนครบ 1 วัน</span>
+              <div><b>ได้ลิงก์แบบทดสอบ</b><p>ลิงก์ส่งมาทาง LINE ตอน 8 โมงเช้า แตะเปิดแล้วทำให้เสร็จภายในวันนั้น</p></div>
             </li>
             <li>
-              <span className="hp-step-n">3</span>
-              <div><b>วันที่ครบด่าน</b><p>ฝ่าย HR ตรวจคำตอบ และรายงานผลต่อผู้บริหาร</p></div>
+              <span className="hp-step-n">วันครบด่าน</span>
+              <div><b>HR ตรวจและรายงานผล</b><p>ฝ่าย HR ตรวจคำตอบ แล้วรายงานผลต่อผู้บริหาร</p></div>
             </li>
           </ol>
         </section>
