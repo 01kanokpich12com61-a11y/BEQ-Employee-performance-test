@@ -17,6 +17,28 @@ export default function ExamClient({ exam, dept, questions, holidays = [] }) {
   const [importing, setImporting] = useState(false);
   const [pdf, setPdf] = useState(false);
   const [search, setSearch] = useState('');
+  const [sel, setSel] = useState(() => new Set());
+  const [busy, setBusy] = useState('');
+  const toggle = (id) => setSel((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  const removeSelected = async (ids) => {
+    if (!ids.length) return;
+    if (!confirm(`ลบข้อสอบ ${ids.length} ข้อ?\n(ข้อที่เคยใช้สอบแล้ว ระบบจะปิดใช้งานแทนการลบ เพื่อเก็บผลสอบเดิม)`)) return;
+    setBusy('bulk');
+    try {
+      const r = await api('/api/admin/questions/bulk', 'POST', { action: 'delete', ids });
+      if (r.deactivated) alert(`ลบ ${r.deleted} ข้อ · ปิดใช้งาน ${r.deactivated} ข้อที่เคยใช้สอบแล้ว`);
+      setSel(new Set()); router.refresh();
+    } catch (e) { alert(e.message); }
+    setBusy('');
+  };
+  const removeExam = async () => {
+    if (!confirm(`ลบชุด "${exam.title}" และข้อสอบในคลังทั้งหมด ${questions.length} ข้อ?\nลบแล้วกู้คืนไม่ได้`)) return;
+    setBusy('exam');
+    try {
+      const r = await api(`/api/admin/exams/${exam.id}`, 'DELETE');
+      router.push(r.department_id ? `/admin/exams/d/${r.department_id}` : '/admin/exams');
+    } catch (e) { alert(e.message); setBusy(''); }
+  };
 
   const active = questions.filter((x) => x.active);
   const mc = active.filter((x) => x.qtype === 'mc').length;
@@ -34,6 +56,7 @@ export default function ExamClient({ exam, dept, questions, holidays = [] }) {
           <div style={{ marginTop: 4 }}><span className="dept-tag">{exam.department || 'ไม่ระบุแผนก'} · {stageName(exam.milestone_day)}</span></div>
         </div>
         <div className="spacer" />
+        <button className="btn ghost" disabled={!!busy} onClick={removeExam}>{busy === 'exam' ? 'กำลังลบ…' : 'ลบชุดนี้'}</button>
         <button className="btn ghost" onClick={() => setSettings(true)}>ตั้งค่าชุดสอบ</button>
         <button className="btn ghost" onClick={() => setPdf(true)}>นำเข้าไฟล์ (PDF / Excel)</button>
         <button className="btn" onClick={() => setEdit({ qtype: 'mc', body: '', choices: ['', '', '', ''], correct_index: 0, points: 1, guideline: '' })}>+ เพิ่มข้อสอบ</button>
@@ -58,10 +81,17 @@ export default function ExamClient({ exam, dept, questions, holidays = [] }) {
           <div style={{ flex: 1 }} />
           <input type="search" placeholder="ค้นหาคำถาม" value={search} onChange={(e) => setSearch(e.target.value)} style={{ maxWidth: 240, marginBottom: 6 }} />
         </div>
-        {shown.length === 0 && <div className="empty">ยังไม่มีข้อสอบ — กด “+ เพิ่มข้อสอบ” หรือ “นำเข้าจาก Excel”</div>}
+        {shown.length > 0 && (
+          <div className="bulkbar">
+            <label className="small"><input type="checkbox" checked={shown.every((x) => sel.has(x.id))} onChange={(e) => setSel(e.target.checked ? new Set([...sel, ...shown.map((x) => x.id)]) : new Set([...sel].filter((id) => !shown.some((x) => x.id === id))))} /> เลือกทั้งหมดในหน้านี้ ({shown.length})</label>
+            {sel.size > 0 && <button type="button" className="btn ghost sm danger" disabled={!!busy} onClick={() => removeSelected([...sel])}>{busy === 'bulk' ? 'กำลังลบ…' : `ลบที่เลือก ${sel.size} ข้อ`}</button>}
+          </div>
+        )}
+        {shown.length === 0 && <div className="empty">ยังไม่มีข้อสอบ — กด “+ เพิ่มข้อสอบ” หรือ “นำเข้าไฟล์”</div>}
         {shown.map((x, i) => (
           <div key={x.id} className="qcard" style={x.active ? undefined : { opacity: 0.6 }}>
             <div className="meta">
+              <input type="checkbox" className="qsel" checked={sel.has(x.id)} onChange={() => toggle(x.id)} aria-label={`เลือกข้อ ${i + 1}`} />
               <span className="muted small">#{i + 1}</span>
               <span className={`pill ${x.qtype === 'mc' ? 'sent' : 'submitted'}`}>{x.qtype === 'mc' ? 'ปรนัย' : 'อัตนัย'}</span>
               <span className="small muted">{x.points} คะแนน</span>

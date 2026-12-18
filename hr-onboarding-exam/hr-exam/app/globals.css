@@ -874,3 +874,7 @@ body { font-family: var(--text); font-weight: 400; letter-spacing: 0; }
 .prep-list { display: grid; gap: 8px; }
 .prep-i { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--bg); border-radius: 14px; padding: 12px 14px; }
 .dept-card.mini { padding: 16px; background: var(--bg); box-shadow: none; } .dept-card.mini .dept-name { font-size: 16px; }
+.bulkbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 8px 4px 12px; }
+.bulkbar label { display: inline-flex; align-items: center; gap: 8px; margin: 0; cursor: pointer; }
+.bulkbar input, .qsel { width: 17px !important; height: 17px; min-height: 0; accent-color: var(--brand); flex: none; }
+.btn.danger { color: var(--bad); }

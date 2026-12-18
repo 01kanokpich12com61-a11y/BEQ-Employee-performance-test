@@ -37,3 +37,16 @@ export async function PUT(req, { params }) {
   );
   return ok();
 }
+
+/** Delete an exam set with its questions. Refused once it has been given to anyone (results are kept). */
+export async function DELETE(req, { params }) {
+  const g = await guard(); if (g) return g;
+  const { id } = await params;
+  const x = await q('SELECT department FROM exams WHERE id=$1', [id]);
+  if (!x.length) return bad('ไม่พบชุดข้อสอบ');
+  const used = await q('SELECT count(*)::int n FROM assignments WHERE exam_id=$1', [id]);
+  if (used[0].n > 0) return bad(`ชุดนี้ส่งให้พนักงานไปแล้ว ${used[0].n} คน จึงลบไม่ได้ เพื่อเก็บผลสอบไว้ ใช้ "ปิดใช้งานชุดนี้" ในตั้งค่าแทน`);
+  await q('DELETE FROM exams WHERE id=$1', [id]);
+  const d = x[0].department ? await q('SELECT id FROM departments WHERE name=$1', [x[0].department]) : [];
+  return ok({ department_id: d[0]?.id || null });
+}
