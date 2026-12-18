@@ -50,7 +50,7 @@ function ensureSchema() {
       const s = sql();
       const v = await s.query("SELECT value FROM settings WHERE key='schema_v'").catch(() => []);
       const ver = Number(v[0]?.value || 0);
-      if (ver >= 8) return;
+      if (ver >= 9) return;
       if (ver < 3) {
         await s.query('CREATE TABLE IF NOT EXISTS holidays (d DATE PRIMARY KEY, name TEXT NOT NULL)');
         await s.query("ALTER TABLE exams ADD COLUMN IF NOT EXISTS count_mode TEXT NOT NULL DEFAULT 'calendar'");
@@ -104,7 +104,18 @@ function ensureSchema() {
       await s.query('ALTER TABLE answers ADD COLUMN IF NOT EXISTS answer_json JSONB');
       // v8: by default everyone answers every question in the bank, each in their own shuffled order.
       await s.query('ALTER TABLE exams ADD COLUMN IF NOT EXISTS draw_all BOOLEAN NOT NULL DEFAULT true');
-      await s.query("INSERT INTO settings(key,value) VALUES('schema_v','8') ON CONFLICT(key) DO UPDATE SET value='8'");
+      // v9: probation evaluation forms (7/30/60/90/119 days) that HR fills in and prints.
+      await s.query('ALTER TABLE employees ADD COLUMN IF NOT EXISTS nickname TEXT');
+      await s.query(`CREATE TABLE IF NOT EXISTS evaluations (
+        employee_id INT NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+        stage INT NOT NULL,
+        absent NUMERIC, personal NUMERIC, sick NUMERIC, other NUMERIC, warnings INT,
+        ratings JSONB NOT NULL DEFAULT '[]',
+        result TEXT CHECK (result IN ('fail','continue')),
+        comments JSONB NOT NULL DEFAULT '{}',
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        PRIMARY KEY (employee_id, stage))`);
+      await s.query("INSERT INTO settings(key,value) VALUES('schema_v','9') ON CONFLICT(key) DO UPDATE SET value='9'");
     })().catch((e) => { _schema = null; throw e; });
   }
   return _schema;

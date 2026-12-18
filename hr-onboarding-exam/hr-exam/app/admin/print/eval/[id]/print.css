@@ -1,0 +1,62 @@
+.pf-root { --lh: 6.2mm; --blue: #c6d9f1; background: #e9ecea; min-height: 100vh; padding: 64px 0 24px; font-family: 'Sarabun', sans-serif; color: #000; }
+.pf-bar { position: fixed; inset: 0 0 auto 0; z-index: 5; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 10px 20px; background: #0a3d2e; color: #fff; font: 14px/1.4 'Prompt', sans-serif; }
+.pf-bar a { color: #fff; text-decoration: none; padding: 5px 12px; border-radius: 999px; background: rgba(255,255,255,.12); }
+.pf-bar a.on { background: #fff; color: #0a3d2e; }
+.pf-bar .pf-sp { flex: 1; }
+.pf-bar button { font: inherit; font-weight: 600; border: 0; border-radius: 999px; padding: 8px 18px; background: #d9f99d; color: #0a3d2e; cursor: pointer; }
+.pf-page { position: relative; width: 210mm; height: 297mm; margin: 0 auto 10mm; padding: 9mm 10mm 14mm; background: #fff; box-shadow: 0 4px 24px rgba(0,0,0,.12); font-size: 9.6pt; line-height: 1.35; box-sizing: border-box; overflow: hidden; }
+.pf-page * { box-sizing: border-box; }
+.pf-company { min-height: 9mm; text-align: center; font-size: 15pt; font-weight: 700; margin-bottom: 2mm; }
+.pf-info { display: flex; gap: 4mm; margin-bottom: 2.5mm; font-weight: 700; }
+.pf-field { display: inline-flex; align-items: baseline; gap: 1.5mm; }
+.pf-fill { display: inline-block; border-bottom: 1px dotted #000; padding: 0 2mm; font-weight: 400; min-height: 1.2em; flex: 1; }
+.pf-t { border-collapse: collapse; width: 100%; }
+.pf-t td, .pf-t th { border: 1px solid #000; vertical-align: top; padding: 1mm 1.5mm; }
+.pf-t th { font-weight: 700; text-align: center; vertical-align: middle; }
+.pf-hd th, th.pf-hd, .pf-hd2 th { background: var(--blue); }
+.pf-tall { height: 15mm; }
+.pf-sub { font-weight: 400; font-size: 8.2pt; }
+.pf-main { margin-top: 1mm; }
+.pf-main > tbody > tr > td.pf-cell0 { padding: 0; }
+.pf-inner { width: 100%; }
+.pf-inner td, .pf-inner th { border-width: 0 1px 1px 0; }
+.pf-inner tr > *:last-child { border-right: 0; }
+.pf-hd2 td, .pf-hd2 th { text-align: center; height: 9mm; vertical-align: middle; font-size: 8.8pt; }
+.pf-hd2 th { background: var(--blue); }
+.pf-notes { padding: 1.5mm 2mm; font-size: 8.4pt; line-height: 1.38; }
+.pf-notes ol { margin: 0 0 .8mm; padding-left: 7mm; }
+.pf-scale { margin-left: 5mm; border-collapse: collapse; }
+.pf-scale td { border: 0; padding: 0 2mm 0 0; }
+.pf-crit .pf-rc { width: 6.5mm; }
+.pf-crit .pf-hd th { height: 15mm; }
+.pf-ct { height: 9.6mm; vertical-align: middle !important; font-size: 9pt; }
+.pf-mark { text-align: center; vertical-align: middle !important; font-size: 11pt; font-weight: 700; }
+.pf-pct { text-align: right; vertical-align: middle !important; font-weight: 700; }
+.pf-sum { margin-top: 2.5mm; }
+.pf-sum th { height: 12mm; font-size: 9pt; }
+.pf-sum td { height: 10mm; vertical-align: middle; }
+.pf-res { text-align: center; }
+.pf-box { display: inline-flex; align-items: center; gap: 1.5mm; margin: 0 3mm; }
+.pf-chk { display: inline-flex; align-items: center; justify-content: center; width: 3.6mm; height: 3.6mm; border: 1px solid #000; font-size: 8pt; font-weight: 700; line-height: 1; }
+.pf-com { margin-top: 2.5mm; table-layout: fixed; }
+.pf-com td, .pf-grid td { padding: 1.5mm 2mm 1mm; }
+.pf-ch { text-align: center; font-weight: 700; font-size: 8.8pt; margin-bottom: .5mm; }
+.pf-lines { line-height: var(--lh); white-space: pre-wrap; word-break: break-word; font-size: 9pt;
+  background-image: radial-gradient(circle at 1px 1px, #444 .6px, transparent .8px);
+  background-size: 1.2mm var(--lh); background-position: 0 calc(var(--lh) - 1.4mm); }
+.pf-sign { margin-top: 1.5mm; display: grid; gap: 1.5mm; font-size: 8.8pt; font-weight: 700; }
+.pf-sign > div { display: flex; align-items: baseline; gap: 1mm; }
+.pf-ack { display: flex; align-items: baseline; gap: 2mm; margin-top: 3mm; }
+.pf-grid { table-layout: fixed; }
+.pf-grid thead th { height: 10mm; }
+.pf-foot { position: absolute; left: 10mm; right: 10mm; bottom: 6mm; display: flex; justify-content: space-between; font-size: 8.5pt; }
+
+@page { size: A4; margin: 0; }
+@media print {
+  html, body { background: #fff !important; }
+  .pf-root { background: #fff; padding: 0; min-height: 0; }
+  .pf-bar { display: none; }
+  .pf-page { margin: 0; box-shadow: none; page-break-after: always; break-after: page; }
+  .pf-page:last-child { page-break-after: auto; break-after: auto; }
+  .pf-root, .pf-root * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

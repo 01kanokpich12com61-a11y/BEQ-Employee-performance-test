@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@fontsource/prompt": "^5.3.1",
+    "@fontsource/sarabun": "^5.3.1",
     "@neondatabase/serverless": "1.2.2",
     "next": "16.5.2",
     "react": "19.3.1",

@@ -5,7 +5,7 @@ import { api, ActionButton, CopyButton } from '@/components/ui';
 
 const KIND = { hr_report: 'ส่งรายงานให้ HR', exec_report: 'ส่งรายงานผู้บริหาร', hr_prereport: 'เตือน HR ก่อนรายงาน', exam_link: 'ส่งลิงก์ข้อสอบ', reminder: 'เตือนใกล้ครบกำหนด', hr_alert: 'แจ้ง HR มีข้อสอบรอตรวจ', result: 'แจ้งผลสอบ', cron: 'รอบตรวจประจำวัน' };
 
-export default function SettingsClient({ line, webhookUrl, hr: allRecipients, hrCode, execCode, grace, notifyResult, cronReady, logs, company }) {
+export default function SettingsClient({ line, webhookUrl, hr: allRecipients, hrCode, execCode, grace, notifyResult, cronReady, logs, company, formNo }) {
   const router = useRouter();
   const [wh, setWh] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -13,6 +13,7 @@ export default function SettingsClient({ line, webhookUrl, hr: allRecipients, hr
   const hr = allRecipients.filter((h) => h.role !== 'exec');
   const execs = allRecipients.filter((h) => h.role === 'exec');
   const [co, setCo] = useState(company || '');
+  const [fn, setFn] = useState(formNo || '');
 
   const setKey = async (key, value) => {
     try { await api('/api/admin/settings', 'POST', { action: 'set', key, value }); router.refresh(); } catch (e) { alert(e.message); }
@@ -28,6 +29,15 @@ export default function SettingsClient({ line, webhookUrl, hr: allRecipients, hr
         <div className="row" style={{ flexWrap: 'nowrap', maxWidth: 480 }}>
           <input type="text" value={co} maxLength={60} placeholder="เช่น บริษัท บีอีคิว จำกัด" onChange={(e) => setCo(e.target.value)} />
           <button type="button" className="btn" onClick={() => setKey('company_name', co.trim())}>บันทึก</button>
+        </div>
+      </div>
+
+      <div className="card">
+        <h2>🖨 เลขที่แบบฟอร์ม</h2>
+        <p className="small muted" style={{ marginTop: -6 }}>พิมพ์ไว้ท้ายแบบประเมินทดลองงานทุกหน้า ชื่อบริษัทด้านบนจะอยู่หัวกระดาษ</p>
+        <div className="row" style={{ flexWrap: 'nowrap', maxWidth: 480 }}>
+          <input type="text" value={fn} maxLength={60} placeholder="เช่น FM-HR-005 Rev.00" onChange={(e) => setFn(e.target.value)} />
+          <button type="button" className="btn" onClick={() => setKey('form_no', fn.trim())}>บันทึก</button>
         </div>
       </div>
 

@@ -74,7 +74,8 @@ export default function EmployeesClient({ employees, exams, departments = [] }) 
                   </td>
                   <td className="nowrap">
                     <button className="btn ghost sm" onClick={() => setEdit({ ...e })}>แก้ไข</button>{' '}
-                    <button className="btn ghost sm" onClick={() => setAssignFor(e)}>ส่งข้อสอบ</button>
+                    <button className="btn ghost sm" onClick={() => setAssignFor(e)}>ส่งข้อสอบ</button>{' '}
+                    <Link className="btn ghost sm" href={`/admin/eval/${e.id}`}>แบบประเมิน</Link>
                   </td>
                 </tr>
               ))}
