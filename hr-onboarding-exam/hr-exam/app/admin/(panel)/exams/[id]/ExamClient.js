@@ -86,12 +86,16 @@ export default function ExamClient({ exam, dept, questions, holidays = [], roste
       {exam.mode === 'hr' ? <HrResults exam={exam} roster={roster || []} /> : (<>
       <div className="grid g4" style={{ marginBottom: 16 }}>
         <div className="stat"><div className="n">{isPeriodic(exam.milestone_day) || exam.count_mode !== 'work' ? stageLabel(exam.milestone_day) : `${exam.milestone_day} วันทำงาน`}</div><div className="l">{exam.auto_send === false ? 'HR กดส่งเองจากหน้าพนักงาน ทำให้เสร็จในวันนั้น' : <>ส่งก่อนครบ {exam.send_before_days} {exam.count_mode === 'work' ? 'วันทำงาน' : 'วัน'}{exam.send_before_days === exam.due_before_days ? ' ทำให้เสร็จในวันนั้น' : `, ส่งคำตอบก่อนครบ ${exam.due_before_days} วัน`} และ HR รายงานผู้บริหารวันที่ครบ</>}</div></div>
-        <div className={`stat ${mc < exam.mc_count ? 'hl' : ''}`}><div className="n">{mc} <span className="muted" style={{ fontSize: 15 }}>/ สุ่ม {exam.mc_count}</span></div><div className="l">ข้อที่ระบบตรวจในคลัง (ปรนัย, จับคู่, ขีดเส้นใต้)</div></div>
-        <div className={`stat ${es < exam.essay_count ? 'hl' : ''}`}><div className="n">{es} <span className="muted" style={{ fontSize: 15 }}>/ สุ่ม {exam.essay_count}</span></div><div className="l">ข้อที่ HR ตรวจในคลัง (อัตนัย, วาด/วง)</div></div>
-        <div className="stat"><div className="n">{exam.pass_percent}%</div><div className="l">เกณฑ์ผ่าน{exam.time_limit_min ? ` · จำกัดเวลา ${exam.time_limit_min} นาที` : ' · ไม่จำกัดเวลา'}</div></div>
+        {exam.draw_all !== false ? (
+          <div className="stat"><div className="n">{mc + es - pendingN} <span className="muted" style={{ fontSize: 15 }}>ข้อ</span></div><div className="l">ทำทุกข้อ · สลับลำดับให้แต่ละคน<br />ระบบตรวจ {mc - pendingN} · HR ตรวจ {es}{pendingN ? ` · รอเฉลย ${pendingN}` : ''}</div></div>
+        ) : (
+          <div className={`stat ${mc < exam.mc_count || es < exam.essay_count ? 'hl' : ''}`}><div className="n">{mc + es} <span className="muted" style={{ fontSize: 15 }}>/ สุ่ม {exam.mc_count + exam.essay_count}</span></div><div className="l">ในคลัง · สุ่มระบบตรวจ {exam.mc_count} · HR ตรวจ {exam.essay_count} ข้อ</div></div>
+        )}
+        <div className={`stat ${exam.time_limit_min ? '' : ''}`}><div className="n">{exam.time_limit_min ? <>{exam.time_limit_min} <span className="muted" style={{ fontSize: 15 }}>นาที</span></> : 'ไม่จำกัด'}</div><div className="l">⏱ เวลาทำข้อสอบ · ครบเวลาระบบส่งให้อัตโนมัติ<br /><a href="#" onClick={(e) => { e.preventDefault(); setSettings(true); }}>ตั้งเวลา</a></div></div>
+        <div className="stat"><div className="n">{exam.pass_percent}%</div><div className="l">เกณฑ์ผ่าน</div></div>
       </div>
       {!exam.active && <div className="alert warn">ชุดนี้ปิดใช้งานอยู่ ระบบจะไม่ส่งให้พนักงานอัตโนมัติ</div>}
-      {(mc < exam.mc_count || es < exam.essay_count) && (
+      {exam.draw_all === false && (mc < exam.mc_count || es < exam.essay_count) && (
         <div className="alert warn">ข้อสอบในคลังน้อยกว่าจำนวนที่ต้องสุ่ม ระบบจะใช้เท่าที่มี และพนักงานอาจได้ชุดเดียวกัน — ควรเพิ่มให้มากกว่าจำนวนที่สุ่มหลายเท่า</div>
       )}
 
@@ -196,8 +200,15 @@ function SettingsForm({ exam, holidays, onClose, onSaved }) {
         </div>
         <label className="f"><span>คำอธิบาย (แสดงให้พนักงานเห็นก่อนเริ่มทำ)</span><textarea value={f.description || ''} onChange={set('description')} /></label>
         <div className="grid g2">
-          <label className="f"><span>สุ่มข้อที่ระบบตรวจ (ข้อ)</span><input type="number" min="0" value={f.mc_count} onChange={set('mc_count')} /></label>
-          <label className="f"><span>สุ่มข้อที่ HR ตรวจ (ข้อ)</span><input type="number" min="0" value={f.essay_count} onChange={set('essay_count')} /></label>
+          <label className="f" style={{ gridColumn: '1 / -1' }}><span>จำนวนข้อที่ให้ทำ</span>
+            <select value={f.draw_all === false || f.draw_all === 'false' ? 'false' : 'true'} onChange={(e) => setF({ ...f, draw_all: e.target.value === 'true' })}>
+              <option value="true">ทำทุกข้อในคลัง · สลับลำดับข้อและตัวเลือกให้แต่ละคน</option>
+              <option value="false">สุ่มมาบางข้อ · กำหนดจำนวนเอง</option>
+            </select></label>
+          {(f.draw_all === false || f.draw_all === 'false') && <>
+            <label className="f"><span>สุ่มข้อที่ระบบตรวจ (ข้อ)</span><input type="number" min="0" value={f.mc_count} onChange={set('mc_count')} /></label>
+            <label className="f"><span>สุ่มข้อที่ HR ตรวจ (ข้อ)</span><input type="number" min="0" value={f.essay_count} onChange={set('essay_count')} /></label>
+          </>}
           <label className="f"><span>เกณฑ์ผ่าน (%)</span><input type="number" min="0" max="100" value={f.pass_percent} onChange={set('pass_percent')} /></label>
           <label className="f"><span>วิธีส่ง</span>
             <select value={f.auto_send === false || f.auto_send === 'false' ? 'false' : 'true'} onChange={(e) => setF({ ...f, auto_send: e.target.value === 'true' })}>
@@ -211,7 +222,7 @@ function SettingsForm({ exam, holidays, onClose, onSaved }) {
             </select></label>}
           <label className="f"><span>ส่งแบบทดสอบล่วงหน้า (วัน ก่อนวันครบ)</span><input type="number" min="0" value={f.send_before_days} onChange={set('send_before_days')} /></label>
           <label className="f"><span>กำหนดส่งคำตอบ (วัน ก่อนวันครบ)</span><input type="number" min="0" value={f.due_before_days} onChange={set('due_before_days')} /></label>
-          <label className="f"><span>จำกัดเวลาทำ (นาที, เว้นว่าง = ไม่จำกัด)</span><input type="number" min="1" value={f.time_limit_min} onChange={set('time_limit_min')} /></label>
+          <label className="f"><span>⏱ เวลาทำข้อสอบ (นาที · เว้นว่าง = ไม่จำกัด)</span><input type="number" min="1" max="600" value={f.time_limit_min} onChange={set('time_limit_min')} placeholder="เช่น 30" /></label>
         </div>
         <Timeline milestone={exam.milestone_day} mode={f.count_mode || 'calendar'} send={Number(f.send_before_days)} due={Number(f.due_before_days)} holidays={holidays} />
         {err && <div className="alert bad">{err}</div>}

@@ -32,12 +32,13 @@ export async function PUT(req, { params }) {
     /^\d{4}-\d{2}-\d{2}$/.test(String(b.exam_date || '')) ? b.exam_date : null,
     String(b.format || '').trim().slice(0, 60) || null,
     Math.max(1, Math.min(10000, Number(b.full_score) || 100)),
+    !(b.draw_all === false || b.draw_all === 'false'),
   ];
   if (vals[7] > vals[6]) return bad('กำหนดส่งต้องไม่ก่อนวันที่ส่งแบบทดสอบ (ใส่เท่ากันได้ ถ้าต้องการให้ทำในวันเดียว)');
-  if (vals[10] === 'online' && vals[2] + vals[3] === 0) return bad('ต้องมีจำนวนข้อสอบอย่างน้อย 1 ข้อ');
+  if (vals[10] === 'online' && !vals[14] && vals[2] + vals[3] === 0) return bad('ต้องมีจำนวนข้อสอบอย่างน้อย 1 ข้อ');
   await q(
     `UPDATE exams SET title=$2, description=$3, mc_count=$4, essay_count=$5, pass_percent=$6, time_limit_min=$7, send_before_days=$8, due_before_days=$9, count_mode=$10, auto_send=$11,
-       mode=$12, exam_date=COALESCE($13::date, exam_date), format=$14, full_score=$15 WHERE id=$1`,
+       mode=$12, exam_date=COALESCE($13::date, exam_date), format=$14, full_score=$15, draw_all=$16 WHERE id=$1`,
     [id, ...vals]
   );
   return ok();

@@ -22,8 +22,9 @@ export async function createAssignment(employeeId, examId, dueDate = null) {
   // "mc_count" draws from the auto-graded kinds, "essay_count" from the ones HR grades.
   const mcPool = pool.filter((p) => isAutoType(p.qtype));
   const esPool = pool.filter((p) => !isAutoType(p.qtype));
-  const nMc = Math.min(exam.mc_count, mcPool.length);
-  const nEs = Math.min(exam.essay_count, esPool.length);
+  // draw_all (default): every question in the bank, only the order differs per person. Otherwise draw a subset.
+  const nMc = exam.draw_all === false ? Math.min(exam.mc_count, mcPool.length) : mcPool.length;
+  const nEs = exam.draw_all === false ? Math.min(exam.essay_count, esPool.length) : esPool.length;
   if (nMc + nEs === 0) throw new Error(`คลังข้อสอบของ "${exam.title}" ยังไม่มีข้อสอบ`);
 
   const used = new Set(
@@ -31,7 +32,7 @@ export async function createAssignment(employeeId, examId, dueDate = null) {
   );
 
   let mc, es, sig;
-  for (let attempt = 0; attempt < 30; attempt++) {
+  for (let attempt = 0; attempt < (exam.draw_all === false ? 30 : 1); attempt++) {
     mc = shuffle(mcPool).slice(0, nMc);
     es = shuffle(esPool).slice(0, nEs);
     sig = [...mc, ...es].map((x) => x.id).sort((a, b) => a - b).join(',');
@@ -159,7 +160,7 @@ export async function startExam(token) {
 
 /** answers: { [questionId]: displayedChoiceIndex | essayText } */
 export async function submitExam(token, answers) {
-  const a = await one('SELECT a.*, x.pass_percent, x.title FROM assignments a JOIN exams x ON x.id=a.exam_id WHERE token=$1', [token]);
+  const a = await one('SELECT a.*, x.pass_percent, x.title, x.time_limit_min FROM assignments a JOIN exams x ON x.id=a.exam_id WHERE token=$1', [token]);
   if (!a) return { ok: false, error: 'ไม่พบแบบทดสอบ' };
   if (['submitted', 'graded'].includes(a.status)) return { ok: false, error: 'ส่งคำตอบไปแล้ว' };
   if (a.status === 'expired') return { ok: false, error: 'แบบทดสอบนี้ถูกยกเลิกแล้ว' };
@@ -224,6 +225,13 @@ export async function submitExam(token, answers) {
     [a.id]
   );
   if (!claimed) return { ok: false, error: 'ส่งคำตอบไปแล้ว' };
+
+  // The page submits by itself when time runs out; if answers still arrive well after the limit
+  // (page left open offline, timer tampered with), keep them but tell HR.
+  if (a.time_limit_min && a.started_at) {
+    const over = Math.floor((Date.now() - new Date(a.started_at).getTime()) / 60000) - Number(a.time_limit_min);
+    if (over >= 3) await q('UPDATE assignments SET grader_note=$2 WHERE id=$1', [a.id, `⏱ ส่งเกินเวลาที่กำหนด ${over} นาที`]);
+  }
 
   for (const r of rows) {
     await q(

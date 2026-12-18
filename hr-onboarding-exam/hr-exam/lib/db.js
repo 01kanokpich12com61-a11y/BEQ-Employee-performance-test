@@ -50,7 +50,7 @@ function ensureSchema() {
       const s = sql();
       const v = await s.query("SELECT value FROM settings WHERE key='schema_v'").catch(() => []);
       const ver = Number(v[0]?.value || 0);
-      if (ver >= 7) return;
+      if (ver >= 8) return;
       if (ver < 3) {
         await s.query('CREATE TABLE IF NOT EXISTS holidays (d DATE PRIMARY KEY, name TEXT NOT NULL)');
         await s.query("ALTER TABLE exams ADD COLUMN IF NOT EXISTS count_mode TEXT NOT NULL DEFAULT 'calendar'");
@@ -102,7 +102,9 @@ function ensureSchema() {
       await s.query('ALTER TABLE questions DROP CONSTRAINT IF EXISTS questions_qtype_check');
       await s.query("ALTER TABLE questions ADD CONSTRAINT questions_qtype_check CHECK (qtype IN ('mc','essay','match','select','draw'))");
       await s.query('ALTER TABLE answers ADD COLUMN IF NOT EXISTS answer_json JSONB');
-      await s.query("INSERT INTO settings(key,value) VALUES('schema_v','7') ON CONFLICT(key) DO UPDATE SET value='7'");
+      // v8: by default everyone answers every question in the bank, each in their own shuffled order.
+      await s.query('ALTER TABLE exams ADD COLUMN IF NOT EXISTS draw_all BOOLEAN NOT NULL DEFAULT true');
+      await s.query("INSERT INTO settings(key,value) VALUES('schema_v','8') ON CONFLICT(key) DO UPDATE SET value='8'");
     })().catch((e) => { _schema = null; throw e; });
   }
   return _schema;

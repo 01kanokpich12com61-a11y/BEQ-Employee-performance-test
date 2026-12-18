@@ -8,7 +8,7 @@ import PdfImport from '../../[id]/PdfImport';
 
 function StageCard({ x }) {
   const total = x.mc + x.es;
-  const short = x.mc < x.mc_count || x.es < x.essay_count;
+  const short = x.draw_all === false && (x.mc < x.mc_count || x.es < x.essay_count);
   let pill = <span className="pill ok">พร้อมใช้</span>;
   if (!x.active) pill = <span className="pill">ปิดใช้งาน</span>;
   else if (x.mode === 'hr') pill = <span className="pill sent">HR บันทึกผล</span>;
@@ -22,7 +22,7 @@ function StageCard({ x }) {
       <div className="small muted">
         {isQuarter(x.milestone_day) && <>{x.exam_on ? `วันสอบ ${x.exam_on.split('-').reverse().map((v, i) => (i === 2 ? Number(v) + 543 : v)).join('/')}` : 'ยังไม่ได้ตั้งวันสอบ'}<br /></>}
         {x.mode === 'hr' ? <>HR ประเมินและกรอกคะแนนเอง<br /></> : <>ในคลัง ตรวจอัตโนมัติ {x.mc} · HR ตรวจ {x.es} ข้อ<br /></>}
-        {x.mode === 'hr' ? (x.given ? `บันทึกผลแล้ว ${x.given} คน` : '') : <>สุ่มต่อคน {x.mc_count} + {x.essay_count} ข้อ{x.auto_send === false ? ' · HR กดส่งเอง' : ''}{x.given ? ` · ส่งแล้ว ${x.given} คน` : ''}</>}
+        {x.mode === 'hr' ? (x.given ? `บันทึกผลแล้ว ${x.given} คน` : '') : <>{x.draw_all === false ? `สุ่มต่อคน ${x.mc_count} + ${x.essay_count} ข้อ` : `ทำทุกข้อ ${total} ข้อ`}{x.time_limit_min ? ` · ⏱ ${x.time_limit_min} นาที` : ''}{x.auto_send === false ? ' · HR กดส่งเอง' : ''}{x.given ? ` · ส่งแล้ว ${x.given} คน` : ''}</>}
       </div>
     </Link>
   );
