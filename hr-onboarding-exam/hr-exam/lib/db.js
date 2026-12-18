@@ -50,7 +50,7 @@ function ensureSchema() {
       const s = sql();
       const v = await s.query("SELECT value FROM settings WHERE key='schema_v'").catch(() => []);
       const ver = Number(v[0]?.value || 0);
-      if (ver >= 9) return;
+      if (ver >= 10) return;
       if (ver < 3) {
         await s.query('CREATE TABLE IF NOT EXISTS holidays (d DATE PRIMARY KEY, name TEXT NOT NULL)');
         await s.query("ALTER TABLE exams ADD COLUMN IF NOT EXISTS count_mode TEXT NOT NULL DEFAULT 'calendar'");
@@ -76,6 +76,7 @@ function ensureSchema() {
         await s.query("UPDATE questions SET active=false WHERE body LIKE '[ตัวอย่าง] %' AND id IN (SELECT question_id FROM answers)");
         await s.query("DELETE FROM questions WHERE body LIKE '[ตัวอย่าง] %' AND id NOT IN (SELECT question_id FROM answers)");
       }
+      if (ver < 9) {
       // v5: exam sets per department. department NULL = the shared set used by every department without its own.
       await s.query('ALTER TABLE exams ADD COLUMN IF NOT EXISTS department TEXT');
       await s.query('ALTER TABLE exams DROP CONSTRAINT IF EXISTS exams_milestone_day_key');
@@ -115,7 +116,14 @@ function ensureSchema() {
         comments JSONB NOT NULL DEFAULT '{}',
         updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
         PRIMARY KEY (employee_id, stage))`);
-      await s.query("INSERT INTO settings(key,value) VALUES('schema_v','9') ON CONFLICT(key) DO UPDATE SET value='9'");
+      }
+      // v10: the company's own PDF evaluation form, with the boxes HR places on it.
+      await s.query(`CREATE TABLE IF NOT EXISTS eval_form (
+        id INT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+        file_name TEXT, pages JSONB NOT NULL DEFAULT '[]', fields JSONB NOT NULL DEFAULT '[]',
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+      await s.query('CREATE TABLE IF NOT EXISTS eval_form_pages (page INT PRIMARY KEY, mime TEXT NOT NULL, img TEXT NOT NULL)');
+      await s.query("INSERT INTO settings(key,value) VALUES('schema_v','10') ON CONFLICT(key) DO UPDATE SET value='10'");
     })().catch((e) => { _schema = null; throw e; });
   }
   return _schema;

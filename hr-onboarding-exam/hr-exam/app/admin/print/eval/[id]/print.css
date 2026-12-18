@@ -60,3 +60,18 @@
   .pf-page:last-child { page-break-after: auto; break-after: auto; }
   .pf-root, .pf-root * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* ---------- Company's own PDF form with data boxes on top ---------- */
+.ff-page { position: relative; margin: 0 auto 10mm; background: #fff; box-shadow: 0 4px 24px rgba(0,0,0,.12); overflow: hidden; font-family: 'Sarabun', sans-serif; color: #000; }
+.ff-page > img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; pointer-events: none; }
+.ff-box { position: absolute; display: flex; overflow: hidden; }
+.fb-text { width: 100%; }
+.fb-text.one { align-self: flex-end; white-space: nowrap; overflow: hidden; text-overflow: clip; padding: 0 .4mm .2mm; }
+.fb-text.multi { align-self: flex-start; white-space: pre-wrap; word-break: break-word; padding: 0 .6mm; }
+.fb-check, .fb-rating > span { display: flex; align-items: center; justify-content: center; font-weight: 700; }
+.fb-check { width: 100%; height: 100%; }
+.fb-rating { display: grid; grid-template-columns: repeat(5, 1fr); width: 100%; height: 100%; }
+@media print {
+  .ff-page { margin: 0; box-shadow: none; break-after: page; }
+  .ff-page:last-child { break-after: auto; }
+}
