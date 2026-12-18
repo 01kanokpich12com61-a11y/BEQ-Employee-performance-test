@@ -3,7 +3,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api, Modal } from '@/components/ui';
-import { stageLabel, isPeriodic } from '@/lib/stage';
+import { stageLabel, isPeriodic, isQuarter } from '@/lib/stage';
 import PdfImport from '../../[id]/PdfImport';
 
 function StageCard({ x }) {
@@ -11,15 +11,17 @@ function StageCard({ x }) {
   const short = x.mc < x.mc_count || x.es < x.essay_count;
   let pill = <span className="pill ok">พร้อมใช้</span>;
   if (!x.active) pill = <span className="pill">ปิดใช้งาน</span>;
+  else if (x.mode === 'hr') pill = <span className="pill sent">HR บันทึกผล</span>;
   else if (!total) pill = <span className="pill bad">ยังไม่มีข้อสอบ</span>;
   else if (short) pill = <span className="pill warn">ข้อยังน้อย</span>;
   return (
     <Link href={`/admin/exams/${x.id}`} className="stage-card" style={{ opacity: x.active ? 1 : 0.55 }}>
-      <div className="stage-top"><span className="stage-day">{stageLabel(x.milestone_day)}</span>{pill}</div>
+      <div className="stage-top"><span className={`stage-day ${isQuarter(x.milestone_day) ? 'q' : ''}`}>{stageLabel(x.milestone_day)}</span>{pill}</div>
       <div className="stage-title">{x.title}</div>
       <div className="small muted">
-        ในคลัง ปรนัย {x.mc} · อัตนัย {x.es} ข้อ<br />
-        สุ่มต่อคน {x.mc_count} + {x.essay_count} ข้อ{x.auto_send === false ? ' · HR กดส่งเอง' : ''}{x.given ? ` · ส่งแล้ว ${x.given} คน` : ''}
+        {isQuarter(x.milestone_day) && <>{x.exam_on ? `วันสอบ ${x.exam_on.split('-').reverse().map((v, i) => (i === 2 ? Number(v) + 543 : v)).join('/')}` : 'ยังไม่ได้ตั้งวันสอบ'}<br /></>}
+        {x.mode === 'hr' ? <>HR ประเมินและกรอกคะแนนเอง<br /></> : <>ในคลัง ตรวจอัตโนมัติ {x.mc} · HR ตรวจ {x.es} ข้อ<br /></>}
+        {x.mode === 'hr' ? (x.given ? `บันทึกผลแล้ว ${x.given} คน` : '') : <>สุ่มต่อคน {x.mc_count} + {x.essay_count} ข้อ{x.auto_send === false ? ' · HR กดส่งเอง' : ''}{x.given ? ` · ส่งแล้ว ${x.given} คน` : ''}</>}
       </div>
     </Link>
   );
@@ -30,8 +32,17 @@ export default function DeptClient({ dept, exams, staff }) {
   const [importing, setImporting] = useState(false);
   const [rename, setRename] = useState(false);
   const [busy, setBusy] = useState('');
-  const probation = exams.filter((x) => !isPeriodic(x.milestone_day));
+  const probation = exams.filter((x) => x.milestone_day < 360);
   const rounds = exams.filter((x) => isPeriodic(x.milestone_day));
+  const quarters = exams.filter((x) => isQuarter(x.milestone_day));
+  const [addQ, setAddQ] = useState(false);
+  const setCycle = async (cycle) => {
+    if (cycle === dept.cycle) return;
+    if (!confirm(cycle === 'quarter' ? 'เปลี่ยนเป็นสอบทุกไตรมาส? รอบ 6 เดือนของแผนกนี้จะถูกปิดใช้งาน (ไม่ลบ)' : 'เปลี่ยนเป็นสอบทุก 6 เดือน? ไตรมาสของแผนกนี้จะถูกปิดใช้งาน (ไม่ลบ)')) return;
+    setBusy('cycle');
+    try { await api(`/api/admin/departments/${dept.id}`, 'PUT', { action: 'cycle', cycle }); router.refresh(); } catch (e) { alert(e.message); }
+    setBusy('');
+  };
 
   const act = async (what) => {
     setBusy(what);
@@ -67,16 +78,34 @@ export default function DeptClient({ dept, exams, staff }) {
 
       <section className="exam-group">
         <h2 className="exam-group-h">
-          พนักงานประจำ <span className="muted small">สอบเมื่อครบ 1 ปี แล้วทุก 6 เดือน · แต่ละรอบมีคลังของตัวเอง</span>
+          พนักงานประจำ
+          <span className="seg seg-sm" role="radiogroup" aria-label="รอบสอบพนักงานประจำ">
+            <button type="button" className={dept.cycle !== 'quarter' ? 'on' : ''} disabled={!!busy} onClick={() => setCycle('half')}>ทุก 6 เดือน</button>
+            <button type="button" className={dept.cycle === 'quarter' ? 'on' : ''} disabled={!!busy} onClick={() => setCycle('quarter')}>ทุกไตรมาส</button>
+          </span>
           <span className="spacer" />
-          <button type="button" className="btn ghost sm" disabled={!!busy} onClick={() => act('round')}>{busy === 'round' ? 'กำลังเพิ่ม…' : '+ เพิ่มรอบถัดไป'}</button>
+          {dept.cycle === 'quarter'
+            ? <button type="button" className="btn ghost sm" onClick={() => setAddQ(true)}>+ เพิ่มไตรมาส</button>
+            : <button type="button" className="btn ghost sm" disabled={!!busy} onClick={() => act('round')}>{busy === 'round' ? 'กำลังเพิ่ม…' : '+ เพิ่มรอบถัดไป'}</button>}
         </h2>
-        {rounds.length ? <div className="stage-grid">{rounds.map((x) => <StageCard key={x.id} x={x} />)}</div>
-          : <div className="card small muted">ยังไม่มีรอบประเมิน กด + เพิ่มรอบถัดไป</div>}
-        <p className="small muted" style={{ marginTop: 8 }}>ถ้าถึงรอบของพนักงานแล้วแผนกยังไม่มีข้อสอบรอบนั้น ระบบจะไม่ส่ง และจะเตือนในหน้าภาพรวมล่วงหน้า 30 วัน</p>
+        {dept.cycle === 'quarter' ? (
+          <>
+            <p className="small muted" style={{ marginTop: -4 }}>สอบพร้อมกันทั้งแผนกตามไตรมาส เฉพาะคนที่ผ่านทดลองงานแล้ว ณ วันสอบ · ระบบส่งลิงก์เช้าวันสอบ แต่ละไตรมาสมีคลังและรูปแบบของตัวเอง</p>
+            {quarters.length ? <div className="stage-grid">{quarters.map((x) => <StageCard key={x.id} x={x} />)}</div>
+              : <div className="card small muted">ยังไม่มีไตรมาส กด + เพิ่มไตรมาส</div>}
+          </>
+        ) : (
+          <>
+            <p className="small muted" style={{ marginTop: -4 }}>สอบเมื่อครบ 1 ปี แล้วทุก 6 เดือน นับจากวันเริ่มงานของแต่ละคน · แต่ละรอบมีคลังของตัวเอง</p>
+            {rounds.length ? <div className="stage-grid">{rounds.map((x) => <StageCard key={x.id} x={x} />)}</div>
+              : <div className="card small muted">ยังไม่มีรอบประเมิน กด + เพิ่มรอบถัดไป</div>}
+            <p className="small muted" style={{ marginTop: 8 }}>ถ้าถึงรอบของพนักงานแล้วแผนกยังไม่มีข้อสอบรอบนั้น ระบบจะไม่ส่ง และจะเตือนในหน้าภาพรวมล่วงหน้า 30 วัน</p>
+          </>
+        )}
       </section>
 
       {importing && <PdfImport exams={exams.filter((x) => x.active)} onClose={() => setImporting(false)} />}
+      {addQ && <QuarterForm dept={dept} quarters={quarters} onClose={() => setAddQ(false)} onSaved={() => { setAddQ(false); router.refresh(); }} />}
       {rename && <RenameForm dept={dept} onClose={() => setRename(false)} onSaved={() => { setRename(false); router.refresh(); }} />}
     </>
   );
@@ -95,13 +124,55 @@ function RenameForm({ dept, onClose, onSaved }) {
           if (r.employees) { setMsg(`เปลี่ยนชื่อแล้ว และอัปเดตแผนกของพนักงาน ${r.employees} คนให้ตรงกัน`); setTimeout(onSaved, 1200); } else onSaved();
         } catch (x) { setErr(x.message); }
       }}>
-        <label className="f"><span>ชื่อแผนก</span><input value={name} onChange={(e) => setName(e.target.value)} required autoFocus /></label>
+        <label className="f"><span>ชื่อแผนก</span><input type="text" value={name} onChange={(e) => setName(e.target.value)} required autoFocus /></label>
         <p className="small muted">พนักงานที่บันทึกแผนกชื่อเดิมไว้ จะถูกเปลี่ยนเป็นชื่อใหม่ด้วย</p>
         {msg && <div className="alert ok small">{msg}</div>}
         {err && <div className="alert bad small">{err}</div>}
         <div className="actions">
           <button type="button" className="btn ghost" onClick={onClose}>ยกเลิก</button>
           <button className="btn">บันทึก</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+const FORMATS = ['ทฤษฎี', 'Present', 'Role Play', 'Q&A'];
+function QuarterForm({ dept, quarters, onClose, onSaved }) {
+  const now = new Date();
+  const taken = new Set(quarters.map((x) => x.milestone_day));
+  // Suggest the next quarter that has no round yet.
+  let y = now.getFullYear(), qn = Math.floor(now.getMonth() / 3) + 1;
+  for (let i = 0; i < 12 && taken.has(100000 + y * 10 + qn); i++) { qn++; if (qn > 4) { qn = 1; y++; } }
+  const [f, setF] = useState({ year: y, quarter: qn, date: '', format: '', mode: 'online' });
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  return (
+    <Modal title={`เพิ่มไตรมาส · ${dept.name}`} onClose={onClose}>
+      <form onSubmit={async (e) => {
+        e.preventDefault(); setErr(''); setBusy(true);
+        try { await api(`/api/admin/departments/${dept.id}`, 'PUT', { action: 'add_quarter', ...f }); onSaved(); } catch (x) { setErr(x.message); setBusy(false); }
+      }}>
+        <div className="grid g2">
+          <label className="f"><span>ปี (พ.ศ.)</span>
+            <select value={f.year} onChange={set('year')}>{[0, 1, 2].map((k) => <option key={k} value={now.getFullYear() + k}>{now.getFullYear() + k + 543}</option>)}</select></label>
+          <label className="f"><span>ไตรมาส</span>
+            <select value={f.quarter} onChange={set('quarter')}>{[1, 2, 3, 4].map((k) => <option key={k} value={k}>ไตรมาส {k} ({['ม.ค.–มี.ค.', 'เม.ย.–มิ.ย.', 'ก.ค.–ก.ย.', 'ต.ค.–ธ.ค.'][k - 1]})</option>)}</select></label>
+          <label className="f"><span>วันสอบ (ทั้งแผนก)</span><input type="date" value={f.date} onChange={set('date')} /></label>
+          <label className="f"><span>รูปแบบการประเมิน</span>
+            <select value={f.mode} onChange={set('mode')}>
+              <option value="online">ข้อสอบออนไลน์</option>
+              <option value="hr">HR บันทึกผลเอง</option>
+            </select></label>
+        </div>
+        <label className="f"><span>ชื่อรูปแบบ</span><input type="text" value={f.format} onChange={set('format')} placeholder="เช่น ทฤษฎี, Present, Role Play, Q&A" /></label>
+        <div className="dchips">{FORMATS.map((t) => <button type="button" key={t} className="dchip" onClick={() => setF({ ...f, format: t, mode: t === 'ทฤษฎี' ? 'online' : 'hr' })}>{t}</button>)}</div>
+        <p className="small muted">ยังไม่รู้วันสอบเว้นว่างไว้ก่อนได้ ระบบจะยังไม่ส่งจนกว่าจะตั้งวันสอบ (แก้ได้ในตั้งค่าชุดสอบ) · Present / Role Play ใช้ "HR บันทึกผลเอง" ไปก่อน ระหว่างศึกษาเรื่องอัดคลิป</p>
+        {err && <div className="alert bad small">{err}</div>}
+        <div className="actions">
+          <button type="button" className="btn ghost" onClick={onClose}>ยกเลิก</button>
+          <button className="btn" disabled={busy}>{busy ? 'กำลังเพิ่ม…' : 'เพิ่มไตรมาส'}</button>
         </div>
       </form>
     </Modal>

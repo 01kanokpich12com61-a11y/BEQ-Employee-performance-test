@@ -14,8 +14,9 @@ export async function PUT(req, { params }) {
   const { data, error } = cleanQuestion(b);
   if (error) return bad(error);
   await q(
-    'UPDATE questions SET qtype=$2, body=$3, choices=$4, correct_index=$5, points=$6, guideline=$7 WHERE id=$1',
-    [id, data.qtype, data.body, data.choices ? JSON.stringify(data.choices) : null, data.correct_index, data.points, data.guideline]
+    'UPDATE questions SET qtype=$2, body=$3, choices=$4, correct_index=$5, points=$6, guideline=$7, media=$8, extra=$9 WHERE id=$1',
+    [id, data.qtype, data.body, data.choices ? JSON.stringify(data.choices) : null, data.correct_index, data.points, data.guideline,
+     data.media ? JSON.stringify(data.media) : null, data.extra ? JSON.stringify(data.extra) : null]
   );
   return ok();
 }

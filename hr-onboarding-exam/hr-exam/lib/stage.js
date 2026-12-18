@@ -4,7 +4,7 @@
  * so they sort after probation: 12 months = 365, 18 months = 548, 24 months = 730 …
  */
 export const PERIODIC_FROM = 360;
-export const isPeriodic = (d) => Number(d) >= PERIODIC_FROM;
+export const isPeriodic = (d) => Number(d) >= PERIODIC_FROM && Number(d) < 100000;
 export const monthsToDay = (mo) => Math.round((Number(mo) * 365) / 12);
 export const dayToMonths = (d) => Math.round((Number(d) * 12) / 365);
 
@@ -12,6 +12,7 @@ export const dayToMonths = (d) => Math.round((Number(d) * 12) / 365);
 export function stageLabel(d) {
   d = Number(d);
   if (d === 1) return 'วันแรก';
+  if (d >= 100000) { const y = Math.floor((d - 100000) / 10); return `ไตรมาส ${(d - 100000) % 10}/${y + 543}`; }
   if (!isPeriodic(d)) return `${d} วัน`;
   const mo = dayToMonths(d);
   const y = Math.floor(mo / 12), r = mo % 12;
@@ -22,6 +23,7 @@ export function stageLabel(d) {
 export function stageName(d) {
   d = Number(d);
   if (d === 1) return 'แบบทดสอบวันแรก';
+  if (d >= 100000) return `สอบ${stageLabel(d)}`;
   return isPeriodic(d) ? `รอบประเมิน ${stageLabel(d)}` : `ด่าน ${d} วัน`;
 }
 
@@ -35,3 +37,20 @@ export const PROBATION = [
   { d: 90, title: 'แบบทดสอบ 90 วัน', mc: 20, es: 2 },
   { d: 119, title: 'แบบทดสอบ 119 วัน: ประเมินก่อนผ่านทดลองงาน', mc: 20, es: 3 },
 ];
+
+/** Calendar-quarter rounds (departments that test every quarter) are stored as 100000 + year*10 + quarter. */
+export const QUARTER_BASE = 100000;
+export const isQuarter = (d) => Number(d) >= QUARTER_BASE;
+export const quarterDay = (year, q) => QUARTER_BASE + Number(year) * 10 + Number(q);
+export const dayToQuarter = (d) => ({ year: Math.floor((Number(d) - QUARTER_BASE) / 10), q: (Number(d) - QUARTER_BASE) % 10 });
+
+/** Question types. "auto" ones are graded by the system, the rest by HR. */
+export const QTYPES = {
+  mc: { label: 'ปรนัย (เลือกตอบ)', auto: true },
+  match: { label: 'จับคู่โยงเส้น', auto: true },
+  select: { label: 'ขีดเส้นใต้คำในข้อความ', auto: true },
+  essay: { label: 'อัตนัย (เขียนตอบ)', auto: false },
+  draw: { label: 'วาด / วงบนรูปภาพ', auto: false },
+};
+export const isAutoType = (t) => !!QTYPES[t]?.auto;
+export const isProbation = (d) => Number(d) < 360;

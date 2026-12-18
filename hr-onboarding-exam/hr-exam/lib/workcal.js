@@ -77,6 +77,8 @@ export class WorkCalendar {
 
   /** Report (milestone) day for one exam. */
   reportDate(start, exam) {
+    // Quarterly rounds happen on the date HR set for the whole department (none yet = not scheduled).
+    if (Number(exam.milestone_day) >= 100000) return exam.exam_on ? addDays(exam.exam_on, 1) : null; // sent and done on the exam date, reported the day after
     // Rounds for permanent staff (every 6 months from 1 year) fall on the same date n months after the start date.
     if (Number(exam.milestone_day) >= 360) return addMonths(start, Math.round((Number(exam.milestone_day) * 12) / 365));
     const m = Number(exam.milestone_day);
@@ -87,6 +89,7 @@ export class WorkCalendar {
   /** { send, due, report } as YYYY-MM-DD. */
   plan(start, exam) {
     const report = this.reportDate(start, exam);
+    if (!report) return null;
     const sb = Math.max(0, Number(exam.send_before_days ?? 1));
     const db = Math.max(0, Number(exam.due_before_days ?? 1));
     if (exam.count_mode !== 'work') return { report, send: addDays(report, -sb), due: addDays(report, -db) };

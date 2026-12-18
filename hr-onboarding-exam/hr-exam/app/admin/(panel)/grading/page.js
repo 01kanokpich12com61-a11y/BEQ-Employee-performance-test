@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function GradingPage() {
   const [queue, done] = await Promise.all([
-    q(`SELECT a.*, e.full_name, e.emp_code, e.department, x.title, ((a.submitted_at AT TIME ZONE 'Asia/Bangkok')::date > a.due_date) AS late,
+    q(`SELECT a.*, e.full_name, e.emp_code, e.department, x.title, (a.set_signature <> 'hr' AND (a.submitted_at AT TIME ZONE 'Asia/Bangkok')::date > a.due_date) AS late,
               (SELECT count(*)::int FROM answers an WHERE an.assignment_id=a.id AND an.essay_text IS NOT NULL AND an.score IS NULL) todo
          FROM assignments a JOIN employees e ON e.id=a.employee_id JOIN exams x ON x.id=a.exam_id
         WHERE a.status='submitted' ORDER BY a.submitted_at`),

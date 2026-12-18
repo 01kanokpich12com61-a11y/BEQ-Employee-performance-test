@@ -50,7 +50,7 @@ function ensureSchema() {
       const s = sql();
       const v = await s.query("SELECT value FROM settings WHERE key='schema_v'").catch(() => []);
       const ver = Number(v[0]?.value || 0);
-      if (ver >= 6) return;
+      if (ver >= 7) return;
       if (ver < 3) {
         await s.query('CREATE TABLE IF NOT EXISTS holidays (d DATE PRIMARY KEY, name TEXT NOT NULL)');
         await s.query("ALTER TABLE exams ADD COLUMN IF NOT EXISTS count_mode TEXT NOT NULL DEFAULT 'calendar'");
@@ -91,7 +91,18 @@ function ensureSchema() {
       // Every department gets the full probation path (day 1 … 119) and its first 6-monthly round (1 year).
       const depts = await s.query('SELECT name FROM departments');
       for (const d of depts) await seedDepartmentExams(s, d.name);
-      await s.query("INSERT INTO settings(key,value) VALUES('schema_v','6') ON CONFLICT(key) DO UPDATE SET value='6'");
+      // v7: quarterly cycle, HR-recorded assessments, new question types (pictures, matching, underline, drawing).
+      await s.query("ALTER TABLE departments ADD COLUMN IF NOT EXISTS cycle TEXT NOT NULL DEFAULT 'half'");
+      await s.query("ALTER TABLE exams ADD COLUMN IF NOT EXISTS mode TEXT NOT NULL DEFAULT 'online'");
+      await s.query('ALTER TABLE exams ADD COLUMN IF NOT EXISTS exam_date DATE');
+      await s.query('ALTER TABLE exams ADD COLUMN IF NOT EXISTS format TEXT');
+      await s.query('ALTER TABLE exams ADD COLUMN IF NOT EXISTS full_score NUMERIC NOT NULL DEFAULT 100');
+      await s.query('ALTER TABLE questions ADD COLUMN IF NOT EXISTS media JSONB');
+      await s.query('ALTER TABLE questions ADD COLUMN IF NOT EXISTS extra JSONB');
+      await s.query('ALTER TABLE questions DROP CONSTRAINT IF EXISTS questions_qtype_check');
+      await s.query("ALTER TABLE questions ADD CONSTRAINT questions_qtype_check CHECK (qtype IN ('mc','essay','match','select','draw'))");
+      await s.query('ALTER TABLE answers ADD COLUMN IF NOT EXISTS answer_json JSONB');
+      await s.query("INSERT INTO settings(key,value) VALUES('schema_v','7') ON CONFLICT(key) DO UPDATE SET value='7'");
     })().catch((e) => { _schema = null; throw e; });
   }
   return _schema;

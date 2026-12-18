@@ -3,6 +3,8 @@ import { randomToken } from './auth';
 import { shuffle, examLink, num, bkkToday, fmtScore, appUrl } from './util';
 import { push, examCard, text, lineConfigured } from './line';
 import { getCalendar, loadPlans, addDays } from './schedule';
+import { isAutoType } from './stage';
+import { parseSelect, scoreSelect } from './qselect';
 
 /**
  * Draw a random question set for an employee and create the assignment.
@@ -15,9 +17,10 @@ export async function createAssignment(employeeId, examId, dueDate = null) {
 
   const exam = await one('SELECT * FROM exams WHERE id=$1', [examId]);
   if (!exam) throw new Error('ไม่พบแบบทดสอบ');
-  const pool = await q('SELECT id, qtype, choices FROM questions WHERE exam_id=$1 AND active', [examId]);
-  const mcPool = pool.filter((p) => p.qtype === 'mc');
-  const esPool = pool.filter((p) => p.qtype === 'essay');
+  const pool = await q('SELECT id, qtype, choices, extra FROM questions WHERE exam_id=$1 AND active', [examId]);
+  // "mc_count" draws from the auto-graded kinds, "essay_count" from the ones HR grades.
+  const mcPool = pool.filter((p) => isAutoType(p.qtype));
+  const esPool = pool.filter((p) => !isAutoType(p.qtype));
   const nMc = Math.min(exam.mc_count, mcPool.length);
   const nEs = Math.min(exam.essay_count, esPool.length);
   if (nMc + nEs === 0) throw new Error(`คลังข้อสอบของ "${exam.title}" ยังไม่มีข้อสอบ`);
@@ -36,7 +39,9 @@ export async function createAssignment(employeeId, examId, dueDate = null) {
 
   // Multiple-choice first (question order and choice order both shuffled), then essays.
   const layout = [
-    ...mc.map((x) => ({ q: x.id, p: shuffle((x.choices || []).map((_, i) => i)) })),
+    ...mc.map((x) => (x.qtype === 'match'
+      ? { q: x.id, p: shuffle((x.extra?.pairs || []).map((_, i) => i)) }
+      : x.qtype === 'mc' ? { q: x.id, p: shuffle((x.choices || []).map((_, i) => i)) } : { q: x.id })),
     ...es.map((x) => ({ q: x.id })),
   ];
 
@@ -45,7 +50,7 @@ export async function createAssignment(employeeId, examId, dueDate = null) {
   if (!dueDate) {
     const emp = await one('SELECT start_date::text AS sd FROM employees WHERE id=$1', [employeeId]);
     if (!emp) throw new Error('ไม่พบพนักงาน');
-    dueDate = (await getCalendar()).plan(emp.sd, exam).due;
+    dueDate = (await getCalendar()).plan(emp.sd, exam)?.due || bkkToday();
   }
   const today = bkkToday();
   if (dueDate < today) dueDate = today;
@@ -122,19 +127,22 @@ export async function loadByToken(token) {
   );
   if (!a) return null;
   const ids = a.layout.map((l) => l.q);
-  const qs = await q('SELECT id, qtype, body, choices, points FROM questions WHERE id = ANY($1::int[])', [ids]);
+  const qs = await q('SELECT id, qtype, body, choices, points, media, extra FROM questions WHERE id = ANY($1::int[])', [ids]);
   const byId = Object.fromEntries(qs.map((x) => [x.id, x]));
   const questions = a.layout
     .filter((l) => byId[l.q])
     .map((l) => {
       const x = byId[l.q];
-      return {
-        id: x.id,
-        type: x.qtype,
-        body: x.body,
-        points: num(x.points),
-        choices: x.qtype === 'mc' ? (l.p || []).map((orig) => (x.choices || [])[orig]) : null,
-      };
+      const out = { id: x.id, type: x.qtype, body: x.body, points: num(x.points), img: x.media?.img || null, choices: null };
+      if (x.qtype === 'mc') out.choices = (l.p || []).map((orig) => (x.choices || [])[orig]);
+      if (x.qtype === 'match') {
+        const pairs = x.extra?.pairs || [];
+        out.left = pairs.map((p) => p.l);
+        out.right = (l.p || pairs.map((_, i) => i)).map((orig) => pairs[orig]?.r);
+      }
+      // Underline: the passage with the pickable words, never which ones are right.
+      if (x.qtype === 'select') out.segs = parseSelect(x.extra?.text).map((s) => ({ t: s.t, sel: s.sel }));
+      return out;
     });
   return { a, questions };
 }
@@ -156,7 +164,7 @@ export async function submitExam(token, answers) {
   if (a.status === 'expired') return { ok: false, error: 'แบบทดสอบนี้ถูกยกเลิกแล้ว' };
 
   const ids = a.layout.map((l) => l.q);
-  const qs = await q('SELECT id, qtype, correct_index, points FROM questions WHERE id = ANY($1::int[])', [ids]);
+  const qs = await q('SELECT id, qtype, correct_index, points, extra FROM questions WHERE id = ANY($1::int[])', [ids]);
   const byId = Object.fromEntries(qs.map((x) => [x.id, x]));
 
   let mcScore = 0, mcMax = 0, esMax = 0, hasEssay = false;
@@ -172,13 +180,39 @@ export async function submitExam(token, answers) {
       const orig = d !== null && Number.isInteger(d) && l.p && d >= 0 && d < l.p.length ? l.p[d] : null;
       const correct = orig !== null && orig === x.correct_index;
       if (correct) mcScore += pts;
-      rows.push([x.id, orig, null, correct, correct ? pts : 0, pts]);
+      rows.push([x.id, orig, null, correct, correct ? pts : 0, pts, null]);
+    } else if (x.qtype === 'match') {
+      // raw: { leftIndex: displayedRightIndex }. Partial credit per correct pair.
+      mcMax += pts;
+      const n = (x.extra?.pairs || []).length;
+      const links = {};
+      let good = 0;
+      for (let i = 0; i < n; i++) {
+        const d = raw && raw[i] !== undefined && raw[i] !== null ? Number(raw[i]) : null;
+        const orig = d !== null && Number.isInteger(d) && l.p && d >= 0 && d < l.p.length ? l.p[d] : null;
+        links[i] = orig;
+        if (orig === i) good++;
+      }
+      const sc = n ? Math.round((good / n) * pts * 100) / 100 : 0;
+      mcScore += sc;
+      rows.push([x.id, null, null, good === n, sc, pts, { links }]);
+    } else if (x.qtype === 'select') {
+      mcMax += pts;
+      const r = scoreSelect(parseSelect(x.extra?.text), raw, pts);
+      mcScore += r.score;
+      rows.push([x.id, null, null, r.perfect, r.score, pts, { picks: r.picks }]);
+    } else if (x.qtype === 'draw') {
+      // A drawing is graded by HR like an essay; essay_text marks it as "needs HR".
+      hasEssay = true;
+      esMax += pts;
+      const img = typeof raw === 'string' && /^data:image\/(png|jpeg);base64,/.test(raw) && raw.length < 3_000_000 ? raw : null;
+      rows.push([x.id, null, img ? '[ภาพวาด]' : '', null, img ? null : 0, pts, img ? { img } : null]);
     } else {
       hasEssay = true;
       esMax += pts;
       const t = typeof raw === 'string' ? raw.slice(0, 10000) : '';
       // An empty essay is scored 0 straight away; filled-in ones wait for HR.
-      rows.push([x.id, null, t, null, t.trim() ? null : 0, pts]);
+      rows.push([x.id, null, t, null, t.trim() ? null : 0, pts, null]);
     }
   }
 
@@ -192,9 +226,9 @@ export async function submitExam(token, answers) {
 
   for (const r of rows) {
     await q(
-      `INSERT INTO answers (assignment_id, question_id, choice_index, essay_text, is_correct, score, max_points)
-       VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (assignment_id, question_id) DO NOTHING`,
-      [a.id, ...r]
+      `INSERT INTO answers (assignment_id, question_id, choice_index, essay_text, is_correct, score, max_points, answer_json)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (assignment_id, question_id) DO NOTHING`,
+      [a.id, ...r.slice(0, 6), r[6] ? JSON.stringify(r[6]) : null]
     );
   }
 
@@ -308,7 +342,7 @@ export async function runDaily({ dryRun = false } = {}) {
   // Exams marked auto_send=false (the day-1 exam) are sent by HR by hand.
   const { cal, today, rows } = await loadPlans();
   const due = rows
-    .filter((r) => !r.a && r.x.auto_send !== false && (r.x.count_mode !== 'work' || cal.isWork(today)))
+    .filter((r) => !r.a && r.x.auto_send !== false && r.x.mode !== 'hr' && (r.x.count_mode !== 'work' || cal.isWork(today)))
     .filter((r) => today >= r.plan.send && today <= addDays(r.plan.report, grace))
     .map((r) => ({ employee_id: r.e.id, full_name: r.e.full_name, exam_id: r.x.id, title: r.x.title, due: r.plan.due }));
   for (const d of due) {
@@ -356,4 +390,33 @@ export async function runAfternoon() {
   const { warnHRBeforeReport } = await import('./report');
   try { summary.hrWarned = await warnHRBeforeReport(); } catch (e) { summary.errors.push('แจ้ง HR: ' + e.message); }
   return summary;
+}
+
+/**
+ * Results HR records by hand (Q&A, Present, Role Play …): one graded assignment per employee.
+ * rows: [{ employee_id, score, note }] — an empty score clears nothing and is skipped.
+ */
+export async function recordResults(examId, rows, grader = 'HR') {
+  const exam = await one('SELECT id, milestone_day, pass_percent, full_score, exam_date::text AS exam_on FROM exams WHERE id=$1', [examId]);
+  if (!exam) throw new Error('ไม่พบชุดประเมิน');
+  const full = num(exam.full_score) || 100;
+  let saved = 0;
+  for (const r of rows || []) {
+    const s = num(r.score);
+    if (s === null || !Number.isFinite(s)) continue;
+    const score = Math.max(0, Math.min(full, s));
+    const passed = (score / full) * 100 >= exam.pass_percent;
+    const note = String(r.note || '').trim().slice(0, 2000) || null;
+    await q(
+      `INSERT INTO assignments (employee_id, exam_id, milestone_day, token, layout, set_signature, status, due_date,
+                                started_at, submitted_at, graded_at, graded_by, total_score, max_score, passed, grader_note)
+       VALUES ($1,$2,$3,$4,'[]'::jsonb,'hr','graded',COALESCE($5::date, (now() AT TIME ZONE 'Asia/Bangkok')::date),
+               now(), now(), now(), $6, $7, $8, $9, $10)
+       ON CONFLICT (employee_id, exam_id) DO UPDATE SET status='graded', graded_at=now(), graded_by=$6,
+         total_score=$7, max_score=$8, passed=$9, grader_note=$10, submitted_at=COALESCE(assignments.submitted_at, now())`,
+      [r.employee_id, exam.id, exam.milestone_day, randomToken(), exam.exam_on, grader, score, full, passed, note]
+    );
+    saved++;
+  }
+  return { saved };
 }

@@ -14,7 +14,7 @@ export default async function GradePage({ params }) {
   );
   if (!a) notFound();
   const ans = await q(
-    `SELECT an.*, qq.qtype, qq.body, qq.choices, qq.correct_index, qq.guideline FROM answers an
+    `SELECT an.*, qq.qtype, qq.body, qq.choices, qq.correct_index, qq.guideline, qq.media, qq.extra FROM answers an
        JOIN questions qq ON qq.id=an.question_id WHERE an.assignment_id=$1`,
     [id]
   );

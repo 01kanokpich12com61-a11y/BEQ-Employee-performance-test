@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { MatchQ, SelectQ, DrawQ, Item } from '@/components/QTypes';
 import StopChips from '@/components/StopChips';
 import Brand from '@/components/Brand';
 import { stageLabel, stageName, isPeriodic } from '@/lib/stage';
@@ -10,6 +11,8 @@ function splitTitle(t) {
   const i = t.indexOf(':');
   return i > 0 ? [t.slice(0, i).trim(), t.slice(i + 1).trim()] : ['', t];
 }
+
+const TYPE_HINT = { mc: 'เลือกคำตอบที่ถูกที่สุด', essay: 'เขียนตอบ', match: 'จับคู่โยงเส้น', select: 'ขีดเส้นใต้คำที่ถูกต้อง', draw: 'วาด / วงบนภาพ' };
 
 export default function ExamClient({ token, info, questions, journey }) {
   const key = `exam-draft-${token}`;
@@ -40,7 +43,13 @@ export default function ExamClient({ token, info, questions, journey }) {
     try { localStorage.setItem(key, JSON.stringify({ answers, idx })); } catch {}
   }, [key, answers, idx, phase]);
 
-  const isAnswered = useCallback((qq) => answers[qq.id] !== undefined && String(answers[qq.id]).trim() !== '', [answers]);
+  const isAnswered = useCallback((qq) => {
+    const v = answers[qq.id];
+    if (v === undefined || v === null) return false;
+    if (qq.type === 'match') return Object.keys(v).length >= (qq.left?.length || 1);
+    if (qq.type === 'select') return Array.isArray(v) && v.length > 0;
+    return String(v).trim() !== '';
+  }, [answers]);
   const doneCount = useMemo(() => questions.filter(isAnswered).length, [questions, isAnswered]);
   const missing = useMemo(() => questions.map((qq, i) => (isAnswered(qq) ? null : i)).filter((x) => x !== null), [questions, isAnswered]);
 
@@ -118,8 +127,8 @@ export default function ExamClient({ token, info, questions, journey }) {
                 <p className="hp-eyebrow">สวัสดี คุณ{firstName}</p>
                 {info.milestone === 1
                   ? <h1 className="hp-big"><span className="hp-unit">แบบทดสอบ<br />วันแรกของคุณ</span></h1>
-                  : isPeriodic(info.milestone)
-                    ? <h1 className="hp-big"><span className="hp-unit">รอบประเมิน<br />{info.label}</span></h1>
+                  : info.milestone >= 360
+                    ? <h1 className="hp-big"><span className="hp-unit">{info.milestone >= 100000 ? 'แบบทดสอบ' : 'รอบประเมิน'}<br />{info.label}</span></h1>
                     : <h1 className="hp-big"><span className="hp-num">{info.milestone}</span><span className="hp-unit">{info.unit}<br />แบบทดสอบด่านนี้</span></h1>}
                 <p className="hp-lead">{info.milestone === 1 ? 'ทบทวนสิ่งที่ได้จากการปฐมนิเทศวันนี้' : info.reportOn ? (info.reportTomorrow ? `พรุ่งนี้ (${info.reportOn}) คุณจะครบ ${info.label}` : `คุณจะครบ ${info.label} วันที่ ${info.reportOn}`) : stageName(info.milestone)} ทำแบบทดสอบให้เสร็จ{info.dueToday ? 'ภายในวันนี้' : `ภายใน ${info.due}`} ใช้เวลาไม่นาน ตอบตามที่เข้าใจได้เลย</p>
               </>
@@ -141,7 +150,7 @@ export default function ExamClient({ token, info, questions, journey }) {
                 <h2 className="hp-h2">{subject}</h2>
                 {info.description && <p className="hp-muted">{info.description}</p>}
                 <dl className="xi-facts">
-                  <div><dt>จำนวนข้อ</dt><dd>{total} ข้อ<small>เลือกตอบ {info.mcCount}{info.essayCount > 0 && `, เขียนตอบ ${info.essayCount}`}</small></dd></div>
+                  <div><dt>จำนวนข้อ</dt><dd>{total} ข้อ<small>ระบบตรวจ {info.mcCount}{info.essayCount > 0 && `, HR ตรวจ ${info.essayCount}`}</small></dd></div>
                   <div><dt>เวลา</dt><dd>{info.timeLimit ? `${info.timeLimit} นาที` : 'ไม่จำกัด'}<small>{info.timeLimit ? 'เริ่มนับเมื่อกดเริ่ม' : 'ทำได้ตามสะดวก'}</small></dd></div>
                   <div><dt>ส่งภายใน</dt><dd className={info.overdue ? 'late' : ''}>{info.dueToday ? `วันนี้ ${info.due}` : info.due}{info.overdue && <small>เลยกำหนดแล้ว ยังส่งได้แต่จะบันทึกว่าส่งช้า</small>}</dd></div>
                 </dl>
@@ -175,7 +184,7 @@ export default function ExamClient({ token, info, questions, journey }) {
       <div className="xg-grid">
         {questions.map((qq, i) => (
           <button key={qq.id} type="button" onClick={() => go(i)}
-            className={`xg-n ${isAnswered(qq) ? 'done' : ''} ${i === idx ? 'cur' : ''} ${qq.type === 'essay' ? 'essay' : ''}`}
+            className={`xg-n ${isAnswered(qq) ? 'done' : ''} ${i === idx ? 'cur' : ''} ${qq.type === 'essay' || qq.type === 'draw' ? 'essay' : ''}`}
             aria-label={`ข้อ ${i + 1}${isAnswered(qq) ? ' ตอบแล้ว' : ' ยังไม่ตอบ'}`}>{i + 1}</button>
         ))}
       </div>
@@ -203,16 +212,23 @@ export default function ExamClient({ token, info, questions, journey }) {
 
       <div className="xq-layout">
         <main className="xq-main" key={q.id}>
-          <p className="xq-type">{q.type === 'mc' ? 'เลือกคำตอบที่ถูกที่สุด' : 'เขียนตอบ'}<span>{q.points} คะแนน</span></p>
+          <p className="xq-type">{TYPE_HINT[q.type] || 'เขียนตอบ'}<span>{q.points} คะแนน</span></p>
           <h2 className="xq-body">{q.body}</h2>
-          {q.type === 'mc' ? (
-            <div className="xq-choices" role="radiogroup" aria-label={`ตัวเลือกข้อ ${idx + 1}`}>
+          {q.img && q.type !== 'draw' && <img className="xq-img" src={q.img} alt="ภาพประกอบคำถาม" />}
+          {q.type === 'match' ? (
+            <MatchQ left={q.left} right={q.right} value={answers[q.id] || {}} onChange={(v) => choose(q.id, v)} />
+          ) : q.type === 'select' ? (
+            <SelectQ segs={q.segs} value={answers[q.id] || []} onChange={(v) => choose(q.id, v)} />
+          ) : q.type === 'draw' ? (
+            <DrawQ img={q.img} value={answers[q.id] || ''} onChange={(v) => choose(q.id, v)} />
+          ) : q.type === 'mc' ? (
+            <div className={`xq-choices ${q.choices.some((c) => c && typeof c === 'object' && c.img) ? 'imgs' : ''}`} role="radiogroup" aria-label={`ตัวเลือกข้อ ${idx + 1}`}>
               {q.choices.map((c, j) => {
                 const on = answers[q.id] === j;
                 return (
                   <button key={j} type="button" role="radio" aria-checked={on} className={`xq-choice ${on ? 'on' : ''}`} onClick={() => choose(q.id, j)}>
                     <span className="xq-letter">{TH[j]}</span>
-                    <span className="xq-ctext">{c}</span>
+                    <span className="xq-ctext">{typeof c === 'object' && c ? <Item v={c} className="xq-cimg" /> : c}</span>
                   </button>
                 );
               })}

@@ -1,6 +1,6 @@
 import { q, one, sql, seedDepartmentExams } from './db';
 import { deptKey } from './schedule';
-import { monthsToDay, dayToMonths, stageLabel } from './stage';
+import { monthsToDay, dayToMonths, stageLabel, quarterDay } from './stage';
 
 export async function listDepartments() {
   return q('SELECT id, name FROM departments ORDER BY name');
@@ -59,4 +59,39 @@ export async function addRound(id) {
     [day, `แบบทดสอบประเมิน รอบ ${stageLabel(day)}`, d.name]
   );
   return { id: x.id, label: stageLabel(day) };
+}
+
+/** 'half' = every 6 months from 1 year (per person); 'quarter' = calendar quarters on dates HR sets. */
+export async function setCycle(id, cycle) {
+  if (!['half', 'quarter'].includes(cycle)) throw new Error('รูปแบบรอบไม่ถูกต้อง');
+  const d = await one('UPDATE departments SET cycle=$2 WHERE id=$1 RETURNING id, name, cycle', [id, cycle]);
+  if (!d) throw new Error('ไม่พบแผนก');
+  // Switch the other cycle's rounds off (kept, not deleted, so past results stay).
+  if (cycle === 'quarter') await q('UPDATE exams SET active=false WHERE department=$1 AND milestone_day >= 360 AND milestone_day < 100000', [d.name]);
+  else await q('UPDATE exams SET active=false WHERE department=$1 AND milestone_day >= 100000', [d.name]);
+  if (cycle === 'half') {
+    await q('UPDATE exams SET active=true WHERE department=$1 AND milestone_day >= 360 AND milestone_day < 100000', [d.name]);
+    await seedDepartmentExams(sql(), d.name);
+  }
+  return d;
+}
+
+/** Add one calendar quarter: the exam date HR picked, a format name (ทฤษฎี, Present …) and how it is assessed. */
+export async function addQuarter(id, { year, quarter, date, format, mode }) {
+  const d = await one('SELECT id, name FROM departments WHERE id=$1', [id]);
+  if (!d) throw new Error('ไม่พบแผนก');
+  const y = Number(year), qn = Number(quarter);
+  if (!(y >= 2020 && y <= 2100) || ![1, 2, 3, 4].includes(qn)) throw new Error('ปีหรือไตรมาสไม่ถูกต้อง');
+  if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('วันสอบไม่ถูกต้อง');
+  const day = quarterDay(y, qn);
+  const dup = await one('SELECT 1 FROM exams WHERE department=$1 AND milestone_day=$2', [d.name, day]);
+  if (dup) throw new Error(`มีไตรมาส ${qn}/${y + 543} อยู่แล้ว`);
+  const fmt = String(format || '').trim().slice(0, 60) || null;
+  const x = await one(
+    `INSERT INTO exams (milestone_day, title, mc_count, essay_count, pass_percent, due_days, send_before_days, due_before_days,
+                        count_mode, auto_send, department, mode, exam_date, format)
+     VALUES ($1, $2, 20, 2, 70, 1, 1, 1, 'calendar', true, $3, $4, $5::date, $6) RETURNING id`,
+    [day, `แบบทดสอบไตรมาส ${qn}/${y + 543}${fmt ? `: ${fmt}` : ''}`, d.name, mode === 'hr' ? 'hr' : 'online', date || null, fmt]
+  );
+  return { id: x.id };
 }

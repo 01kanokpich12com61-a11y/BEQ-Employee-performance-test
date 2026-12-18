@@ -25,12 +25,12 @@ export default async function Dashboard() {
               e.full_name, e.emp_code, x.title
          FROM assignments a JOIN employees e ON e.id=a.employee_id JOIN exams x ON x.id=a.exam_id
         WHERE a.submitted_at IS NOT NULL ORDER BY a.submitted_at DESC LIMIT 10`),
-    q(`SELECT x.id, x.title, x.milestone_day, x.department, x.count_mode, x.mc_count, x.essay_count, x.active,
-              count(qq.*) FILTER (WHERE qq.qtype='mc' AND qq.active)::int mc,
-              count(qq.*) FILTER (WHERE qq.qtype='essay' AND qq.active)::int es
+    q(`SELECT x.id, x.title, x.milestone_day, x.department, x.count_mode, x.mode, x.exam_date::text exam_on, x.mc_count, x.essay_count, x.active,
+              count(qq.*) FILTER (WHERE qq.qtype IN ('mc','match','select') AND qq.active)::int mc,
+              count(qq.*) FILTER (WHERE qq.qtype IN ('essay','draw') AND qq.active)::int es
          FROM exams x LEFT JOIN questions qq ON qq.exam_id=x.id GROUP BY x.id ORDER BY x.department NULLS FIRST, x.milestone_day`),
     one("SELECT created_at, ok, detail FROM notification_log WHERE kind='cron' ORDER BY created_at DESC LIMIT 1"),
-    q('SELECT id, name FROM departments'),
+    q('SELECT id, name, cycle FROM departments'),
     q("SELECT id, full_name, department, start_date::text sd FROM employees WHERE active"),
   ]);
 
@@ -52,14 +52,14 @@ export default async function Dashboard() {
     t.people.push(who); if (on < t.first) t.first = on;
   };
   for (const r of plans.rows) {
-    if (r.a || r.x.has_q !== false || r.x.auto_send === false) continue;
+    if (r.a || r.x.has_q !== false || r.x.auto_send === false || r.x.mode === 'hr') continue;
     if (r.plan.send > soon || addDays(r.plan.report, 3) < today) continue;
     const d = deptByKey[deptKey(r.x.department)];
     add(`x${r.x.id}`, { kind: 'empty', dept: r.x.department, deptId: d?.id, examId: r.x.id, stage: stageName(r.x.milestone_day) }, r.e.full_name, r.plan.send);
   }
   for (const e of staff) {
     const d = deptByKey[deptKey(e.department)];
-    if (!d) continue;
+    if (!d || d.cycle === 'quarter') continue;
     for (let n = 12; n <= 600; n += 6) {
       const send = addDays(addMonths(e.sd, n), -1);
       if (send < today) continue;
@@ -69,6 +69,17 @@ export default async function Dashboard() {
         add(`r${d.id}:${day}`, { kind: 'round', dept: d.name, deptId: d.id, stage: stageName(day) }, e.full_name, send);
       }
       break;
+    }
+  }
+  // Quarterly departments: this quarter's and next quarter's rounds should exist and have an exam date.
+  const nowQ = { y: Number(today.slice(0, 4)), q: Math.floor((Number(today.slice(5, 7)) - 1) / 3) + 1 };
+  const nextQ = nowQ.q === 4 ? { y: nowQ.y + 1, q: 1 } : { y: nowQ.y, q: nowQ.q + 1 };
+  for (const d of depts.filter((x) => x.cycle === 'quarter')) {
+    for (const t of [nowQ, nextQ]) {
+      const day = 100000 + t.y * 10 + t.q;
+      const x = banks.find((b) => b.department === d.name && b.milestone_day === day && b.active);
+      if (!x) add(`q${d.id}:${day}`, { kind: 'round', dept: d.name, deptId: d.id, stage: stageName(day) }, 'ยังไม่ได้เพิ่มไตรมาสนี้', `${t.y}-${String(t.q * 3 - 2).padStart(2, '0')}-01`);
+      else if (!x.exam_on) add(`q${d.id}:${day}`, { kind: 'date', dept: d.name, deptId: d.id, examId: x.id, stage: stageName(day) }, 'ยังไม่ได้ตั้งวันสอบ', `${t.y}-${String(t.q * 3).padStart(2, '0')}-28`);
     }
   }
   const prep = Object.values(todo).sort((a, b) => (a.first < b.first ? -1 : 1));
@@ -103,9 +114,9 @@ export default async function Dashboard() {
               <div key={i} className="prep-i">
                 <div>
                   <b>{t.dept}</b> · {t.stage}
-                  <div className="small muted">{t.kind === 'round' ? 'ยังไม่ได้สร้างรอบนี้' : 'คลังยังไม่มีข้อสอบ'} · ต้องส่ง {thDate(t.first)} · {t.people.slice(0, 3).join(', ')}{t.people.length > 3 ? ` และอีก ${t.people.length - 3} คน` : ''}</div>
+                  <div className="small muted">{t.kind === 'round' ? 'ยังไม่ได้สร้างรอบนี้' : t.kind === 'date' ? 'ยังไม่ได้ตั้งวันสอบ' : 'คลังยังไม่มีข้อสอบ'}{t.kind !== 'date' && <> · ต้องส่ง {thDate(t.first)}</>}{!t.people[0]?.startsWith('ยังไม่') && <> · {t.people.slice(0, 3).join(', ')}{t.people.length > 3 ? ` และอีก ${t.people.length - 3} คน` : ''}</>}</div>
                 </div>
-                <Link className="btn sm" href={t.kind === 'round' || !t.examId ? `/admin/exams/d/${t.deptId}` : `/admin/exams/${t.examId}`}>{t.kind === 'round' ? 'สร้างรอบ' : 'เพิ่มข้อสอบ'}</Link>
+                <Link className="btn sm" href={t.kind === 'round' || !t.examId ? `/admin/exams/d/${t.deptId}` : `/admin/exams/${t.examId}`}>{t.kind === 'round' ? 'สร้างรอบ' : t.kind === 'date' ? 'ตั้งวันสอบ' : 'เพิ่มข้อสอบ'}</Link>
               </div>
             ))}
           </div>

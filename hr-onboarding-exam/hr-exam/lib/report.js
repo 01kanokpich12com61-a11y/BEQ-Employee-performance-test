@@ -34,7 +34,7 @@ export async function buildReport(date, milestone, plans = null) {
     `SELECT e.id, e.emp_code, e.full_name, e.department, e.position, e.start_date::text start_date,
             a.id AS assignment_id, a.status, a.mc_score, a.mc_max, a.essay_score, a.essay_max, a.total_score, a.max_score,
             a.passed, a.grader_note, a.submitted_at, a.due_date::text due,
-            ((a.submitted_at AT TIME ZONE 'Asia/Bangkok')::date > a.due_date) AS late
+            (a.set_signature <> 'hr' AND (a.submitted_at AT TIME ZONE 'Asia/Bangkok')::date > a.due_date) AS late
        FROM employees e
        LEFT JOIN LATERAL (SELECT * FROM assignments z WHERE z.employee_id=e.id AND z.milestone_day=$2 ORDER BY z.id DESC LIMIT 1) a ON true
       WHERE e.id = ANY($1::int[])
@@ -63,7 +63,8 @@ export function reportText(rep) {
   const lines = rep.people.map((p, i) => {
     const score = p.state === 'passed' || p.state === 'failed' ? ` ${fmtScore(p.total_score)}/${fmtScore(p.max_score)} (${p.pct}%)` : '';
     const mark = p.state === 'passed' ? '✅' : p.state === 'failed' ? '❌' : '⏳';
-    return `${i + 1}. ${p.full_name}${p.department ? ` · ${p.department}` : ''}\n   ${mark} ${STATE_TH[p.state]}${score}${p.late ? ' · ส่งช้า' : ''}`;
+    const note = p.grader_note ? `\n   📝 ${String(p.grader_note).slice(0, 200)}` : '';
+    return `${i + 1}. ${p.full_name}${p.department ? ` · ${p.department}` : ''}\n   ${mark} ${STATE_TH[p.state]}${score}${p.late ? ' · ส่งช้า' : ''}${note}`;
   });
   return [
     `📊 รายงานผลแบบทดสอบพนักงาน ${stageName(rep.milestone)} (ฝ่าย HR)`,

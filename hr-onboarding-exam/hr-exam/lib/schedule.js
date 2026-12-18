@@ -1,6 +1,6 @@
 import { q } from './db';
 import { bkkToday } from './util';
-import { WorkCalendar, addDays } from './workcal';
+import { WorkCalendar, addDays, daysBetween } from './workcal';
 
 export { WorkCalendar, addDays, daysBetween } from './workcal';
 
@@ -25,7 +25,7 @@ export function stopStateByDate(a, plan, today = bkkToday()) {
 export const MODE_UNIT = { work: 'วันทำงาน', calendar: 'วัน' };
 
 /** Active exams of every department, flagged with whether their bank has any active question. */
-export const ACTIVE_EXAMS_SQL = `SELECT x.*, EXISTS (SELECT 1 FROM questions qq WHERE qq.exam_id=x.id AND qq.active) AS has_q
+export const ACTIVE_EXAMS_SQL = `SELECT x.*, to_char(x.exam_date, 'YYYY-MM-DD') AS exam_on, EXISTS (SELECT 1 FROM questions qq WHERE qq.exam_id=x.id AND qq.active) AS has_q
   FROM exams x WHERE x.active ORDER BY x.milestone_day, x.department NULLS FIRST`;
 
 /** Department names are matched loosely: case, spaces and the word แผนก/ฝ่าย are ignored. */
@@ -83,7 +83,11 @@ export async function loadPlans({ activeOnly = true, employeeIds = null } = {}) 
     for (const picked of pickExams(exams, e.department)) {
       const a = byKey[`${e.id}:${picked.id}`] || byMilestone[`${e.id}:${picked.milestone_day}`];
       const x = (a && examById[a.exam_id]) || picked;
-      rows.push({ e, x, plan: cal.plan(e.sd, x), a });
+      const plan = cal.plan(e.sd, x);
+      if (!plan) continue; // quarterly round without an exam date yet
+      // Quarterly rounds are for staff who have finished probation (119 days) by the exam date.
+      if (x.milestone_day >= 100000 && !a && (e.sd > plan.report || daysBetween(e.sd, plan.report) + 1 < 120)) continue;
+      rows.push({ e, x, plan, a });
     }
   }
   return { cal, today, exams, rows };

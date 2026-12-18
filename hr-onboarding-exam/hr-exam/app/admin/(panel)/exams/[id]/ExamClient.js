@@ -5,11 +5,15 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { api, Modal, ImportBox, ActionButton } from '@/components/ui';
 import PdfImport from './PdfImport';
+import QuestionForm from './QuestionForm';
+import { Item } from '@/components/QTypes';
+import { parseSelect } from '@/lib/qselect';
+import { QTYPES } from '@/lib/stage';
 import { stageName, stageLabel, isPeriodic } from '@/lib/stage';
 
 const TH = ['ก', 'ข', 'ค', 'ง', 'จ', 'ฉ'];
 
-export default function ExamClient({ exam, dept, questions, holidays = [] }) {
+export default function ExamClient({ exam, dept, questions, holidays = [], roster = null }) {
   const router = useRouter();
   const [tab, setTab] = useState('all');
   const [edit, setEdit] = useState(null);
@@ -41,10 +45,11 @@ export default function ExamClient({ exam, dept, questions, holidays = [] }) {
   };
 
   const active = questions.filter((x) => x.active);
-  const mc = active.filter((x) => x.qtype === 'mc').length;
-  const es = active.filter((x) => x.qtype === 'essay').length;
+  const auto = (x) => !!QTYPES[x.qtype]?.auto;
+  const mc = active.filter(auto).length;
+  const es = active.filter((x) => !auto(x)).length;
   const shown = questions.filter((x) =>
-    (tab === 'all' ? x.active : tab === 'off' ? !x.active : x.active && x.qtype === tab) &&
+    (tab === 'all' ? x.active : tab === 'off' ? !x.active : x.active && (tab === 'mc' ? auto(x) : !auto(x))) &&
     (!search || x.body.toLowerCase().includes(search.toLowerCase())));
 
   return (
@@ -58,14 +63,15 @@ export default function ExamClient({ exam, dept, questions, holidays = [] }) {
         <div className="spacer" />
         <button className="btn ghost" disabled={!!busy} onClick={removeExam}>{busy === 'exam' ? 'กำลังลบ…' : 'ลบชุดนี้'}</button>
         <button className="btn ghost" onClick={() => setSettings(true)}>ตั้งค่าชุดสอบ</button>
-        <button className="btn ghost" onClick={() => setPdf(true)}>นำเข้าไฟล์ (PDF / Excel)</button>
-        <button className="btn" onClick={() => setEdit({ qtype: 'mc', body: '', choices: ['', '', '', ''], correct_index: 0, points: 1, guideline: '' })}>+ เพิ่มข้อสอบ</button>
+        {exam.mode !== 'hr' && <button className="btn ghost" onClick={() => setPdf(true)}>นำเข้าไฟล์ (PDF / Excel)</button>}
+        {exam.mode !== 'hr' && <button className="btn" onClick={() => setEdit({ qtype: 'mc', body: '', choices: ['', '', '', ''], correct_index: 0, points: 1, guideline: '' })}>+ เพิ่มข้อสอบ</button>}
       </div>
 
+      {exam.mode === 'hr' ? <HrResults exam={exam} roster={roster || []} /> : (<>
       <div className="grid g4" style={{ marginBottom: 16 }}>
         <div className="stat"><div className="n">{isPeriodic(exam.milestone_day) || exam.count_mode !== 'work' ? stageLabel(exam.milestone_day) : `${exam.milestone_day} วันทำงาน`}</div><div className="l">{exam.auto_send === false ? 'HR กดส่งเองจากหน้าพนักงาน ทำให้เสร็จในวันนั้น' : <>ส่งก่อนครบ {exam.send_before_days} {exam.count_mode === 'work' ? 'วันทำงาน' : 'วัน'}{exam.send_before_days === exam.due_before_days ? ' ทำให้เสร็จในวันนั้น' : `, ส่งคำตอบก่อนครบ ${exam.due_before_days} วัน`} และ HR รายงานผู้บริหารวันที่ครบ</>}</div></div>
-        <div className={`stat ${mc < exam.mc_count ? 'hl' : ''}`}><div className="n">{mc} <span className="muted" style={{ fontSize: 15 }}>/ สุ่ม {exam.mc_count}</span></div><div className="l">ข้อปรนัยในคลัง (ตรวจอัตโนมัติ)</div></div>
-        <div className={`stat ${es < exam.essay_count ? 'hl' : ''}`}><div className="n">{es} <span className="muted" style={{ fontSize: 15 }}>/ สุ่ม {exam.essay_count}</span></div><div className="l">ข้ออัตนัยในคลัง (HR ตรวจ)</div></div>
+        <div className={`stat ${mc < exam.mc_count ? 'hl' : ''}`}><div className="n">{mc} <span className="muted" style={{ fontSize: 15 }}>/ สุ่ม {exam.mc_count}</span></div><div className="l">ข้อที่ระบบตรวจในคลัง (ปรนัย, จับคู่, ขีดเส้นใต้)</div></div>
+        <div className={`stat ${es < exam.essay_count ? 'hl' : ''}`}><div className="n">{es} <span className="muted" style={{ fontSize: 15 }}>/ สุ่ม {exam.essay_count}</span></div><div className="l">ข้อที่ HR ตรวจในคลัง (อัตนัย, วาด/วง)</div></div>
         <div className="stat"><div className="n">{exam.pass_percent}%</div><div className="l">เกณฑ์ผ่าน{exam.time_limit_min ? ` · จำกัดเวลา ${exam.time_limit_min} นาที` : ' · ไม่จำกัดเวลา'}</div></div>
       </div>
       {!exam.active && <div className="alert warn">ชุดนี้ปิดใช้งานอยู่ ระบบจะไม่ส่งให้พนักงานอัตโนมัติ</div>}
@@ -75,7 +81,7 @@ export default function ExamClient({ exam, dept, questions, holidays = [] }) {
 
       <div className="card">
         <div className="tabs">
-          {[['all', `ทั้งหมด (${active.length})`], ['mc', `ปรนัย (${mc})`], ['essay', `อัตนัย (${es})`], ['off', `ปิดใช้งาน (${questions.length - active.length})`]].map(([k, l]) => (
+          {[['all', `ทั้งหมด (${active.length})`], ['mc', `ระบบตรวจ (${mc})`], ['essay', `HR ตรวจ (${es})`], ['off', `ปิดใช้งาน (${questions.length - active.length})`]].map(([k, l]) => (
             <a key={k} href="#" className={tab === k ? 'on' : ''} onClick={(e) => { e.preventDefault(); setTab(k); }}>{l}</a>
           ))}
           <div style={{ flex: 1 }} />
@@ -93,7 +99,7 @@ export default function ExamClient({ exam, dept, questions, holidays = [] }) {
             <div className="meta">
               <input type="checkbox" className="qsel" checked={sel.has(x.id)} onChange={() => toggle(x.id)} aria-label={`เลือกข้อ ${i + 1}`} />
               <span className="muted small">#{i + 1}</span>
-              <span className={`pill ${x.qtype === 'mc' ? 'sent' : 'submitted'}`}>{x.qtype === 'mc' ? 'ปรนัย' : 'อัตนัย'}</span>
+              <span className={`pill ${QTYPES[x.qtype]?.auto ? 'sent' : 'submitted'}`}>{QTYPES[x.qtype]?.label || x.qtype}</span>
               <span className="small muted">{x.points} คะแนน</span>
               {x.answered > 0 && <span className="small muted">· ใช้สอบแล้ว {x.answered} ครั้ง{x.qtype === 'mc' && ` · ตอบถูก ${Math.round((x.correct / x.answered) * 100)}%`}</span>}
               <div style={{ flex: 1 }} />
@@ -103,14 +109,20 @@ export default function ExamClient({ exam, dept, questions, holidays = [] }) {
                 : <ActionButton url={`/api/admin/questions/${x.id}`} method="PUT" data={{ action: 'toggle' }}>เปิดใช้งาน</ActionButton>}
             </div>
             <div style={{ whiteSpace: 'pre-wrap', fontWeight: 500 }}>{x.body}</div>
+            {x.media?.img && <img className="q-thumb" src={x.media.img} alt="" />}
             {x.qtype === 'mc' ? (
               <ol type="1" style={{ listStyle: 'none', paddingLeft: 4 }}>
-                {(x.choices || []).map((c, j) => <li key={j} className={j === x.correct_index ? 'correct' : ''}>{TH[j]}. {c} {j === x.correct_index && '✓'}</li>)}
+                {(x.choices || []).map((c, j) => <li key={j} className={j === x.correct_index ? 'correct' : ''}>{TH[j]}. <Item v={c} className="q-mini" /> {j === x.correct_index && '✓'}</li>)}
               </ol>
+            ) : x.qtype === 'match' ? (
+              <ul className="q-pairs">{(x.extra?.pairs || []).map((p, j) => <li key={j}><Item v={p.l} className="q-mini" /> ↔ <Item v={p.r} className="q-mini" /></li>)}</ul>
+            ) : x.qtype === 'select' ? (
+              <p className="q-sel">{parseSelect(x.extra?.text).map((sg, j) => (sg.sel ? <u key={j} className={sg.ok ? 'ok' : ''}>{sg.t}</u> : <span key={j}>{sg.t}</span>))}</p>
             ) : x.guideline && <div className="small muted" style={{ marginTop: 6 }}>แนวคำตอบ: {x.guideline}</div>}
           </div>
         ))}
       </div>
+      </>)}
 
       {edit && <QuestionForm q={edit} examId={exam.id} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); router.refresh(); }} />}
       {settings && <SettingsForm exam={exam} holidays={holidays} onClose={() => setSettings(false)} onSaved={() => { setSettings(false); router.refresh(); }} />}
@@ -135,68 +147,6 @@ export default function ExamClient({ exam, dept, questions, holidays = [] }) {
   );
 }
 
-function QuestionForm({ q, examId, onClose, onSaved }) {
-  const [f, setF] = useState(q);
-  const [err, setErr] = useState('');
-  const [busy, setBusy] = useState(false);
-  const isNew = !q.id;
-  const choices = f.choices || [];
-  const setChoice = (i, v) => { const c = [...choices]; c[i] = v; setF({ ...f, choices: c }); };
-  return (
-    <Modal title={isNew ? 'เพิ่มข้อสอบ' : 'แก้ไขข้อสอบ'} onClose={onClose}>
-      {!isNew && q.answered > 0 && <div className="alert warn small">ข้อนี้ใช้สอบไปแล้ว {q.answered} ครั้ง การแก้เฉลยจะไม่คำนวณคะแนนเดิมใหม่</div>}
-      <form onSubmit={async (e) => {
-        e.preventDefault(); setBusy(true); setErr('');
-        const payload = { ...f, exam_id: examId, choices: f.qtype === 'mc' ? choices.map((c) => c.trim()).filter(Boolean) : null };
-        if (f.qtype === 'mc') {
-          // keep correct index aligned after blank choices are dropped
-          const before = choices.slice(0, f.correct_index).filter((c) => !c.trim()).length;
-          if (!choices[f.correct_index]?.trim()) { setErr('ตัวเลือกที่เป็นเฉลยต้องไม่ว่าง'); setBusy(false); return; }
-          payload.correct_index = f.correct_index - before;
-        }
-        try {
-          await api(isNew ? '/api/admin/questions' : `/api/admin/questions/${q.id}`, isNew ? 'POST' : 'PUT', payload);
-          onSaved();
-        } catch (x) { setErr(x.message); setBusy(false); }
-      }}>
-        <div className="row" style={{ marginBottom: 12 }}>
-          {[['mc', 'ปรนัย (เลือกตอบ)'], ['essay', 'อัตนัย (เขียนตอบ)']].map(([k, l]) => (
-            <label key={k} className={`btn ${f.qtype === k ? '' : 'ghost'} sm`}>
-              <input type="radio" hidden checked={f.qtype === k} onChange={() => setF({ ...f, qtype: k, points: k === 'essay' && f.points === 1 ? 5 : f.points })} />{l}
-            </label>
-          ))}
-        </div>
-        <label className="f"><span>คำถาม *</span><textarea value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} required /></label>
-        {f.qtype === 'mc' ? (
-          <div className="f" style={{ marginBottom: 12 }}>
-            <span className="small muted">ตัวเลือก (คลิกวงกลมเพื่อเลือกเฉลย)</span>
-            {choices.map((c, i) => (
-              <div key={i} className="row" style={{ marginTop: 6, flexWrap: 'nowrap' }}>
-                <input type="radio" name="correct" checked={f.correct_index === i} onChange={() => setF({ ...f, correct_index: i })} title="เฉลย" style={{ accentColor: 'var(--ok)' }} />
-                <b style={{ width: 18 }}>{TH[i]}.</b>
-                <input type="text" value={c} onChange={(e) => setChoice(i, e.target.value)} placeholder={`ตัวเลือก ${TH[i]}`} />
-                {choices.length > 2 && <button type="button" className="btn ghost sm" onClick={() => {
-                  const nc = choices.filter((_, j) => j !== i);
-                  setF({ ...f, choices: nc, correct_index: f.correct_index === i ? 0 : f.correct_index > i ? f.correct_index - 1 : f.correct_index });
-                }}>✕</button>}
-              </div>
-            ))}
-            {choices.length < 6 && <button type="button" className="btn ghost sm" style={{ marginTop: 8 }} onClick={() => setF({ ...f, choices: [...choices, ''] })}>+ เพิ่มตัวเลือก</button>}
-          </div>
-        ) : (
-          <label className="f"><span>แนวคำตอบ / เกณฑ์ให้คะแนน (เห็นเฉพาะ HR)</span><textarea value={f.guideline || ''} onChange={(e) => setF({ ...f, guideline: e.target.value })} /></label>
-        )}
-        <label className="f" style={{ maxWidth: 160 }}><span>คะแนน</span><input type="number" min="0.5" step="0.5" value={f.points} onChange={(e) => setF({ ...f, points: e.target.value })} /></label>
-        {err && <div className="alert bad">{err}</div>}
-        <div className="actions">
-          <button type="button" className="btn ghost" onClick={onClose}>ยกเลิก</button>
-          <button className="btn" disabled={busy}>{busy ? 'กำลังบันทึก…' : 'บันทึก'}</button>
-        </div>
-      </form>
-    </Modal>
-  );
-}
-
 function SettingsForm({ exam, holidays, onClose, onSaved }) {
   const [f, setF] = useState({ ...exam, time_limit_min: exam.time_limit_min ?? '' });
   const [err, setErr] = useState('');
@@ -208,10 +158,20 @@ function SettingsForm({ exam, holidays, onClose, onSaved }) {
         try { await api(`/api/admin/exams/${exam.id}`, 'PUT', f); onSaved(); } catch (x) { setErr(x.message); }
       }}>
         <label className="f"><span>ชื่อชุดสอบ</span><input type="text" value={f.title} onChange={set('title')} required /></label>
+        <div className="grid g2">
+          <label className="f"><span>รูปแบบการประเมิน</span>
+            <select value={f.mode || 'online'} onChange={set('mode')}>
+              <option value="online">ข้อสอบออนไลน์ (พนักงานทำในเว็บ)</option>
+              <option value="hr">HR บันทึกผลเอง (เช่น Q&A, Present, Role Play)</option>
+            </select></label>
+          <label className="f"><span>ชื่อรูปแบบ (ไม่บังคับ)</span><input type="text" value={f.format || ''} onChange={set('format')} placeholder="เช่น ทฤษฎี, Present, Role Play, Q&A" /></label>
+          {exam.milestone_day >= 100000 && <label className="f"><span>วันสอบ (ทั้งแผนก)</span><input type="date" value={f.exam_date || ''} onChange={set('exam_date')} /></label>}
+          {(f.mode || 'online') === 'hr' && <label className="f"><span>คะแนนเต็ม</span><input type="number" min="1" value={f.full_score ?? 100} onChange={set('full_score')} /></label>}
+        </div>
         <label className="f"><span>คำอธิบาย (แสดงให้พนักงานเห็นก่อนเริ่มทำ)</span><textarea value={f.description || ''} onChange={set('description')} /></label>
         <div className="grid g2">
-          <label className="f"><span>สุ่มข้อปรนัย (ข้อ)</span><input type="number" min="0" value={f.mc_count} onChange={set('mc_count')} /></label>
-          <label className="f"><span>สุ่มข้ออัตนัย (ข้อ)</span><input type="number" min="0" value={f.essay_count} onChange={set('essay_count')} /></label>
+          <label className="f"><span>สุ่มข้อที่ระบบตรวจ (ข้อ)</span><input type="number" min="0" value={f.mc_count} onChange={set('mc_count')} /></label>
+          <label className="f"><span>สุ่มข้อที่ HR ตรวจ (ข้อ)</span><input type="number" min="0" value={f.essay_count} onChange={set('essay_count')} /></label>
           <label className="f"><span>เกณฑ์ผ่าน (%)</span><input type="number" min="0" max="100" value={f.pass_percent} onChange={set('pass_percent')} /></label>
           <label className="f"><span>วิธีส่ง</span>
             <select value={f.auto_send === false || f.auto_send === 'false' ? 'false' : 'true'} onChange={(e) => setF({ ...f, auto_send: e.target.value === 'true' })}>
@@ -252,6 +212,53 @@ function Timeline({ milestone, mode, send, due, holidays }) {
   return (
     <div className="alert info small">
       ตัวอย่าง: เริ่มงานจันทร์ 26 ต.ค. (วันที่ 1) → ส่งแบบทดสอบเช้า <b>{f(p.send)}</b> → {p.send === p.due ? <>ต้องทำให้เสร็จ<b>ในวันเดียวกัน</b></> : <>ต้องส่งคำตอบภายใน <b>{f(p.due)}</b></>} → HR ตรวจ → รายงานผู้บริหาร <b>{f(p.report)}</b> (ครบ {isPeriodic(milestone) || mode !== 'work' ? stageLabel(milestone) : `${milestone} วันทำงาน`}){isPeriodic(milestone) && p.report.slice(0, 4) !== '2026' && <> ปี {Number(p.report.slice(0, 4)) + 543}</>}
+    </div>
+  );
+}
+
+/** Score sheet for assessments HR runs in person (Q&A, Present, Role Play …). */
+function HrResults({ exam, roster }) {
+  const router = useRouter();
+  const full = Number(exam.full_score) || 100;
+  const [rows, setRows] = useState(() => roster.map((r) => ({ ...r, score: r.score ?? '', note: r.note || '' })));
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+  const upd = (id, k, v) => setRows((xs) => xs.map((x) => (x.id === id ? { ...x, [k]: v } : x)));
+  const save = async () => {
+    setBusy(true); setMsg(null);
+    try {
+      const r = await api(`/api/admin/exams/${exam.id}/results`, 'POST', { rows: rows.filter((x) => x.score !== '' && x.score !== null).map((x) => ({ employee_id: x.id, score: x.score, note: x.note })) });
+      setMsg({ ok: true, text: `บันทึกผลแล้ว ${r.saved} คน ผลจะเข้ารายงานผู้บริหารของรอบนี้` });
+      router.refresh();
+    } catch (e) { setMsg({ ok: false, text: e.message }); }
+    setBusy(false);
+  };
+  const done = rows.filter((x) => x.score !== '' && x.score !== null).length;
+  return (
+    <div className="card">
+      <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+        <h2 style={{ margin: 0 }}>บันทึกผลการประเมิน{exam.format ? ` · ${exam.format}` : ''}</h2>
+        <span className="muted small">{exam.exam_date ? `วันสอบ ${exam.exam_date.split('-').reverse().map((v, i) => (i === 2 ? Number(v) + 543 : v)).join('/')} · ` : ''}คะแนนเต็ม {full} · ผ่าน {exam.pass_percent}% · บันทึกแล้ว {done}/{rows.length} คน</span>
+      </div>
+      <p className="small muted">HR ประเมินกับพนักงานโดยตรง แล้วกรอกคะแนนและสรุปผลที่นี่ ระบบคิดผ่าน/ไม่ผ่านให้ตามเกณฑ์ และส่งเข้ารายงานผู้บริหาร</p>
+      {!rows.length ? <div className="empty">ยังไม่มีพนักงานในรอบนี้{exam.milestone_day >= 100000 ? ' (ต้องผ่านทดลองงานแล้ว ณ วันสอบ และตั้งวันสอบในตั้งค่าชุดสอบ)' : ''}</div> : (
+        <div className="hr-sheet">
+          {rows.map((x) => {
+            const pct = x.score === '' ? null : Math.round((Number(x.score) / full) * 100);
+            const pass = pct === null ? null : pct >= exam.pass_percent;
+            return (
+              <div key={x.id} className="hr-row">
+                <div className="hr-who"><b>{x.full_name}</b><span className="muted small">{x.emp_code}{x.position ? ` · ${x.position}` : ''}</span></div>
+                <label className="hr-score"><input type="number" min="0" max={full} step="0.5" value={x.score} onChange={(e) => upd(x.id, 'score', e.target.value)} placeholder="คะแนน" /><span className="muted small">/ {full}</span></label>
+                <span className={`pill ${pass === null ? '' : pass ? 'ok' : 'bad'}`}>{pass === null ? 'ยังไม่บันทึก' : pass ? `ผ่าน ${pct}%` : `ไม่ผ่าน ${pct}%`}</span>
+                <textarea className="hr-note" rows={1} value={x.note} onChange={(e) => upd(x.id, 'note', e.target.value)} placeholder="สรุปผล / ข้อเสนอแนะ (แสดงในรายงานผู้บริหาร)" />
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {msg && <div className={`alert ${msg.ok ? 'ok' : 'bad'} small`} style={{ marginTop: 12 }}>{msg.text}</div>}
+      {rows.length > 0 && <div className="actions"><button type="button" className="btn" disabled={busy} onClick={save}>{busy ? 'กำลังบันทึก…' : 'บันทึกผล'}</button></div>}
     </div>
   );
 }

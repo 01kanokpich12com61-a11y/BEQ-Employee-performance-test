@@ -1,4 +1,5 @@
 'use client';
+import { parseSelect } from '@/lib/qselect';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -60,7 +61,7 @@ export default function GradeClient({ a, answers }) {
           {allScored ? (pct >= a.pass_percent ? 'ผ่าน' : 'ไม่ผ่าน') : '—'}</div><div className="l">เกณฑ์ผ่าน {a.pass_percent}%</div></div>
       </div>
 
-      {essays.length > 0 && <h2>ข้ออัตนัย</h2>}
+      {essays.length > 0 && <h2>ข้อที่ HR ตรวจ</h2>}
       {essays.map((x, i) => (
         <div key={x.id} className="card">
           <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
@@ -68,9 +69,16 @@ export default function GradeClient({ a, answers }) {
             <span className="muted small">เต็ม {fmtScore(x.max_points)} คะแนน</span>
           </div>
           {x.guideline && <div className="alert info small" style={{ marginTop: 8 }}>แนวคำตอบ: {x.guideline}</div>}
-          <div style={{ background: '#f8fafc', border: '1px solid var(--line)', borderRadius: 8, padding: 12, margin: '10px 0', whiteSpace: 'pre-wrap', minHeight: 50 }}>
-            {x.essay_text?.trim() ? x.essay_text : <span className="muted">(ไม่ได้ตอบ)</span>}
-          </div>
+          {x.qtype !== 'draw' && x.media?.img && <img className="q-thumb" src={x.media.img} alt="" />}
+          {x.qtype === 'draw' ? (
+            x.answer_json?.img
+              ? <a href={x.answer_json.img} target="_blank" rel="noreferrer"><img className="g-draw" src={x.answer_json.img} alt="ภาพที่พนักงานวาด" /></a>
+              : <div className="muted" style={{ margin: '10px 0' }}>(ไม่ได้วาด)</div>
+          ) : (
+            <div style={{ background: '#f8fafc', border: '1px solid var(--line)', borderRadius: 8, padding: 12, margin: '10px 0', whiteSpace: 'pre-wrap', minHeight: 50 }}>
+              {x.essay_text?.trim() ? x.essay_text : <span className="muted">(ไม่ได้ตอบ)</span>}
+            </div>
+          )}
           <div className="row" style={{ alignItems: 'flex-end' }}>
             <label className="f" style={{ width: 140, marginBottom: 0 }}><span>คะแนน (0–{fmtScore(x.max_points)})</span>
               <input type="number" min="0" max={Number(x.max_points)} step="0.5" value={scores[x.id]}
@@ -91,15 +99,12 @@ export default function GradeClient({ a, answers }) {
       ))}
 
       <div className="card">
-        <a href="#" onClick={(e) => { e.preventDefault(); setShowMc(!showMc); }}>{showMc ? '▾' : '▸'} ดูคำตอบปรนัย ({mcs.filter((x) => x.is_correct).length}/{mcs.length} ข้อถูก)</a>
+        <a href="#" onClick={(e) => { e.preventDefault(); setShowMc(!showMc); }}>{showMc ? '▾' : '▸'} ดูคำตอบข้อที่ระบบตรวจ ({mcs.filter((x) => x.is_correct).length}/{mcs.length} ข้อถูกทั้งหมด)</a>
         {showMc && mcs.map((x, i) => (
           <div key={x.id} className="qcard" style={{ marginTop: 10 }}>
-            <div className="meta"><b>{i + 1}.</b> <span className={`pill ${x.is_correct ? 'ok' : 'bad'}`}>{x.is_correct ? 'ถูก' : 'ผิด'}</span></div>
+            <div className="meta"><b>{i + 1}.</b> <span className={`pill ${x.is_correct ? 'ok' : Number(x.score) > 0 ? 'warn' : 'bad'}`}>{x.is_correct ? 'ถูก' : Number(x.score) > 0 ? `ได้บางส่วน ${fmtScore(x.score)}/${fmtScore(x.max_points)}` : 'ผิด'}</span></div>
             <div style={{ whiteSpace: 'pre-wrap' }}>{x.body}</div>
-            <div className="small" style={{ marginTop: 4 }}>
-              ตอบ: {x.choice_index === null ? <span className="muted">ไม่ได้ตอบ</span> : `${(x.choices || [])[x.choice_index]}`}
-              {!x.is_correct && <> · เฉลย: <span style={{ color: 'var(--ok)' }}>{(x.choices || [])[x.correct_index]}</span></>}
-            </div>
+            <AutoAnswer x={x} />
           </div>
         ))}
       </div>
@@ -118,5 +123,38 @@ export default function GradeClient({ a, answers }) {
         </div>
       )}
     </>
+  );
+}
+
+const label = (c) => (c && typeof c === 'object' ? (c.t || '[รูปภาพ]') : c);
+/** What the employee answered on a system-graded question, with the key next to it. */
+function AutoAnswer({ x }) {
+  if (x.qtype === 'match') {
+    const pairs = x.extra?.pairs || [];
+    const links = x.answer_json?.links || {};
+    return (
+      <ul className="small q-pairs">
+        {pairs.map((p, i) => {
+          const got = links[i];
+          const ok = got === i;
+          return <li key={i}>{label(p.l)} → {got === null || got === undefined ? <span className="muted">ไม่ได้โยง</span> : <span style={{ color: ok ? 'var(--ok)' : 'var(--bad)' }}>{label(pairs[got]?.r)}</span>}{!ok && <> · ที่ถูก: <span style={{ color: 'var(--ok)' }}>{label(p.r)}</span></>}</li>;
+        })}
+      </ul>
+    );
+  }
+  if (x.qtype === 'select') {
+    const picks = new Set(x.answer_json?.picks || []);
+    return (
+      <p className="small q-sel">{parseSelect(x.extra?.text).map((sg, i) => (sg.sel
+        ? <u key={i} className={`${sg.ok ? 'ok' : ''} ${picks.has(i) ? 'picked' : ''}`} title={picks.has(i) ? 'พนักงานเลือก' : ''}>{sg.t}</u>
+        : <span key={i}>{sg.t}</span>))}
+        <br /><span className="muted">ขีดเส้นทึบ = พนักงานเลือก · สีเขียว = คำที่ถูก</span></p>
+    );
+  }
+  return (
+    <div className="small" style={{ marginTop: 4 }}>
+      ตอบ: {x.choice_index === null ? <span className="muted">ไม่ได้ตอบ</span> : label((x.choices || [])[x.choice_index])}
+      {!x.is_correct && <> · เฉลย: <span style={{ color: 'var(--ok)' }}>{label((x.choices || [])[x.correct_index])}</span></>}
+    </div>
   );
 }

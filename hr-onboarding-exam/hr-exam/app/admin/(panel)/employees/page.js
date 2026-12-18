@@ -27,7 +27,7 @@ export default async function EmployeesPage() {
   const rows = emps.map((e) => {
     const mine = byEmp[e.id] || {};
     const list = asg.filter((a) => a.employee_id === e.id);
-    const stops = examsForEmployee(exams, e.department, list).filter((x) => !isPeriodic(x.milestone_day)).map((x) => {
+    const stops = examsForEmployee(exams, e.department, list).filter((x) => x.milestone_day < 360).map((x) => {
       const p = cal.plan(e.start_date, x);
       return { day: x.milestone_day, send: p.send, report: p.report, state: stopStateByDate(mine[x.id], p, today) };
     });

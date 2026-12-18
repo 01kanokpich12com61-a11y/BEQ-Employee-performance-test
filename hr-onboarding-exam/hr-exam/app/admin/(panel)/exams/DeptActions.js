@@ -23,7 +23,7 @@ export function AddDepartment({ suggest = [] }) {
         <Modal title="เพิ่มแผนก" onClose={() => setOpen(false)}>
           <form onSubmit={save}>
             <label className="f"><span>ชื่อแผนก (ให้ตรงกับช่อง แผนก ในข้อมูลพนักงาน)</span>
-              <input value={name} onChange={(e) => setName(e.target.value)} placeholder="เช่น ฝ่ายขาย" autoFocus required />
+              <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="เช่น ฝ่ายขาย" autoFocus required />
             </label>
             {suggest.length > 0 && (
               <>
