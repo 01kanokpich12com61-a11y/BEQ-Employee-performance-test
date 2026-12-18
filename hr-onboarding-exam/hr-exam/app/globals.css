@@ -955,3 +955,4 @@ body { font-family: var(--text); font-weight: 400; letter-spacing: 0; }
 .pend-c:hover { background: #e6f1ea; }
 .pend-c.on { background: #e3f3ea; box-shadow: inset 0 0 0 2px var(--ok); }
 .pend-ok { margin-left: auto; color: var(--ok); font-weight: 600; font-size: 13px; }
+.dchip.on { background: var(--brand); color: #fff; }

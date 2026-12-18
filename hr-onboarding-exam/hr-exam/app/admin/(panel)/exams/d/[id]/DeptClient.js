@@ -37,6 +37,7 @@ export default function DeptClient({ dept, exams, staff }) {
   const rounds = exams.filter((x) => isPeriodic(x.milestone_day));
   const quarters = exams.filter((x) => isQuarter(x.milestone_day));
   const [addQ, setAddQ] = useState(false);
+  const [addS, setAddS] = useState(false);
   const setCycle = async (cycle) => {
     if (cycle === dept.cycle) return;
     if (!confirm(cycle === 'quarter' ? 'เปลี่ยนเป็นสอบทุกไตรมาส? รอบ 6 เดือนของแผนกนี้จะถูกปิดใช้งาน (ไม่ลบ)' : 'เปลี่ยนเป็นสอบทุก 6 เดือน? ไตรมาสของแผนกนี้จะถูกปิดใช้งาน (ไม่ลบ)')) return;
@@ -73,7 +74,10 @@ export default function DeptClient({ dept, exams, staff }) {
       </div>
 
       <section className="exam-group">
-        <h2 className="exam-group-h">ช่วงทดลองงาน <span className="muted small">วันแรก – 119 วัน</span></h2>
+        <h2 className="exam-group-h">ช่วงทดลองงาน <span className="muted small">วันแรก – 119 วัน</span>
+          <span className="spacer" />
+          <button type="button" className="btn ghost sm" onClick={() => setAddS(true)}>+ เพิ่มด่าน</button>
+        </h2>
         <div className="stage-grid">{probation.map((x) => <StageCard key={x.id} x={x} />)}</div>
       </section>
 
@@ -106,6 +110,7 @@ export default function DeptClient({ dept, exams, staff }) {
       </section>
 
       {importing && <PdfImport exams={exams.filter((x) => x.active)} onClose={() => setImporting(false)} />}
+      {addS && <StageForm dept={dept} have={probation.map((x) => x.milestone_day)} onClose={() => setAddS(false)} onSaved={() => { setAddS(false); router.refresh(); }} />}
       {addQ && <QuarterForm dept={dept} quarters={quarters} onClose={() => setAddQ(false)} onSaved={() => { setAddQ(false); router.refresh(); }} />}
       {rename && <RenameForm dept={dept} onClose={() => setRename(false)} onSaved={() => { setRename(false); router.refresh(); }} />}
     </>
@@ -174,6 +179,37 @@ function QuarterForm({ dept, quarters, onClose, onSaved }) {
         <div className="actions">
           <button type="button" className="btn ghost" onClick={onClose}>ยกเลิก</button>
           <button className="btn" disabled={busy}>{busy ? 'กำลังเพิ่ม…' : 'เพิ่มไตรมาส'}</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+const STD = [1, 7, 14, 30, 60, 90, 119];
+function StageForm({ dept, have, onClose, onSaved }) {
+  const missing = STD.filter((d) => !have.includes(d));
+  const [day, setDay] = useState(missing[0] ? String(missing[0]) : '');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  return (
+    <Modal title={`เพิ่มด่านช่วงทดลองงาน · ${dept.name}`} onClose={onClose}>
+      <form onSubmit={async (e) => {
+        e.preventDefault(); setErr(''); setBusy(true);
+        try { await api(`/api/admin/departments/${dept.id}`, 'PUT', { action: 'add_stage', day }); onSaved(); } catch (x) { setErr(x.message); setBusy(false); }
+      }}>
+        {missing.length > 0 && (
+          <>
+            <div className="small muted" style={{ marginBottom: 6 }}>ด่านมาตรฐานที่แผนกนี้ยังไม่มี</div>
+            <div className="dchips">{missing.map((d) => <button type="button" key={d} className={`dchip ${String(d) === day ? 'on' : ''}`} onClick={() => setDay(String(d))}>{d === 1 ? 'วันแรก' : `${d} วัน`}</button>)}</div>
+          </>
+        )}
+        <label className="f"><span>หรือใส่จำนวนวันเอง (นับวันเริ่มงานเป็นวันที่ 1)</span>
+          <input type="number" min="1" max="359" value={day} onChange={(e) => setDay(e.target.value)} placeholder="เช่น 45" required /></label>
+        <p className="small muted">ระบบจะส่งแบบทดสอบก่อนครบ 1 วันเหมือนด่านอื่น ปรับได้ภายหลังในตั้งค่าชุดสอบ · วันแรก HR กดส่งเองตอนปฐมนิเทศ</p>
+        {err && <div className="alert bad small">{err}</div>}
+        <div className="actions">
+          <button type="button" className="btn ghost" onClick={onClose}>ยกเลิก</button>
+          <button className="btn" disabled={busy || !day}>{busy ? 'กำลังเพิ่ม…' : 'เพิ่มด่าน'}</button>
         </div>
       </form>
     </Modal>

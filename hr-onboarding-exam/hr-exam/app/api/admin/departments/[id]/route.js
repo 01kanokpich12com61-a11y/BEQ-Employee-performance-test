@@ -1,6 +1,6 @@
 import { guard } from '@/lib/auth';
 import { ok, bad, body } from '@/lib/http';
-import { renameDepartment, deleteDepartment, addRound, setCycle, addQuarter } from '@/lib/departments';
+import { renameDepartment, deleteDepartment, addRound, setCycle, addQuarter, addStage } from '@/lib/departments';
 
 export async function PUT(req, { params }) {
   const g = await guard(); if (g) return g;
@@ -11,6 +11,7 @@ export async function PUT(req, { params }) {
     if (b.action === 'rename') return ok(await renameDepartment(Number(id), b.name));
     if (b.action === 'cycle') return ok(await setCycle(Number(id), b.cycle));
     if (b.action === 'add_quarter') return ok(await addQuarter(Number(id), b));
+    if (b.action === 'add_stage') return ok(await addStage(Number(id), b.day));
     return bad('ไม่รู้จักคำสั่งนี้');
   } catch (e) { return bad(e.message); }
 }

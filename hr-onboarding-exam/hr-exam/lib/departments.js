@@ -1,6 +1,6 @@
 import { q, one, sql, seedDepartmentExams } from './db';
 import { deptKey } from './schedule';
-import { monthsToDay, dayToMonths, stageLabel, quarterDay } from './stage';
+import { monthsToDay, dayToMonths, stageLabel, quarterDay, PROBATION } from './stage';
 
 export async function listDepartments() {
   return q('SELECT id, name FROM departments ORDER BY name');
@@ -92,6 +92,23 @@ export async function addQuarter(id, { year, quarter, date, format, mode }) {
                         count_mode, auto_send, department, mode, exam_date, format)
      VALUES ($1, $2, 20, 2, 70, 1, 1, 1, 'calendar', true, $3, $4, $5::date, $6) RETURNING id`,
     [day, `แบบทดสอบไตรมาส ${qn}/${y + 543}${fmt ? `: ${fmt}` : ''}`, d.name, mode === 'hr' ? 'hr' : 'online', date || null, fmt]
+  );
+  return { id: x.id };
+}
+
+/** Add a probation stage (day 1 – 359): a standard one that is missing, or any day HR wants (e.g. 45 วัน). */
+export async function addStage(id, dayRaw) {
+  const d = await one('SELECT id, name FROM departments WHERE id=$1', [id]);
+  if (!d) throw new Error('ไม่พบแผนก');
+  const day = Number(dayRaw);
+  if (!Number.isInteger(day) || day < 1 || day > 359) throw new Error('ใส่จำนวนวัน 1 – 359 (ตั้งแต่ 1 ปีขึ้นไปใช้รอบพนักงานประจำ)');
+  const dup = await one('SELECT 1 FROM exams WHERE department=$1 AND milestone_day=$2', [d.name, day]);
+  if (dup) throw new Error(`มีด่าน ${day === 1 ? 'วันแรก' : `${day} วัน`} อยู่แล้ว`);
+  const std = PROBATION.find((s) => s.d === day);
+  const x = await one(
+    `INSERT INTO exams (milestone_day, title, mc_count, essay_count, pass_percent, due_days, send_before_days, due_before_days, count_mode, auto_send, department)
+     VALUES ($1, $2, $3, $4, 70, 1, $5, $5, 'calendar', $6, $7) RETURNING id`,
+    [day, std?.title || `แบบทดสอบ ${day} วัน`, std?.mc || 10, std?.es ?? 1, std?.send ?? (day === 1 ? 0 : 1), day !== 1, d.name]
   );
   return { id: x.id };
 }
