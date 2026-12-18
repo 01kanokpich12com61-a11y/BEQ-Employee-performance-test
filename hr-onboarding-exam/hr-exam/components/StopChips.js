@@ -3,7 +3,7 @@
  */
 const LABEL = {
   passed: 'ผ่านแล้ว', failed: 'ยังไม่ผ่าน', waiting: 'รอ HR ตรวจ', open: 'รอทำ',
-  current: 'ด่านนี้', missed: 'ไม่ได้ทำ', sent: 'ส่งแล้ว', ahead: '',
+  current: '', missed: 'ไม่ได้ทำ', sent: 'ส่งแล้ว', ahead: '',
 };
 
 export default function StopChips({ stops, today = 0, stamp = false }) {
