@@ -2,6 +2,7 @@ import { reportCalendar, reportUrl } from '@/lib/report';
 import { q } from '@/lib/db';
 import { thDate, thDateTime, bkkToday } from '@/lib/util';
 import { ActionButton } from '@/components/ui';
+import { stageLabel, stageName, isPeriodic } from '@/lib/stage';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,7 +26,7 @@ export default async function ReportsPage() {
               return (
                 <tr key={r.report_date + r.milestone_day}>
                   <td className="cell-main">{thDate(r.report_date)}{r.report_date === today && <> <span className="pill warn">วันนี้</span></>}</td>
-                  <td data-label="ด่าน">{r.milestone_day} วัน</td>
+                  <td data-label="ด่าน">{stageLabel(r.milestone_day)}</td>
                   <td data-label="พนักงาน">{r.people} คน</td>
                   <td data-label="ตรวจแล้ว">{r.graded}/{r.people}{r.grading > 0 && <span className="small" style={{ color: 'var(--warn)' }}> (รอตรวจ {r.grading})</span>}</td>
                   <td data-label="สถานะ">{r.sent_at ? <span className="pill ok">ส่งผู้บริหารแล้ว {thDateTime(r.sent_at).split(' ').pop()}</span> : future ? <span className="pill">รอวันรายงาน</span> : <span className="pill warn">HR ยังไม่ได้ส่ง</span>}</td>

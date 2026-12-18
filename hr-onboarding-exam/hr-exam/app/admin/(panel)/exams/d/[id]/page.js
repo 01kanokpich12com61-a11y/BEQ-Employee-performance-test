@@ -1,0 +1,24 @@
+import { notFound } from 'next/navigation';
+import { q, one } from '@/lib/db';
+import { deptKey } from '@/lib/schedule';
+import DeptClient from './DeptClient';
+
+export const dynamic = 'force-dynamic';
+
+export default async function DeptPage({ params }) {
+  const { id } = await params;
+  if (!/^\d+$/.test(id)) notFound();
+  const d = await one('SELECT id, name FROM departments WHERE id=$1', [id]);
+  if (!d) notFound();
+  const [exams, emps] = await Promise.all([
+    q(`SELECT x.id, x.title, x.milestone_day, x.active, x.auto_send, x.mc_count, x.essay_count, x.pass_percent,
+              count(qq.*) FILTER (WHERE qq.qtype='mc' AND qq.active)::int mc,
+              count(qq.*) FILTER (WHERE qq.qtype='essay' AND qq.active)::int es,
+              (SELECT count(*)::int FROM assignments a WHERE a.exam_id=x.id) given
+         FROM exams x LEFT JOIN questions qq ON qq.exam_id=x.id
+        WHERE x.department=$1 GROUP BY x.id ORDER BY x.milestone_day`, [d.name]),
+    q('SELECT department FROM employees WHERE active'),
+  ]);
+  const staff = emps.filter((e) => deptKey(e.department) === deptKey(d.name)).length;
+  return <DeptClient dept={d} exams={exams} staff={staff} />;
+}

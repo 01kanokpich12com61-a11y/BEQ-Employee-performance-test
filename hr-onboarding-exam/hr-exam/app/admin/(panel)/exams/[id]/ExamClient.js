@@ -5,10 +5,11 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { api, Modal, ImportBox, ActionButton } from '@/components/ui';
 import PdfImport from './PdfImport';
+import { stageName, stageLabel, isPeriodic } from '@/lib/stage';
 
 const TH = ['ก', 'ข', 'ค', 'ง', 'จ', 'ฉ'];
 
-export default function ExamClient({ exam, questions, holidays = [] }) {
+export default function ExamClient({ exam, dept, questions, holidays = [] }) {
   const router = useRouter();
   const [tab, setTab] = useState('all');
   const [edit, setEdit] = useState(null);
@@ -28,19 +29,18 @@ export default function ExamClient({ exam, questions, holidays = [] }) {
     <>
       <div className="topbar">
         <div>
-          <div className="small"><Link href="/admin/exams">← คลังข้อสอบ</Link></div>
+          <div className="small"><Link href="/admin/exams">คลังข้อสอบ</Link>{dept && <> / <Link href={`/admin/exams/d/${dept.id}`}>{dept.name}</Link></>}</div>
           <h1>{exam.title}</h1>
-          <div style={{ marginTop: 4 }}><span className="dept-tag">{exam.department ? `แผนก ${exam.department}` : 'ชุดกลาง · ทุกแผนก'}</span></div>
+          <div style={{ marginTop: 4 }}><span className="dept-tag">{exam.department || 'ไม่ระบุแผนก'} · {stageName(exam.milestone_day)}</span></div>
         </div>
         <div className="spacer" />
         <button className="btn ghost" onClick={() => setSettings(true)}>ตั้งค่าชุดสอบ</button>
-        <button className="btn ghost" onClick={() => setPdf(true)}>นำเข้าจาก PDF</button>
-        <button className="btn ghost" onClick={() => setImporting(true)}>นำเข้าจาก Excel</button>
+        <button className="btn ghost" onClick={() => setPdf(true)}>นำเข้าไฟล์ (PDF / Excel)</button>
         <button className="btn" onClick={() => setEdit({ qtype: 'mc', body: '', choices: ['', '', '', ''], correct_index: 0, points: 1, guideline: '' })}>+ เพิ่มข้อสอบ</button>
       </div>
 
       <div className="grid g4" style={{ marginBottom: 16 }}>
-        <div className="stat"><div className="n">{exam.milestone_day === 1 ? 'วันแรก' : `${exam.milestone_day} ${exam.count_mode === 'work' ? 'วันทำงาน' : 'วัน'}`}</div><div className="l">{exam.auto_send === false ? 'HR กดส่งเองจากหน้าพนักงาน ทำให้เสร็จในวันนั้น' : <>ส่งก่อนครบ {exam.send_before_days} {exam.count_mode === 'work' ? 'วันทำงาน' : 'วัน'}{exam.send_before_days === exam.due_before_days ? ' ทำให้เสร็จในวันนั้น' : `, ส่งคำตอบก่อนครบ ${exam.due_before_days} วัน`} และ HR รายงานผู้บริหารวันที่ครบ</>}</div></div>
+        <div className="stat"><div className="n">{isPeriodic(exam.milestone_day) || exam.count_mode !== 'work' ? stageLabel(exam.milestone_day) : `${exam.milestone_day} วันทำงาน`}</div><div className="l">{exam.auto_send === false ? 'HR กดส่งเองจากหน้าพนักงาน ทำให้เสร็จในวันนั้น' : <>ส่งก่อนครบ {exam.send_before_days} {exam.count_mode === 'work' ? 'วันทำงาน' : 'วัน'}{exam.send_before_days === exam.due_before_days ? ' ทำให้เสร็จในวันนั้น' : `, ส่งคำตอบก่อนครบ ${exam.due_before_days} วัน`} และ HR รายงานผู้บริหารวันที่ครบ</>}</div></div>
         <div className={`stat ${mc < exam.mc_count ? 'hl' : ''}`}><div className="n">{mc} <span className="muted" style={{ fontSize: 15 }}>/ สุ่ม {exam.mc_count}</span></div><div className="l">ข้อปรนัยในคลัง (ตรวจอัตโนมัติ)</div></div>
         <div className={`stat ${es < exam.essay_count ? 'hl' : ''}`}><div className="n">{es} <span className="muted" style={{ fontSize: 15 }}>/ สุ่ม {exam.essay_count}</span></div><div className="l">ข้ออัตนัยในคลัง (HR ตรวจ)</div></div>
         <div className="stat"><div className="n">{exam.pass_percent}%</div><div className="l">เกณฑ์ผ่าน{exam.time_limit_min ? ` · จำกัดเวลา ${exam.time_limit_min} นาที` : ' · ไม่จำกัดเวลา'}</div></div>
@@ -172,7 +172,7 @@ function SettingsForm({ exam, holidays, onClose, onSaved }) {
   const [err, setErr] = useState('');
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   return (
-    <Modal title={`ตั้งค่าชุดสอบ ${exam.milestone_day} วัน`} onClose={onClose}>
+    <Modal title={`ตั้งค่า ${stageName(exam.milestone_day)}`} onClose={onClose}>
       <form onSubmit={async (e) => {
         e.preventDefault(); setErr('');
         try { await api(`/api/admin/exams/${exam.id}`, 'PUT', f); onSaved(); } catch (x) { setErr(x.message); }
@@ -188,11 +188,11 @@ function SettingsForm({ exam, holidays, onClose, onSaved }) {
               <option value="true">ส่งอัตโนมัติทาง LINE ตามวันที่</option>
               <option value="false">HR กดส่งเอง (เช่น วันปฐมนิเทศ)</option>
             </select></label>
-          <label className="f"><span>นับ {exam.milestone_day} วันแบบไหน</span>
+          {!isPeriodic(exam.milestone_day) && <label className="f"><span>นับ {exam.milestone_day} วันแบบไหน</span>
             <select value={f.count_mode || 'calendar'} onChange={set('count_mode')}>
               <option value="calendar">นับทุกวัน รวมเสาร์–อาทิตย์และวันหยุด</option>
               <option value="work">นับเฉพาะวันทำงาน (ข้ามเสาร์–อาทิตย์และวันในเมนูวันหยุด)</option>
-            </select></label>
+            </select></label>}
           <label className="f"><span>ส่งแบบทดสอบล่วงหน้า (วัน ก่อนวันครบ)</span><input type="number" min="0" value={f.send_before_days} onChange={set('send_before_days')} /></label>
           <label className="f"><span>กำหนดส่งคำตอบ (วัน ก่อนวันครบ)</span><input type="number" min="0" value={f.due_before_days} onChange={set('due_before_days')} /></label>
           <label className="f"><span>จำกัดเวลาทำ (นาที, เว้นว่าง = ไม่จำกัด)</span><input type="number" min="1" value={f.time_limit_min} onChange={set('time_limit_min')} /></label>
@@ -221,7 +221,7 @@ function Timeline({ milestone, mode, send, due, holidays }) {
   const f = (iso) => { const d = new Date(iso + 'T00:00:00Z'); return `${TH_D[d.getUTCDay()]} ${d.getUTCDate()} ${TH_M[d.getUTCMonth()]}`; };
   return (
     <div className="alert info small">
-      ตัวอย่าง: เริ่มงานจันทร์ 26 ต.ค. (วันที่ 1) → ส่งแบบทดสอบเช้า <b>{f(p.send)}</b> → {p.send === p.due ? <>ต้องทำให้เสร็จ<b>ในวันเดียวกัน</b></> : <>ต้องส่งคำตอบภายใน <b>{f(p.due)}</b></>} → HR ตรวจ → รายงานผู้บริหาร <b>{f(p.report)}</b> (ครบ {milestone} {mode === 'work' ? 'วันทำงาน' : 'วัน'})
+      ตัวอย่าง: เริ่มงานจันทร์ 26 ต.ค. (วันที่ 1) → ส่งแบบทดสอบเช้า <b>{f(p.send)}</b> → {p.send === p.due ? <>ต้องทำให้เสร็จ<b>ในวันเดียวกัน</b></> : <>ต้องส่งคำตอบภายใน <b>{f(p.due)}</b></>} → HR ตรวจ → รายงานผู้บริหาร <b>{f(p.report)}</b> (ครบ {isPeriodic(milestone) || mode !== 'work' ? stageLabel(milestone) : `${milestone} วันทำงาน`}){isPeriodic(milestone) && p.report.slice(0, 4) !== '2026' && <> ปี {Number(p.report.slice(0, 4)) + 543}</>}
     </div>
   );
 }

@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { q } from '@/lib/db';
 import { thDate, thDateTime, fmtScore, STATUS_TH, examLink, bkkToday } from '@/lib/util';
 import { ActionButton, CopyButton } from '@/components/ui';
+import { stageLabel, stageName, isPeriodic } from '@/lib/stage';
 
 export const dynamic = 'force-dynamic';
 
@@ -51,7 +52,7 @@ export default async function AssignmentsPage({ searchParams }) {
           <input type="hidden" name="f" value={f} />
           <select name="m" defaultValue={m || ''} className="inline">
             <option value="">ทุกช่วงอายุงาน</option>
-            {milestones.map((x) => <option key={x.milestone_day} value={x.milestone_day}>{x.milestone_day} วัน</option>)}
+            {milestones.map((x) => <option key={x.milestone_day} value={x.milestone_day}>{stageLabel(x.milestone_day)}</option>)}
           </select>
           <input type="search" name="s" defaultValue={s} placeholder="ค้นหาชื่อ / รหัส / แผนก" style={{ maxWidth: 260 }} />
           <button className="btn ghost">กรอง</button>
@@ -68,7 +69,7 @@ export default async function AssignmentsPage({ searchParams }) {
                 return (
                   <tr key={a.id}>
                     <td className="cell-main">{a.full_name}<div className="muted small" style={{ fontWeight: 400 }}>{a.emp_code} · {a.department || '-'}</div></td>
-                    <td data-label="ชุด" className="nowrap">{a.milestone_day} วัน</td>
+                    <td data-label="ชุด" className="nowrap">{stageLabel(a.milestone_day)}</td>
                     <td data-label="สถานะ">
                       <span className={`pill ${a.status}`}>{STATUS_TH[a.status]}</span>
                       {overdue && <> <span className="pill bad">เลยกำหนด</span></>}

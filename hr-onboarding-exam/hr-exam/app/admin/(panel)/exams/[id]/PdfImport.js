@@ -1,16 +1,32 @@
 'use client';
 import { useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { api, Modal } from '@/components/ui';
+import { api, Modal, readSheet } from '@/components/ui';
 import { parseExamText } from '@/lib/qparse';
+import { cleanQuestion } from '@/lib/qclean';
+import { stageName } from '@/lib/stage';
 
 const TH = ['ก', 'ข', 'ค', 'ง', 'จ', 'ฉ'];
 
+/** Spreadsheet row -> review item. A row without an answer is kept so HR can pick it here. */
+function fromRow(row, i) {
+  let r = cleanQuestion(row);
+  let noAnswer = false;
+  if (r.error && /เฉลย/.test(r.error)) { r = cleanQuestion({ ...row, 'เฉลย': 'ก', answer: undefined, correct_index: 0 }); noAnswer = true; }
+  if (r.error) return { no: i + 2, qtype: 'mc', body: String(row['คำถาม'] || row.question || ''), choices: ['', '', '', ''], correct_index: null, points: 1, warn: r.error };
+  const d = r.data;
+  return { no: i + 2, ...d, choices: d.choices || [], correct_index: noAnswer ? null : d.correct_index, guideline: d.guideline || '', warn: null };
+}
+
 /**
- * Import questions from a PDF (or pasted text): the system splits it into questions,
- * HR checks the text and picks the correct answer for each one, then saves to this exam's bank.
+ * Import questions from PDFs, Excel/CSV files (several at once) or pasted text: the system splits them into
+ * questions, HR checks the text and picks the correct answer for each, then saves into the chosen stage.
+ * Pass `exam` to import into that exam, or `exams` to let HR choose the stage.
  */
-export default function PdfImport({ exam, onClose }) {
+export default function PdfImport({ exam, exams, onClose }) {
+  const choices = exams || (exam ? [exam] : []);
+  const [target, setTarget] = useState(exam?.id || choices[0]?.id || '');
+  const targetExam = choices.find((x) => String(x.id) === String(target)) || exam;
   const router = useRouter();
   const [step, setStep] = useState('pick'); // pick | review | done
   const [mode, setMode] = useState('pdf'); // pdf | text
@@ -22,26 +38,43 @@ export default function PdfImport({ exam, onClose }) {
   const fileRef = useRef(null);
   const listRef = useRef(null);
 
-  const load = (qs) => {
+  const load = (qs, src = '') => {
     if (!qs.length) { setErr('ไม่พบข้อสอบในเอกสารนี้ ตรวจว่าแต่ละข้อขึ้นต้นด้วยเลขข้อ เช่น "1." และตัวเลือกขึ้นต้นด้วย ก. ข. ค. ง.'); return; }
-    setItems(qs.map((q, i) => ({ ...q, key: i, keep: true })));
+    setItems(qs.map((q, i) => ({ ...q, src, key: i, keep: true })));
     setStep('review');
   };
 
-  const readPdf = async (file) => {
-    if (!file) return;
-    setBusy(true); setErr('');
-    try {
+  const readOne = async (file) => {
+    if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') {
       const fd = new FormData();
       fd.append('file', file);
       const res = await fetch('/api/admin/questions/pdf', { method: 'POST', body: fd });
-      if (res.status === 401) { location.href = '/?hr=1'; return; }
+      if (res.status === 401) { location.href = '/?hr=1'; throw new Error('กรุณาเข้าสู่ระบบ'); }
       const j = await res.json().catch(() => ({}));
       if (!res.ok || !j.ok) throw new Error(j.error || 'อ่านไฟล์ไม่สำเร็จ');
-      load(j.questions);
-    } catch (e) { setErr(e.message); }
+      return j.questions;
+    }
+    if (/\.(xlsx|xls|csv)$/i.test(file.name)) return (await readSheet(file)).map(fromRow).filter((x) => x.body);
+    throw new Error('รองรับเฉพาะ PDF, Excel และ CSV');
+  };
+
+  const readFiles = async (list) => {
+    const files = [...(list || [])];
+    if (!files.length) return;
+    setBusy(true); setErr('');
+    const all = [];
+    const fails = [];
+    for (const f of files) {
+      try {
+        const qs = await readOne(f);
+        if (!qs.length) fails.push(`${f.name}: ไม่พบข้อสอบ`);
+        all.push(...qs.map((q) => ({ ...q, src: f.name })));
+      } catch (e) { fails.push(`${f.name}: ${e.message}`); }
+    }
     setBusy(false);
     if (fileRef.current) fileRef.current.value = '';
+    if (fails.length) setErr(fails.join(' · '));
+    if (all.length) { setItems(all.map((q, i) => ({ ...q, key: i, keep: true }))); setStep('review'); }
   };
 
   const upd = (key, patch) => setItems((xs) => xs.map((x) => (x.key === key ? { ...x, ...patch } : x)));
@@ -63,39 +96,46 @@ export default function PdfImport({ exam, onClose }) {
       const rows = kept.map((x) => x.qtype === 'mc'
         ? { qtype: 'mc', body: x.body.trim(), choices: x.choices.map((c) => c.trim()).filter(Boolean), correct_index: x.correct_index, points: Number(x.points) || 1 }
         : { qtype: 'essay', body: x.body.trim(), points: Number(x.points) || 5, guideline: x.guideline || '' });
-      const r = await api('/api/admin/questions/import', 'POST', { exam_id: exam.id, rows });
+      const r = await api('/api/admin/questions/import', 'POST', { exam_id: targetExam.id, rows });
       setResult(r); setStep('done'); router.refresh();
     } catch (e) { setErr(e.message); }
     setBusy(false);
   };
 
   return (
-    <Modal title="นำเข้าข้อสอบจาก PDF" onClose={onClose} wide>
+    <Modal title="นำเข้าข้อสอบ" onClose={onClose} wide>
+      {choices.length > 1 && step !== 'done' && (
+        <label className="f pi-target"><span>นำเข้าเข้าด่าน</span>
+          <select value={target} onChange={(e) => setTarget(e.target.value)}>
+            {choices.map((x) => <option key={x.id} value={x.id}>{stageName(x.milestone_day)} · {x.title}</option>)}
+          </select>
+        </label>
+      )}
       {step === 'pick' && (
         <>
           <div className="seg" role="tablist">
-            <button type="button" className={mode === 'pdf' ? 'on' : ''} onClick={() => setMode('pdf')}>อัปโหลด PDF</button>
+            <button type="button" className={mode === 'pdf' ? 'on' : ''} onClick={() => setMode('pdf')}>อัปโหลดไฟล์</button>
             <button type="button" className={mode === 'text' ? 'on' : ''} onClick={() => setMode('text')}>วางข้อความ</button>
           </div>
           {mode === 'pdf' ? (
             <label className={`drop ${busy ? 'busy' : ''}`}>
-              <input ref={fileRef} type="file" accept="application/pdf,.pdf" onChange={(e) => readPdf(e.target.files?.[0])} disabled={busy} />
-              <b>{busy ? 'กำลังอ่านไฟล์…' : 'เลือกไฟล์ PDF ข้อสอบ'}</b>
-              <span className="small muted">ไม่เกิน 4 MB · ระบบจะแยกเป็นข้อ ๆ แล้วให้คุณเลือกเฉลยเองก่อนบันทึก</span>
+              <input ref={fileRef} type="file" multiple accept="application/pdf,.pdf,.xlsx,.xls,.csv" onChange={(e) => readFiles(e.target.files)} disabled={busy} />
+              <b>{busy ? 'กำลังอ่านไฟล์…' : 'เลือกไฟล์ข้อสอบ (เลือกได้หลายไฟล์)'}</b>
+              <span className="small muted">PDF, Excel หรือ CSV · ไฟล์ละไม่เกิน 4 MB · ระบบจะแยกเป็นข้อ ๆ แล้วให้คุณเลือกเฉลยก่อนบันทึก</span>
             </label>
           ) : (
             <>
               <textarea className="paste" rows={12} value={paste} onChange={(e) => setPaste(e.target.value)}
                 placeholder={'วางข้อสอบที่นี่ เช่น\n1. คำถามข้อแรก\nก. ตัวเลือก\nข. ตัวเลือก\nค. ตัวเลือก\nง. ตัวเลือก\n2. คำถามข้อสอง ...'} />
               <div className="actions" style={{ marginTop: 10 }}>
-                <button type="button" className="btn" disabled={!paste.trim()} onClick={() => { setErr(''); load(parseExamText(paste)); }}>แยกเป็นข้อ</button>
+                <button type="button" className="btn" disabled={!paste.trim()} onClick={() => { setErr(''); load(parseExamText(paste), 'ข้อความที่วาง'); }}>แยกเป็นข้อ</button>
               </div>
             </>
           )}
           <p className="small muted" style={{ marginTop: 12 }}>
             รูปแบบที่อ่านได้: เลขข้อ <b>1.</b> / <b>1)</b> / <b>ข้อ 1</b> · ตัวเลือก <b>ก.</b> / <b>(ก)</b> / <b>ก)</b> จะอยู่คนละบรรทัดหรือบรรทัดเดียวกันก็ได้
             · ข้อที่ไม่มีตัวเลือกจะเป็นข้อเขียน (อัตนัย) · ถ้าท้ายไฟล์มี "เฉลย" ระบบจะเลือกให้ก่อน แก้ได้
-            · PDF ที่สแกนเป็นรูปภาพอ่านไม่ได้ ให้ใช้ "วางข้อความ" แทน
+            · Excel ใช้คอลัมน์เดียวกับแบบฟอร์มนำเข้า ถ้าไม่มีเฉลยก็เลือกได้ในขั้นถัดไป · PDF ที่สแกนเป็นรูปภาพอ่านไม่ได้ ให้ใช้ "วางข้อความ" แทน
           </p>
           {err && <div className="alert bad small">{err}</div>}
           <div className="actions"><button type="button" className="btn ghost" onClick={onClose}>ปิด</button></div>
@@ -105,16 +145,18 @@ export default function PdfImport({ exam, onClose }) {
       {step === 'review' && (
         <>
           <div className="pi-sum">
-            <span>พบ <b>{items.length}</b> ข้อ · จะนำเข้า ปรนัย <b>{stats.mc}</b> · อัตนัย <b>{stats.es}</b></span>
+            <span>พบ <b>{items.length}</b> ข้อ{new Set(items.map((x) => x.src)).size > 1 ? ` จาก ${new Set(items.map((x) => x.src)).size} ไฟล์` : ''} · จะนำเข้า ปรนัย <b>{stats.mc}</b> · อัตนัย <b>{stats.es}</b></span>
             {missing.length > 0
               ? <button type="button" className="pi-miss" onClick={() => jump(missing[0].key)}>ยังไม่เลือกเฉลย {missing.length} ข้อ →</button>
               : <span className="pi-ok">เลือกเฉลยครบแล้ว</span>}
           </div>
           <div className="pi-list" ref={listRef}>
-            {items.map((x) => {
+            {items.map((x, idx) => {
               const noAns = x.keep && x.qtype === 'mc' && (x.correct_index === null || x.correct_index === undefined);
               return (
-                <div key={x.key} data-k={x.key} className={`pi-q ${x.keep ? '' : 'off'} ${noAns ? 'need' : ''}`}>
+                <div key={x.key} style={{ display: 'contents' }}>
+                {x.src && (idx === 0 || items[idx - 1].src !== x.src) && <div className="pi-file">📄 {x.src}</div>}
+                <div data-k={x.key} className={`pi-q ${x.keep ? '' : 'off'} ${noAns ? 'need' : ''}`}>
                   <div className="pi-head">
                     <b>ข้อ {x.no}</b>
                     <select value={x.qtype} onChange={(e) => upd(x.key, { qtype: e.target.value, choices: e.target.value === 'mc' && !x.choices.length ? ['', '', '', ''] : x.choices, points: e.target.value === 'mc' ? 1 : 5 })}>
@@ -142,12 +184,13 @@ export default function PdfImport({ exam, onClose }) {
                     <input className="pi-guide" placeholder="แนวคำตอบ (ไม่บังคับ) ช่วย HR ตอนตรวจ" value={x.guideline || ''} onChange={(e) => upd(x.key, { guideline: e.target.value })} disabled={!x.keep} />
                   )}
                 </div>
+                </div>
               );
             })}
           </div>
           {err && <div className="alert bad small" style={{ marginTop: 10 }}>{err}</div>}
           <div className="actions">
-            <button type="button" className="btn ghost" onClick={() => { setStep('pick'); setItems([]); }}>เลือกไฟล์ใหม่</button>
+            <button type="button" className="btn ghost" onClick={() => { setStep('pick'); setItems([]); setErr(''); }}>เลือกไฟล์ใหม่</button>
             <button type="button" className="btn" disabled={busy || !kept.length} onClick={save}>
               {busy ? 'กำลังบันทึก…' : missing.length ? `เลือกเฉลยให้ครบก่อน (${missing.length})` : `บันทึก ${kept.length} ข้อเข้าคลัง`}
             </button>
@@ -157,7 +200,7 @@ export default function PdfImport({ exam, onClose }) {
 
       {step === 'done' && result && (
         <>
-          <div className="alert ok">นำเข้าข้อสอบ {result.created} ข้อ เข้าคลัง “{exam.title}” แล้ว</div>
+          <div className="alert ok">นำเข้าข้อสอบ {result.created} ข้อ เข้าคลัง “{targetExam.title}” แล้ว</div>
           {result.errors?.length > 0 && <div className="alert warn small">{result.errors.slice(0, 10).join(' · ')}</div>}
           <div className="actions"><button type="button" className="btn" onClick={onClose}>เสร็จแล้ว</button></div>
         </>

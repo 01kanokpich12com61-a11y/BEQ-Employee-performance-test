@@ -1,3 +1,4 @@
+import { PROBATION, monthsToDay } from './stage';
 import { neon } from '@neondatabase/serverless';
 
 let _sql;
@@ -22,13 +23,34 @@ const HOLIDAYS = [
 
 let _schema;
 /** One-time upgrades for databases created by an older setup.sql. Runs once per server instance. */
+/**
+ * Create the stages a department is missing: day 1 … 119 and the 1-year round. Settings only, empty banks.
+ * `s` is a raw query runner (used inside the migration, before q() is ready).
+ */
+export async function seedDepartmentExams(s, name) {
+  for (const st of PROBATION) {
+    await s.query(
+      `INSERT INTO exams (milestone_day, title, description, mc_count, essay_count, pass_percent, due_days, send_before_days, due_before_days, count_mode, auto_send, department)
+       SELECT $1, $2, NULL, $3, $4, 70, 1, $5, $5, 'calendar', $6, $7
+        WHERE NOT EXISTS (SELECT 1 FROM exams WHERE department=$7 AND milestone_day=$1)`,
+      [st.d, st.title, st.mc, st.es, st.send ?? 1, st.auto !== false, name]
+    );
+  }
+  await s.query(
+    `INSERT INTO exams (milestone_day, title, description, mc_count, essay_count, pass_percent, due_days, send_before_days, due_before_days, count_mode, auto_send, department)
+     SELECT $1, 'แบบทดสอบประเมิน รอบ 1 ปี', NULL, 20, 2, 70, 1, 1, 1, 'calendar', true, $2
+      WHERE NOT EXISTS (SELECT 1 FROM exams WHERE department=$2 AND milestone_day >= 360)`,
+    [monthsToDay(12), name]
+  );
+}
+
 function ensureSchema() {
   if (!_schema) {
     _schema = (async () => {
       const s = sql();
       const v = await s.query("SELECT value FROM settings WHERE key='schema_v'").catch(() => []);
       const ver = Number(v[0]?.value || 0);
-      if (ver >= 5) return;
+      if (ver >= 6) return;
       if (ver < 3) {
         await s.query('CREATE TABLE IF NOT EXISTS holidays (d DATE PRIMARY KEY, name TEXT NOT NULL)');
         await s.query("ALTER TABLE exams ADD COLUMN IF NOT EXISTS count_mode TEXT NOT NULL DEFAULT 'calendar'");
@@ -58,7 +80,18 @@ function ensureSchema() {
       await s.query('ALTER TABLE exams ADD COLUMN IF NOT EXISTS department TEXT');
       await s.query('ALTER TABLE exams DROP CONSTRAINT IF EXISTS exams_milestone_day_key');
       await s.query("CREATE UNIQUE INDEX IF NOT EXISTS exams_dept_milestone ON exams ((COALESCE(department, '')), milestone_day)");
-      await s.query("INSERT INTO settings(key,value) VALUES('schema_v','5') ON CONFLICT(key) DO UPDATE SET value='5'");
+      // v6: departments are first-class and there is no shared set; HR adds every department and its exams.
+      await s.query('CREATE TABLE IF NOT EXISTS departments (id SERIAL PRIMARY KEY, name TEXT NOT NULL UNIQUE, created_at TIMESTAMPTZ NOT NULL DEFAULT now())');
+      // Old shared sets: drop the empty, never-used ones; park anything with questions or results under one department.
+      await s.query(`DELETE FROM exams x WHERE x.department IS NULL
+                       AND NOT EXISTS (SELECT 1 FROM questions qq WHERE qq.exam_id=x.id)
+                       AND NOT EXISTS (SELECT 1 FROM assignments a WHERE a.exam_id=x.id)`);
+      await s.query(`UPDATE exams SET department='ยังไม่ระบุแผนก' WHERE department IS NULL`);
+      await s.query(`INSERT INTO departments (name) SELECT DISTINCT department FROM exams WHERE department IS NOT NULL ON CONFLICT (name) DO NOTHING`);
+      // Every department gets the full probation path (day 1 … 119) and its first 6-monthly round (1 year).
+      const depts = await s.query('SELECT name FROM departments');
+      for (const d of depts) await seedDepartmentExams(s, d.name);
+      await s.query("INSERT INTO settings(key,value) VALUES('schema_v','6') ON CONFLICT(key) DO UPDATE SET value='6'");
     })().catch((e) => { _schema = null; throw e; });
   }
   return _schema;

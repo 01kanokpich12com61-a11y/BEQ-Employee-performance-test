@@ -20,6 +20,15 @@ export function addDays(iso, n) {
   return d.toISOString().slice(0, 10);
 }
 
+/** Same day n months later (end of month clamps: 31 Jan + 1 month = 28/29 Feb). */
+export function addMonths(iso, n) {
+  const [y, m, d] = iso.split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1 + n, 1));
+  const last = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate();
+  t.setUTCDate(Math.min(d, last));
+  return t.toISOString().slice(0, 10);
+}
+
 export function daysBetween(a, b) {
   return Math.round((new Date(b + 'T00:00:00Z') - new Date(a + 'T00:00:00Z')) / 86400000);
 }
@@ -68,6 +77,8 @@ export class WorkCalendar {
 
   /** Report (milestone) day for one exam. */
   reportDate(start, exam) {
+    // Rounds for permanent staff (every 6 months from 1 year) fall on the same date n months after the start date.
+    if (Number(exam.milestone_day) >= 360) return addMonths(start, Math.round((Number(exam.milestone_day) * 12) / 365));
     const m = Number(exam.milestone_day);
     if (exam.count_mode === 'work') return this.nthWork(start, m);
     return addDays(start, m - 1);

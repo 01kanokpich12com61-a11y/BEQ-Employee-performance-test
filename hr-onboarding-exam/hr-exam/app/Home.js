@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import StopChips from '@/components/StopChips';
 import Brand from '@/components/Brand';
 import SecretInput from '@/components/SecretInput';
+import { stageLabel, stageName, isPeriodic } from '@/lib/stage';
 
 const PREVIEW = [1, 7, 14, 30, 60, 90, 119].map((day) => ({ day, unit: 'วัน', state: 'ahead' }));
 
@@ -69,7 +70,7 @@ export default function Home({ company }) {
               ) : (
                 <h1 className="hp-big"><span className="hp-num">{me.today}</span><span className="hp-unit">วันแล้ว<br />ที่คุณอยู่กับเรา</span></h1>
               )}
-              <p className="hp-lead">{me.open.length ? 'มีแบบทดสอบรอคุณอยู่ ใช้เวลาไม่นาน ทำให้เสร็จภายในวันนี้นะ' : me.next ? `${me.today < 0 ? 'แบบทดสอบด่านแรก' : 'ด่านต่อไป'}คือ ${me.next.milestone} ${me.next.unit} ระบบจะส่งลิงก์ให้ทาง LINE ${me.next.sendIn > 0 ? `วันที่ ${me.next.sendOn}` : 'วันนี้'}` : 'คุณผ่านเส้นทางทดลองงานครบทุกด่านแล้ว'}</p>
+              <p className="hp-lead">{me.open.length ? 'มีแบบทดสอบรอคุณอยู่ ใช้เวลาไม่นาน ทำให้เสร็จภายในวันนี้นะ' : me.next ? `${me.next.periodic ? `รอบประเมินถัดไปคือ ${me.next.label}` : `${me.today < 0 ? 'แบบทดสอบด่านแรก' : 'ด่านต่อไป'}คือ ${me.next.label}`} ระบบจะส่งลิงก์ให้ทาง LINE ${me.next.sendIn > 0 ? `วันที่ ${me.next.sendOn}` : 'วันนี้'}` : 'ตอนนี้ยังไม่มีแบบทดสอบที่ต้องทำ'}</p>
             </>
           ) : (
             <>
@@ -123,7 +124,7 @@ export default function Home({ company }) {
                   <p className="hp-label">ทำไปแล้ว</p>
                   {me.done.map((d) => (
                     <div key={d.milestone} className="hm-row">
-                      <span>{d.milestone === 1 ? 'แบบทดสอบวันแรก' : `ด่าน ${d.milestone} วัน`}</span>
+                      <span>{stageName(d.milestone)}</span>
                       <span className={`hm-st ${d.status === 'graded' ? (d.passed ? 'ok' : 'no') : 'wait'}`}>
                         {d.status === 'graded' ? (d.passed ? 'ผ่าน' : 'ยังไม่ผ่าน') : 'รอ HR ตรวจ'}
                       </span>

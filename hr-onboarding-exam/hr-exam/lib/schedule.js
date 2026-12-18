@@ -34,18 +34,13 @@ export function deptKey(d) {
 }
 
 /**
- * The exams one employee takes: for every milestone, their department's set if it has an active
- * exam for it that has questions, otherwise the shared set (department NULL). `exams` = ACTIVE_EXAMS_SQL rows.
+ * The exams one employee takes: the active exams of their department (matched by name), in stage order.
+ * There is no shared set: an employee whose department has no exams gets none (the dashboard warns HR).
  */
 export function pickExams(exams, department) {
   const k = deptKey(department);
-  const by = new Map();
-  for (const x of exams) {
-    if (x.department) continue;
-    by.set(x.milestone_day, x);
-  }
-  if (k) for (const x of exams) if (x.department && x.has_q !== false && deptKey(x.department) === k) by.set(x.milestone_day, x);
-  return [...by.values()].sort((a, b) => a.milestone_day - b.milestone_day);
+  if (!k) return [];
+  return exams.filter((x) => x.department && deptKey(x.department) === k).sort((a, b) => a.milestone_day - b.milestone_day);
 }
 
 /**
@@ -71,7 +66,7 @@ export async function loadPlans({ activeOnly = true, employeeIds = null } = {}) 
     q(
       `SELECT id, emp_code, full_name, department, position, line_user_id, active, start_date::text AS sd
          FROM employees
-        WHERE start_date >= $1::date - 400 ${activeOnly ? 'AND active' : ''}
+        WHERE start_date <= $1::date + 60 ${activeOnly ? 'AND active' : ''}
           ${employeeIds ? 'AND id = ANY($2::int[])' : ''}
         ORDER BY start_date, full_name`,
       employeeIds ? [today, employeeIds] : [today]

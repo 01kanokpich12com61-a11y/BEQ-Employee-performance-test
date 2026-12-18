@@ -851,3 +851,26 @@ body { font-family: var(--text); font-weight: 400; letter-spacing: 0; }
 .pi-head input[type=checkbox] { width: auto; min-height: 0; }
 .pi-q textarea { min-height: 0; }
 .pi-choices > .btn { justify-self: start; }
+/* departments */
+.dept-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+.dept-card { display: grid; gap: 6px; background: #fff; border-radius: 22px; padding: 20px; color: inherit; text-decoration: none; box-shadow: 0 2px 6px rgba(10,42,30,.04), 0 20px 40px -30px rgba(10,42,30,.45); transition: transform .15s, box-shadow .15s; }
+.dept-card:hover { transform: translateY(-2px); box-shadow: 0 2px 6px rgba(10,42,30,.05), 0 26px 50px -30px rgba(10,42,30,.55); }
+.dept-name { font-size: 19px; font-weight: 600; color: var(--ink); }
+.dept-meta { font-size: 13px; color: var(--muted); }
+.dept-bar { height: 6px; border-radius: 999px; background: var(--bg); overflow: hidden; margin: 8px 0 2px; }
+.dept-bar span { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--brand), #3fb97e); }
+.dept-foot { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); }
+.dept-foot b { color: var(--ink); }
+.empty-dept { text-align: center; padding: 40px 20px; }
+.stage-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+.stage-card { display: grid; gap: 6px; background: #fff; border-radius: 18px; padding: 16px; color: inherit; text-decoration: none; box-shadow: 0 14px 30px -26px rgba(10,42,30,.5); transition: transform .15s; }
+.stage-card:hover { transform: translateY(-2px); }
+.stage-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.stage-day { font-size: 22px; font-weight: 600; color: var(--brand); }
+.stage-title { font-weight: 500; font-size: 14px; }
+.pill.bad { background: var(--bad-soft); color: var(--bad); }
+.pi-file { font-size: 13px; font-weight: 600; color: var(--brand); padding: 6px 4px 0; }
+.pi-target { margin-bottom: 12px; }
+.prep-list { display: grid; gap: 8px; }
+.prep-i { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--bg); border-radius: 14px; padding: 12px 14px; }
+.dept-card.mini { padding: 16px; background: var(--bg); box-shadow: none; } .dept-card.mini .dept-name { font-size: 16px; }

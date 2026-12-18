@@ -16,5 +16,6 @@ export default async function ExamPage({ params }) {
     [id]
   );
   const hol = await q('SELECT d::text AS d FROM holidays');
-  return <ExamClient exam={exam} holidays={hol.map((h) => h.d)} questions={questions.map((x) => ({ ...x, points: Number(x.points) }))} />;
+  const dept = exam.department ? await one('SELECT id, name FROM departments WHERE name=$1', [exam.department]) : null;
+  return <ExamClient exam={exam} dept={dept} holidays={hol.map((h) => h.d)} questions={questions.map((x) => ({ ...x, points: Number(x.points) }))} />;
 }

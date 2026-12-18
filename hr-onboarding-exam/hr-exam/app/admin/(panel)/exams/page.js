@@ -1,46 +1,34 @@
 import Link from 'next/link';
 import { q } from '@/lib/db';
-import { AddDepartment, RemoveDepartment } from './DeptActions';
+import { deptKey } from '@/lib/schedule';
+import { AddDepartment } from './DeptActions';
 
 export const dynamic = 'force-dynamic';
 
-function ExamCard({ x, shared }) {
-  const empty = x.mc + x.es === 0;
-  const short = x.mc < x.mc_count || x.es < x.essay_count;
-  let pill = <span className="pill ok">พร้อมใช้</span>;
-  if (!x.active) pill = <span className="pill">ปิดใช้งาน</span>;
-  else if (empty && !shared) pill = <span className="pill">ยังไม่มีข้อสอบ · ใช้ชุดกลาง</span>;
-  else if (short) pill = <span className="pill warn">ข้อสอบไม่พอ</span>;
-  return (
-    <Link href={`/admin/exams/${x.id}`} className="card exam-card" style={{ opacity: x.active ? 1 : 0.6 }}>
-      <div className="row" style={{ justifyContent: 'space-between', gap: 8 }}>
-        <span className="exam-day">{x.milestone_day === 1 ? 'วันแรก' : <>{x.milestone_day} <small>วัน</small></>}</span>
-        {pill}
-      </div>
-      <div style={{ fontWeight: 600, margin: '6px 0' }}>{x.title}</div>
-      <div className="small muted">
-        คลัง: ปรนัย {x.mc} ข้อ · อัตนัย {x.es} ข้อ<br />
-        สุ่มต่อคน: ปรนัย {x.mc_count} · อัตนัย {x.essay_count} · ผ่าน {x.pass_percent}%<br />
-        ส่งไปแล้ว {x.given} คน
-      </div>
-    </Link>
-  );
-}
-
 export default async function ExamsPage() {
-  const [exams, depts] = await Promise.all([
-    q(`SELECT x.*, count(qq.*) FILTER (WHERE qq.qtype='mc' AND qq.active)::int mc,
-              count(qq.*) FILTER (WHERE qq.qtype='essay' AND qq.active)::int es,
-              (SELECT count(*)::int FROM assignments a WHERE a.exam_id=x.id) given
-         FROM exams x LEFT JOIN questions qq ON qq.exam_id=x.id GROUP BY x.id ORDER BY x.milestone_day`),
-    q(`SELECT DISTINCT trim(department) d FROM employees WHERE department IS NOT NULL AND trim(department) <> '' ORDER BY 1`),
+  const [depts, exams, emps] = await Promise.all([
+    q('SELECT id, name FROM departments ORDER BY name'),
+    q(`SELECT x.id, x.department, x.milestone_day, x.active, x.mc_count, x.essay_count,
+              count(qq.*) FILTER (WHERE qq.active)::int n,
+              count(qq.*) FILTER (WHERE qq.qtype='mc' AND qq.active)::int mc,
+              count(qq.*) FILTER (WHERE qq.qtype='essay' AND qq.active)::int es
+         FROM exams x LEFT JOIN questions qq ON qq.exam_id=x.id GROUP BY x.id`),
+    q(`SELECT department FROM employees WHERE active`),
   ]);
-  const shared = exams.filter((x) => !x.department);
-  const groups = {};
-  for (const x of exams) if (x.department) (groups[x.department] ||= []).push(x);
-  const names = Object.keys(groups).sort((a, b) => a.localeCompare(b, 'th'));
-  const withSet = new Set(names.map((n) => n.trim()));
-  const suggest = depts.map((r) => r.d).filter((d) => !withSet.has(d));
+  const staff = {};
+  for (const e of emps) { const k = deptKey(e.department); staff[k] = (staff[k] || 0) + 1; }
+  const known = new Set(depts.map((d) => deptKey(d.name)));
+  const missing = {};
+  for (const e of emps) {
+    const k = deptKey(e.department);
+    if (!known.has(k)) missing[e.department?.trim() || '(ไม่ได้กรอกแผนก)'] = (missing[e.department?.trim() || '(ไม่ได้กรอกแผนก)'] || 0) + 1;
+  }
+  const cards = depts.map((d) => {
+    const xs = exams.filter((x) => x.department === d.name && x.active);
+    const ready = xs.filter((x) => x.mc + x.es > 0).length;
+    return { ...d, stages: xs.length, ready, questions: xs.reduce((s, x) => s + x.n, 0), staff: staff[deptKey(d.name)] || 0 };
+  });
+  const suggest = Object.keys(missing).filter((n) => n !== '(ไม่ได้กรอกแผนก)');
 
   return (
     <>
@@ -49,30 +37,33 @@ export default async function ExamsPage() {
         <div className="spacer" />
         <AddDepartment suggest={suggest} />
       </div>
-      <div className="alert info small">
-        พนักงานจะได้ข้อสอบของ<b>แผนกตัวเอง</b> (ตามช่อง แผนก ในข้อมูลพนักงาน) ถ้าแผนกนั้นยังไม่มีชุดของด่านไหน หรือคลังยังว่าง จะใช้<b>ชุดกลาง</b>แทน
-        · ระบบสุ่มข้อและสลับลำดับตัวเลือกให้แต่ละคน แนะนำให้มีข้อในคลังมากกว่าจำนวนที่สุ่ม 3–5 เท่า
-      </div>
+      <p className="muted small" style={{ marginTop: -6 }}>แต่ละแผนกมีข้อสอบของตัวเอง กดที่แผนกเพื่อดูและเพิ่มข้อสอบทุกด่าน · พนักงานจะได้ข้อสอบตามช่อง <b>แผนก</b> ในข้อมูลพนักงาน</p>
 
-      <section className="exam-group">
-        <h2 className="exam-group-h">ชุดกลาง <span className="muted small">ใช้กับทุกแผนกที่ยังไม่มีชุดของตัวเอง และแบบทดสอบวันแรก</span></h2>
-        <div className="grid g3">{shared.map((x) => <ExamCard key={x.id} x={x} shared />)}</div>
-      </section>
+      {Object.keys(missing).length > 0 && (
+        <div className="alert warn small">
+          พนักงานกลุ่มนี้ยังไม่ได้รับข้อสอบ เพราะแผนกยังไม่มีในคลัง:{' '}
+          {Object.entries(missing).map(([n, c], i) => <span key={n}>{i > 0 && ' · '}<b>{n}</b> {c} คน</span>)}
+        </div>
+      )}
 
-      {names.map((n) => (
-        <section key={n} className="exam-group">
-          <h2 className="exam-group-h">
-            แผนก{n.replace(/^(แผนก|ฝ่าย)\s*/, '')}
-            <span className="spacer" />
-            <RemoveDepartment name={n} />
-          </h2>
-          <div className="grid g3">{groups[n].map((x) => <ExamCard key={x.id} x={x} />)}</div>
-        </section>
-      ))}
-
-      {!names.length && (
-        <div className="card small muted" style={{ textAlign: 'center' }}>
-          ยังไม่มีชุดข้อสอบแยกแผนก ทุกคนใช้ชุดกลาง · กด <b>เพิ่มชุดข้อสอบของแผนก</b> เพื่อสร้างชุดของแต่ละแผนก
+      {cards.length === 0 ? (
+        <div className="card empty-dept">
+          <h2>ยังไม่มีแผนก</h2>
+          <p className="muted">เริ่มจากกด <b>+ เพิ่มแผนก</b> ระบบจะสร้างด่านช่วงทดลองงาน (วันแรก – 119 วัน) และรอบประเมิน 1 ปีให้ แล้วนำเข้าข้อสอบของแผนกได้เลย</p>
+        </div>
+      ) : (
+        <div className="dept-grid">
+          {cards.map((d) => (
+            <Link key={d.id} href={`/admin/exams/d/${d.id}`} className="dept-card">
+              <div className="dept-name">{d.name}</div>
+              <div className="dept-meta">พนักงาน {d.staff} คน</div>
+              <div className="dept-bar" aria-hidden="true"><span style={{ width: `${d.stages ? (d.ready / d.stages) * 100 : 0}%` }} /></div>
+              <div className="dept-foot">
+                <span>มีข้อสอบแล้ว <b>{d.ready}</b>/{d.stages} ด่าน</span>
+                <span>{d.questions} ข้อ</span>
+              </div>
+            </Link>
+          ))}
         </div>
       )}
     </>

@@ -3,6 +3,8 @@ import { q, one } from '@/lib/db';
 import { thDate } from '@/lib/util';
 import { getCalendar, stopStateByDate, daysBetween, examsForEmployee, ACTIVE_EXAMS_SQL } from '@/lib/schedule';
 import { bkkToday } from '@/lib/util';
+import { stageLabel, isPeriodic } from '@/lib/stage';
+const unitLabel = (x) => (isPeriodic(x.milestone_day) ? stageLabel(x.milestone_day) : `${x.milestone_day} ${x.count_mode === 'work' ? 'วันทำงาน' : 'วัน'}`);
 
 // Employee self-service: look up your own exams with employee code + personal 6-digit code.
 export async function POST(req) {
@@ -32,7 +34,7 @@ export async function POST(req) {
   const byExam = Object.fromEntries(asg.map((a) => [a.exam_id, a]));
   const openOnes = asg.filter((a) => ['pending', 'sent', 'in_progress'].includes(a.status));
   const plans = Object.fromEntries(exams.map((x) => [x.id, cal.plan(e.sd, x)]));
-  const stops = exams.map((x) => ({
+  const stops = exams.filter((x) => !isPeriodic(x.milestone_day)).map((x) => ({
     day: x.milestone_day,
     unit: x.count_mode === 'work' ? 'วันทำงาน' : 'วัน',
     state: openOnes[0] && openOnes[0].exam_id === x.id ? 'current' : stopStateByDate(byExam[x.id], plans[x.id], todayIso),
@@ -44,6 +46,6 @@ export async function POST(req) {
     stops,
     open: openOnes.map((a) => ({ token: a.token, title: a.title, milestone: a.milestone_day, due: thDate(a.due), started: a.status === 'in_progress', overdue: a.due < new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10) })),
     done: asg.filter((a) => ['submitted', 'graded'].includes(a.status)).map((a) => ({ title: a.title, milestone: a.milestone_day, status: a.status, passed: a.passed })),
-    next: next ? { milestone: next.milestone_day, unit: next.count_mode === 'work' ? 'วันทำงาน' : 'วัน', sendOn: thDate(plans[next.id].send), sendIn: Math.max(0, daysBetween(todayIso, plans[next.id].send)) } : null,
+    next: next ? { milestone: next.milestone_day, label: unitLabel(next), periodic: isPeriodic(next.milestone_day), unit: next.count_mode === 'work' ? 'วันทำงาน' : 'วัน', sendOn: thDate(plans[next.id].send), sendIn: Math.max(0, daysBetween(todayIso, plans[next.id].send)) } : null,
   });
 }

@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import StopChips from '@/components/StopChips';
 import Brand from '@/components/Brand';
+import { stageLabel, stageName, isPeriodic } from '@/lib/stage';
 
 const TH = ['ก', 'ข', 'ค', 'ง', 'จ', 'ฉ'];
 
@@ -109,7 +110,7 @@ export default function ExamClient({ token, info, questions, journey }) {
             {done ? (
               <>
                 <p className="hp-eyebrow">ส่งคำตอบเรียบร้อย</p>
-                <h1 className="hp-h1">ส่งแบบทดสอบ<br />{info.milestone === 1 ? 'วันแรก' : `ด่าน ${info.milestone} วัน`}แล้ว</h1>
+                <h1 className="hp-h1">ส่งแบบทดสอบ<br />{info.milestone === 1 ? 'วันแรก' : stageName(info.milestone)}แล้ว</h1>
                 <p className="hp-lead">ขอบคุณคุณ{firstName} ฝ่าย HR จะตรวจและแจ้งผล ด่านต่อไประบบจะส่งให้ทาง LINE</p>
               </>
             ) : (
@@ -117,8 +118,10 @@ export default function ExamClient({ token, info, questions, journey }) {
                 <p className="hp-eyebrow">สวัสดี คุณ{firstName}</p>
                 {info.milestone === 1
                   ? <h1 className="hp-big"><span className="hp-unit">แบบทดสอบ<br />วันแรกของคุณ</span></h1>
-                  : <h1 className="hp-big"><span className="hp-num">{info.milestone}</span><span className="hp-unit">{info.unit}<br />แบบทดสอบด่านนี้</span></h1>}
-                <p className="hp-lead">{info.milestone === 1 ? 'ทบทวนสิ่งที่ได้จากการปฐมนิเทศวันนี้' : info.reportOn ? (info.reportTomorrow ? `พรุ่งนี้ (${info.reportOn}) คุณจะครบ ${info.milestone} ${info.unit}` : `คุณจะครบ ${info.milestone} ${info.unit} วันที่ ${info.reportOn}`) : `ด่าน ${info.milestone} ${info.unit}`} ทำแบบทดสอบให้เสร็จ{info.dueToday ? 'ภายในวันนี้' : `ภายใน ${info.due}`} ใช้เวลาไม่นาน ตอบตามที่เข้าใจได้เลย</p>
+                  : isPeriodic(info.milestone)
+                    ? <h1 className="hp-big"><span className="hp-unit">รอบประเมิน<br />{info.label}</span></h1>
+                    : <h1 className="hp-big"><span className="hp-num">{info.milestone}</span><span className="hp-unit">{info.unit}<br />แบบทดสอบด่านนี้</span></h1>}
+                <p className="hp-lead">{info.milestone === 1 ? 'ทบทวนสิ่งที่ได้จากการปฐมนิเทศวันนี้' : info.reportOn ? (info.reportTomorrow ? `พรุ่งนี้ (${info.reportOn}) คุณจะครบ ${info.label}` : `คุณจะครบ ${info.label} วันที่ ${info.reportOn}`) : stageName(info.milestone)} ทำแบบทดสอบให้เสร็จ{info.dueToday ? 'ภายในวันนี้' : `ภายใน ${info.due}`} ใช้เวลาไม่นาน ตอบตามที่เข้าใจได้เลย</p>
               </>
             )}
             <StopChips stops={journey.stops} today={journey.today} stamp={done} />

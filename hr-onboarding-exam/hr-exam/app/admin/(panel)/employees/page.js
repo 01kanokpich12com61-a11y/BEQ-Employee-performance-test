@@ -2,6 +2,7 @@ import { q } from '@/lib/db';
 import EmployeesClient from './EmployeesClient';
 import { getCalendar, stopStateByDate, examsForEmployee, ACTIVE_EXAMS_SQL } from '@/lib/schedule';
 import { bkkToday } from '@/lib/util';
+import { isPeriodic } from '@/lib/stage';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,12 +27,12 @@ export default async function EmployeesPage() {
   const rows = emps.map((e) => {
     const mine = byEmp[e.id] || {};
     const list = asg.filter((a) => a.employee_id === e.id);
-    const stops = examsForEmployee(exams, e.department, list).map((x) => {
+    const stops = examsForEmployee(exams, e.department, list).filter((x) => !isPeriodic(x.milestone_day)).map((x) => {
       const p = cal.plan(e.start_date, x);
       return { day: x.milestone_day, send: p.send, report: p.report, state: stopStateByDate(mine[x.id], p, today) };
     });
     return { ...e, asg: mine, stops };
   });
   return <EmployeesClient employees={rows} exams={exams.map((x) => ({ id: x.id, milestone_day: x.milestone_day, title: x.title, department: x.department }))}
-    departments={[...new Set([...emps.map((e) => e.department), ...exams.map((x) => x.department)].filter(Boolean).map((d) => d.trim()))].sort()} />;
+    departments={(await q('SELECT name FROM departments ORDER BY name')).map((d) => d.name)} />;
 }

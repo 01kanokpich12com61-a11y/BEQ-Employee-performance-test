@@ -1,0 +1,20 @@
+import { guard } from '@/lib/auth';
+import { ok, bad, body } from '@/lib/http';
+import { renameDepartment, deleteDepartment, addRound } from '@/lib/departments';
+
+export async function PUT(req, { params }) {
+  const g = await guard(); if (g) return g;
+  const { id } = await params;
+  const b = await body(req);
+  try {
+    if (b.action === 'add_round') return ok(await addRound(Number(id)));
+    if (b.action === 'rename') return ok(await renameDepartment(Number(id), b.name));
+    return bad('ไม่รู้จักคำสั่งนี้');
+  } catch (e) { return bad(e.message); }
+}
+
+export async function DELETE(req, { params }) {
+  const g = await guard(); if (g) return g;
+  const { id } = await params;
+  try { return ok({ deleted: await deleteDepartment(Number(id)) }); } catch (e) { return bad(e.message); }
+}

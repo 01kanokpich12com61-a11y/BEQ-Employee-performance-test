@@ -175,19 +175,21 @@ function AssignForm({ emp, exams, onClose }) {
   const k = deptKey(emp.department);
   const given = new Set(exams.filter((x) => emp.asg[x.id]).map((x) => x.milestone_day));
   const available = exams
-    .filter((x) => !given.has(x.milestone_day) && (!x.department || deptKey(x.department) === k))
-    .sort((a, b) => a.milestone_day - b.milestone_day || (a.department ? -1 : 1));
+    .filter((x) => !given.has(x.milestone_day) && x.department && deptKey(x.department) === k)
+    .sort((a, b) => a.milestone_day - b.milestone_day);
   const [examId, setExamId] = useState(available[0]?.id || '');
   const [send, setSend] = useState(true);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
   return (
     <Modal title={`ส่งแบบทดสอบให้ ${emp.full_name}`} onClose={onClose}>
-      {available.length === 0 ? <p>พนักงานคนนี้มีแบบทดสอบครบทุกชุดแล้ว ดูได้ที่ <Link href="/admin/assignments">การส่งแบบทดสอบ</Link></p> : <>
+      {available.length === 0 ? (exams.some((x) => x.department && deptKey(x.department) === k)
+        ? <p>พนักงานคนนี้มีแบบทดสอบครบทุกชุดแล้ว ดูได้ที่ <Link href="/admin/assignments">การส่งแบบทดสอบ</Link></p>
+        : <p>แผนก <b>{emp.department || '(ไม่ได้กรอก)'}</b> ยังไม่มีข้อสอบในคลัง เพิ่มแผนกได้ที่ <Link href="/admin/exams">คลังข้อสอบ</Link> หรือแก้แผนกของพนักงานคนนี้</p>) : <>
         <p className="muted small">ปกติระบบส่งให้อัตโนมัติตามอายุงาน ใช้เมนูนี้เมื่อต้องการส่งก่อนกำหนดหรือส่งย้อนหลัง</p>
         <label className="f"><span>แบบทดสอบ</span>
           <select value={examId} onChange={(e) => setExamId(e.target.value)}>
-            {available.map((x) => <option key={x.id} value={x.id}>{x.title}{x.department ? '' : ' · ชุดกลาง'}</option>)}
+            {available.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
           </select>
         </label>
         <label className="row small"><input type="checkbox" checked={send} onChange={(e) => setSend(e.target.checked)} /> ส่งลิงก์ทาง LINE ทันที {!emp.linked && <span className="pill warn">พนักงานยังไม่ผูก LINE</span>}</label>

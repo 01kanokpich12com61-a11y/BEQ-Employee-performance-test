@@ -12,52 +12,34 @@ export function AddDepartment({ suggest = [] }) {
   const save = async (e) => {
     e.preventDefault(); setBusy(true); setErr('');
     try {
-      await api('/api/admin/exams', 'POST', { action: 'add_department', department: name });
-      setOpen(false); setName(''); router.refresh();
-    } catch (x) { setErr(x.message); }
-    setBusy(false);
+      const r = await api('/api/admin/departments', 'POST', { name });
+      router.push(`/admin/exams/d/${r.department.id}`);
+    } catch (x) { setErr(x.message); setBusy(false); }
   };
   return (
     <>
-      <button type="button" className="btn" onClick={() => setOpen(true)}>+ เพิ่มชุดข้อสอบของแผนก</button>
+      <button type="button" className="btn" onClick={() => setOpen(true)}>+ เพิ่มแผนก</button>
       {open && (
-        <Modal title="เพิ่มชุดข้อสอบของแผนก" onClose={() => setOpen(false)}>
+        <Modal title="เพิ่มแผนก" onClose={() => setOpen(false)}>
           <form onSubmit={save}>
             <label className="f"><span>ชื่อแผนก (ให้ตรงกับช่อง แผนก ในข้อมูลพนักงาน)</span>
-              <input value={name} onChange={(e) => setName(e.target.value)} list="dept-suggest" placeholder="เช่น ฝ่ายขาย" autoFocus required />
-              <datalist id="dept-suggest">{suggest.map((d) => <option key={d} value={d} />)}</datalist>
+              <input value={name} onChange={(e) => setName(e.target.value)} placeholder="เช่น ฝ่ายขาย" autoFocus required />
             </label>
             {suggest.length > 0 && (
-              <div className="dchips">
-                {suggest.map((d) => <button type="button" key={d} className="dchip" onClick={() => setName(d)}>{d}</button>)}
-              </div>
+              <>
+                <div className="small muted" style={{ marginBottom: 6 }}>แผนกที่มีพนักงานอยู่แต่ยังไม่มีในคลัง</div>
+                <div className="dchips">{suggest.map((d) => <button type="button" key={d} className="dchip" onClick={() => setName(d)}>{d}</button>)}</div>
+              </>
             )}
-            <p className="small muted">ระบบจะสร้างชุดด่าน 7 – 119 วันให้แผนกนี้ โดยใช้การตั้งค่าเดียวกับชุดกลาง (คลังข้อสอบว่าง) จากนั้นเข้าไปเพิ่มข้อสอบทีละชุด
-              ระหว่างที่คลังยังว่าง พนักงานแผนกนี้จะได้ข้อสอบจากชุดกลางไปก่อน · แบบทดสอบวันแรกใช้ชุดกลางร่วมกันทุกแผนก</p>
+            <p className="small muted">ระบบจะสร้างด่านช่วงทดลองงาน (วันแรก, 7, 14, 30, 60, 90, 119 วัน) และรอบประเมิน 1 ปีให้ คลังยังว่าง จากนั้นนำเข้าข้อสอบได้เลย</p>
             {err && <div className="alert bad small">{err}</div>}
-            <div className="row" style={{ justifyContent: 'flex-end', gap: 8 }}>
+            <div className="actions">
               <button type="button" className="btn ghost" onClick={() => setOpen(false)}>ยกเลิก</button>
-              <button className="btn" disabled={busy || !name.trim()}>{busy ? 'กำลังสร้าง…' : 'สร้างชุดข้อสอบ'}</button>
+              <button className="btn" disabled={busy || !name.trim()}>{busy ? 'กำลังสร้าง…' : 'เพิ่มแผนก'}</button>
             </div>
           </form>
         </Modal>
       )}
     </>
   );
-}
-
-export function RemoveDepartment({ name }) {
-  const router = useRouter();
-  const [busy, setBusy] = useState(false);
-  const go = async () => {
-    if (!confirm(`ลบชุดข้อสอบของแผนก "${name}" ทั้งหมด รวมคำถามในคลัง?\n(ถ้าเคยส่งให้พนักงานแล้ว ระบบจะปิดใช้งานแทนการลบ เพื่อเก็บผลสอบไว้)`)) return;
-    setBusy(true);
-    try {
-      const r = await api(`/api/admin/exams?department=${encodeURIComponent(name)}`, 'DELETE');
-      if (r.disabled) alert(`ชุดนี้เคยส่งให้พนักงาน ${r.given} ครั้ง จึงปิดใช้งานแทนการลบ (ผลสอบยังอยู่ครบ)`);
-      router.refresh();
-    } catch (x) { alert(x.message); }
-    setBusy(false);
-  };
-  return <button type="button" className="btn ghost sm" disabled={busy} onClick={go}>{busy ? 'กำลังลบ…' : 'ลบแผนกนี้'}</button>;
 }

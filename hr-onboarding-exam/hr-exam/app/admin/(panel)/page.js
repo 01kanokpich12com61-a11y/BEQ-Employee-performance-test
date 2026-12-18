@@ -3,12 +3,14 @@ import { q, one } from '@/lib/db';
 import { thDate, thDateTime, fmtScore, STATUS_TH, bkkToday } from '@/lib/util';
 import { lineConfigured } from '@/lib/line';
 import RunDaily from './RunDaily';
-import { loadPlans, addDays, daysBetween } from '@/lib/schedule';
+import { loadPlans, addDays, daysBetween, deptKey } from '@/lib/schedule';
+import { addMonths } from '@/lib/workcal';
+import { stageLabel, stageName, isPeriodic, monthsToDay } from '@/lib/stage';
 
 export const dynamic = 'force-dynamic';
 
 export default async function Dashboard() {
-  const [stats, plans, recent, banks, lastCron] = await Promise.all([
+  const [stats, plans, recent, banks, lastCron, depts, staff] = await Promise.all([
     one(`SELECT
         (SELECT count(*)::int FROM employees WHERE active) employees,
         (SELECT count(*)::int FROM employees WHERE active AND line_user_id IS NULL) unlinked,
@@ -28,6 +30,8 @@ export default async function Dashboard() {
               count(qq.*) FILTER (WHERE qq.qtype='essay' AND qq.active)::int es
          FROM exams x LEFT JOIN questions qq ON qq.exam_id=x.id GROUP BY x.id ORDER BY x.department NULLS FIRST, x.milestone_day`),
     one("SELECT created_at, ok, detail FROM notification_log WHERE kind='cron' ORDER BY created_at DESC LIMIT 1"),
+    q('SELECT id, name FROM departments'),
+    q("SELECT id, full_name, department, start_date::text sd FROM employees WHERE active"),
   ]);
 
   const { today } = plans;
@@ -37,7 +41,39 @@ export default async function Dashboard() {
     .slice(0, 30)
     .map((r) => ({ full_name: r.e.full_name, emp_code: r.e.emp_code, line_user_id: r.e.line_user_id, milestone_day: r.x.milestone_day,
       unit: r.x.count_mode === 'work' ? 'วันทำงาน' : 'วัน', manual: r.x.auto_send === false, due_on: r.plan.send, report_on: r.plan.report, in_days: daysBetween(today, r.plan.send) }));
-  const thinBanks = banks.filter((b) => b.active && (b.mc < b.mc_count || b.es < b.essay_count) && !(b.department && b.mc + b.es === 0));
+  const thinBanks = banks.filter((b) => b.active && b.mc + b.es > 0 && (b.mc < b.mc_count || b.es < b.essay_count));
+
+  // What HR must prepare in the next 30 days: banks still empty, 6-monthly rounds not created yet, departments not added.
+  const soon = addDays(today, 30);
+  const deptByKey = Object.fromEntries(depts.map((d) => [deptKey(d.name), d]));
+  const todo = {};
+  const add = (key, item, who, on) => {
+    const t = (todo[key] ||= { ...item, people: [], first: on });
+    t.people.push(who); if (on < t.first) t.first = on;
+  };
+  for (const r of plans.rows) {
+    if (r.a || r.x.has_q !== false || r.x.auto_send === false) continue;
+    if (r.plan.send > soon || addDays(r.plan.report, 3) < today) continue;
+    const d = deptByKey[deptKey(r.x.department)];
+    add(`x${r.x.id}`, { kind: 'empty', dept: r.x.department, deptId: d?.id, examId: r.x.id, stage: stageName(r.x.milestone_day) }, r.e.full_name, r.plan.send);
+  }
+  for (const e of staff) {
+    const d = deptByKey[deptKey(e.department)];
+    if (!d) continue;
+    for (let n = 12; n <= 600; n += 6) {
+      const send = addDays(addMonths(e.sd, n), -1);
+      if (send < today) continue;
+      if (send > soon) break;
+      const day = monthsToDay(n);
+      if (!banks.some((b) => b.department === d.name && b.milestone_day === day && b.active)) {
+        add(`r${d.id}:${day}`, { kind: 'round', dept: d.name, deptId: d.id, stage: stageName(day) }, e.full_name, send);
+      }
+      break;
+    }
+  }
+  const prep = Object.values(todo).sort((a, b) => (a.first < b.first ? -1 : 1));
+  const noDept = {};
+  for (const e of staff) if (!deptByKey[deptKey(e.department)]) { const n = e.department?.trim() || 'ไม่ได้กรอกแผนก'; noDept[n] = (noDept[n] || 0) + 1; }
   const passRate = stats.graded30 ? Math.round((stats.passed30 / stats.graded30) * 100) : null;
 
   return (
@@ -52,11 +88,34 @@ export default async function Dashboard() {
       {!lineConfigured() && (
         <div className="alert warn">ยังไม่ได้เชื่อม LINE OA ระบบจะสร้างแบบทดสอบได้ แต่ยังส่งแจ้งเตือนไม่ได้ — ไปที่ <Link href="/admin/settings">ตั้งค่า / LINE</Link></div>
       )}
+      {Object.keys(noDept).length > 0 && (
+        <div className="alert warn">
+          พนักงานที่ยังไม่ได้รับข้อสอบ เพราะแผนกยังไม่มีในคลัง:{' '}
+          {Object.entries(noDept).map(([n, c], i) => <span key={n}>{i > 0 && ' · '}<b>{n}</b> {c} คน</span>)}
+          {' '}— <Link href="/admin/exams">เพิ่มแผนก</Link> หรือแก้ช่องแผนกในหน้า <Link href="/admin/employees">พนักงาน</Link>
+        </div>
+      )}
+      {prep.length > 0 && (
+        <div className="card prep">
+          <h2>📝 ต้องเตรียมข้อสอบใน 30 วันนี้</h2>
+          <div className="prep-list">
+            {prep.map((t, i) => (
+              <div key={i} className="prep-i">
+                <div>
+                  <b>{t.dept}</b> · {t.stage}
+                  <div className="small muted">{t.kind === 'round' ? 'ยังไม่ได้สร้างรอบนี้' : 'คลังยังไม่มีข้อสอบ'} · ต้องส่ง {thDate(t.first)} · {t.people.slice(0, 3).join(', ')}{t.people.length > 3 ? ` และอีก ${t.people.length - 3} คน` : ''}</div>
+                </div>
+                <Link className="btn sm" href={t.kind === 'round' || !t.examId ? `/admin/exams/d/${t.deptId}` : `/admin/exams/${t.examId}`}>{t.kind === 'round' ? 'สร้างรอบ' : 'เพิ่มข้อสอบ'}</Link>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
       {thinBanks.length > 0 && (
         <div className="alert warn">
           คลังข้อสอบยังมีไม่พอสำหรับการสุ่ม:{' '}
           {thinBanks.map((b, i) => (
-            <span key={b.id}>{i > 0 && ', '}<Link href={`/admin/exams/${b.id}`}>{b.milestone_day === 1 ? 'วันแรก' : `${b.milestone_day} วัน`}{b.department ? ` (${b.department})` : ''}</Link> (ปรนัย {b.mc}/{b.mc_count}, อัตนัย {b.es}/{b.essay_count})</span>
+            <span key={b.id}>{i > 0 && ', '}<Link href={`/admin/exams/${b.id}`}>{stageLabel(b.milestone_day)}{b.department ? ` (${b.department})` : ''}</Link> (ปรนัย {b.mc}/{b.mc_count}, อัตนัย {b.es}/{b.essay_count})</span>
           ))}
           <div className="small" style={{ marginTop: 4 }}>แนะนำให้คลังมีข้อสอบมากกว่าจำนวนที่สุ่มอย่างน้อย 3–5 เท่า เพื่อให้แต่ละคนได้ชุดไม่ซ้ำกัน</div>
         </div>
@@ -108,19 +167,23 @@ export default async function Dashboard() {
       </div>
 
       <div className="card">
-        <h2>📚 คลังข้อสอบตามอายุงาน</h2>
-        <div className="tw"><table className="t"><thead><tr><th>อายุงาน</th><th>ชุด</th><th className="right">ปรนัยในคลัง / สุ่ม</th><th className="right">อัตนัยในคลัง / สุ่ม</th><th></th></tr></thead><tbody>
-          {banks.map((b) => (
-            <tr key={b.id}>
-              <td className="nowrap"><b>{b.milestone_day} {b.count_mode === 'work' ? 'วันทำงาน' : 'วัน'}</b></td>
-              <td><Link href={`/admin/exams/${b.id}`}>{b.title}</Link>{b.department && b.mc + b.es === 0 && <span className="muted small"> · ยังว่าง ใช้ชุดกลาง</span>}</td>
-              <td className="right" style={{ color: b.mc < b.mc_count ? 'var(--bad)' : undefined }}>{b.mc} / {b.mc_count}</td>
-              <td className="right" style={{ color: b.es < b.essay_count ? 'var(--bad)' : undefined }}>{b.es} / {b.essay_count}</td>
-              <td>{!b.active && <span className="pill">ปิดใช้งาน</span>}</td>
-            </tr>))}
-        </tbody></table></div>
-        <p className="muted small" style={{ marginBottom: 0 }}>
-          ทุกวัน 08:00 น. ระบบส่งแบบทดสอบก่อนครบแต่ละด่าน 1 วัน และส่งรายงานให้ HR ในวันที่ครบ (นับรวมเสาร์–อาทิตย์และวันหยุด) แบบทดสอบวันแรก HR กดส่งเองจากหน้าพนักงาน
+        <h2>📚 คลังข้อสอบรายแผนก</h2>
+        <div className="dept-grid">
+          {depts.sort((a, b) => a.name.localeCompare(b.name, 'th')).map((d) => {
+            const xs = banks.filter((b) => b.department === d.name && b.active);
+            const ready = xs.filter((b) => b.mc + b.es > 0).length;
+            return (
+              <Link key={d.id} href={`/admin/exams/d/${d.id}`} className="dept-card mini">
+                <div className="dept-name">{d.name}</div>
+                <div className="dept-bar" aria-hidden="true"><span style={{ width: `${xs.length ? (ready / xs.length) * 100 : 0}%` }} /></div>
+                <div className="dept-foot"><span>มีข้อสอบแล้ว <b>{ready}</b>/{xs.length} ด่าน</span></div>
+              </Link>
+            );
+          })}
+          {!depts.length && <div className="muted small">ยังไม่มีแผนก · <Link href="/admin/exams">เพิ่มแผนกในคลังข้อสอบ</Link></div>}
+        </div>
+        <p className="muted small" style={{ marginBottom: 0, marginTop: 12 }}>
+          ทุกวัน 08:00 น. ระบบส่งแบบทดสอบก่อนครบแต่ละด่าน 1 วัน และส่งรายงานให้ HR ในวันที่ครบ · พนักงานประจำสอบเมื่อครบ 1 ปี แล้วทุก 6 เดือน · แบบทดสอบวันแรก HR กดส่งเองจากหน้าพนักงาน
           {lastCron && <> · รอบล่าสุด {thDateTime(lastCron.created_at)} {lastCron.ok ? '✓' : '⚠️'}</>}
         </p>
       </div>

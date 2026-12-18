@@ -3,6 +3,7 @@ import { q, one } from './db';
 import { push, text, lineConfigured } from './line';
 import { appUrl, bkkToday, thDate, fmtScore } from './util';
 import { loadPlans, addDays as addD } from './schedule';
+import { stageName } from './stage';
 
 function secret() {
   return process.env.CRON_SECRET || process.env.ADMIN_PASSWORD || 'report';
@@ -50,7 +51,7 @@ export async function buildReport(date, milestone, plans = null) {
   });
   const count = (s) => people.filter((p) => p.state === s).length;
   return {
-    date, milestone, title: sets.size > 1 ? `แบบทดสอบ ${milestone === 1 ? 'วันแรก' : `${milestone} วัน`} (แยกตามแผนก)` : exam.title, passPercent: exam.pass_percent, people,
+    date, milestone, title: sets.size > 1 ? `${stageName(milestone)} (แยกตามแผนก)` : exam.title, passPercent: exam.pass_percent, people,
     totals: { all: people.length, passed: count('passed'), failed: count('failed'), grading: count('grading'), notSubmitted: count('not_submitted') + count('missing') },
   };
 }
@@ -65,7 +66,7 @@ export function reportText(rep) {
     return `${i + 1}. ${p.full_name}${p.department ? ` · ${p.department}` : ''}\n   ${mark} ${STATE_TH[p.state]}${score}${p.late ? ' · ส่งช้า' : ''}`;
   });
   return [
-    `📊 รายงานผลแบบทดสอบพนักงาน ด่าน ${rep.milestone} วัน (ฝ่าย HR)`,
+    `📊 รายงานผลแบบทดสอบพนักงาน ${stageName(rep.milestone)} (ฝ่าย HR)`,
     `ประจำวันที่ ${thDate(rep.date)}`,
     `ทั้งหมด ${t.all} คน: ผ่าน ${t.passed} · ไม่ผ่าน ${t.failed}${t.grading ? ` · รอตรวจ ${t.grading}` : ''}${t.notSubmitted ? ` · ไม่ได้ส่ง ${t.notSubmitted}` : ''}`,
     '',
@@ -143,7 +144,7 @@ export async function warnHRBeforeReport() {
     if (!rep || !rep.people.length) continue;
     const t = rep.totals;
     if (t.grading || t.notSubmitted) {
-      parts.push(`ด่าน ${x.milestone_day} วัน (${t.all} คน): รอตรวจ ${t.grading} · ยังไม่ส่ง ${t.notSubmitted}`);
+      parts.push(`${stageName(x.milestone_day)} (${t.all} คน): รอตรวจ ${t.grading} · ยังไม่ส่ง ${t.notSubmitted}`);
     }
   }
   if (!parts.length) return 0;

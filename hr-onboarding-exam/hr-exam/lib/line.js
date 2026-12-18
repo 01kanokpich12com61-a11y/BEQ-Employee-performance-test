@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { thDate, bkkToday } from './util';
+import { stageName } from './stage';
 
 const API = 'https://api.line.me/v2/bot';
 
@@ -59,7 +60,7 @@ export function examCard({ name, title, milestone, qCount, dueDate, url, reminde
   const head = reminder ? '⏰ เตือนความจำ: แบบทดสอบใกล้ครบกำหนด' : '📝 ถึงเวลาทำแบบทดสอบแล้ว';
   const rows = [
     ['ผู้ทำ', name],
-    ['ด่าน', milestone === 1 ? 'วันแรก' : `ครบ ${milestone} วัน`],
+    ['ด่าน', stageName(milestone)],
     ['จำนวน', `${qCount} ข้อ`],
   ];
   if (timeLimit) rows.push(['เวลา', `${timeLimit} นาที`]);

@@ -3,6 +3,8 @@ import { getSetting, q } from '@/lib/db';
 import { thDate, thDateTime, bkkToday } from '@/lib/util';
 import { getCalendar, stopStateByDate, daysBetween, examsForEmployee, ACTIVE_EXAMS_SQL } from '@/lib/schedule';
 import ExamClient from './ExamClient';
+import { stageLabel, isPeriodic } from '@/lib/stage';
+const unitLabel = (x) => (isPeriodic(x.milestone_day) ? stageLabel(x.milestone_day) : `${x.milestone_day} ${x.count_mode === 'work' ? 'วันทำงาน' : 'วัน'}`);
 
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'แบบทดสอบพนักงาน', robots: { index: false, follow: false } };
@@ -48,7 +50,7 @@ export default async function ExamPage({ params }) {
   const diff = daysBetween(sd, todayIso);
   const today = diff < 0 ? diff : diff + 1;
   const byExam = Object.fromEntries(mine.map((m) => [m.exam_id, m]));
-  const stops = exams.map((x) => ({
+  const stops = exams.filter((x) => !isPeriodic(x.milestone_day)).map((x) => ({
     day: x.milestone_day,
     unit: x.count_mode === 'work' ? 'วันทำงาน' : 'วัน',
     state: x.id === a.exam_id ? 'current' : stopStateByDate(byExam[x.id], cal.plan(sd, x), todayIso),
@@ -60,7 +62,7 @@ export default async function ExamPage({ params }) {
       token={token}
       journey={{ stops, today }}
       info={{
-        company, title: a.title, unit: mine1?.count_mode === 'work' ? 'วันทำงาน' : 'วัน', reportOn: report ? thDate(report) : null, reportTomorrow: report ? daysBetween(todayIso, report) === 1 : false, description: a.description, name: a.full_name, code: a.emp_code, milestone: a.milestone_day,
+        company, title: a.title, unit: mine1?.count_mode === 'work' ? 'วันทำงาน' : 'วัน', label: mine1 ? unitLabel(mine1) : '', reportOn: report ? thDate(report) : null, reportTomorrow: report ? daysBetween(todayIso, report) === 1 : false, description: a.description, name: a.full_name, code: a.emp_code, milestone: a.milestone_day,
         due: thDate(a.due), dueToday: a.due === bkkToday(), overdue: a.due < bkkToday(), timeLimit: a.time_limit_min, startedAt: a.started_at ? new Date(a.started_at).toISOString() : null,
         mcCount: questions.filter((x) => x.type === 'mc').length, essayCount: questions.filter((x) => x.type === 'essay').length,
       }}
