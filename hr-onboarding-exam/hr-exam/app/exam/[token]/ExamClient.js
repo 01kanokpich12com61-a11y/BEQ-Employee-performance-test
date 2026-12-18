@@ -107,8 +107,6 @@ export default function ExamClient({ token, info, questions, journey }) {
   /* ---------------- intro ---------------- */
   if (phase === 'intro' || phase === 'done') {
     const done = phase === 'done';
-    const got = Number(result?.mcScore || 0);
-    const max = Number(result?.needsGrading ? result?.mcMax : result?.max) || 0;
     return (
       <div className={`hp ${done ? 'hp-done' : ''}`}>
         <header className="hp-nav">
@@ -139,9 +137,11 @@ export default function ExamClient({ token, info, questions, journey }) {
           <section className="hp-card">
             {done ? (
               <div className="center">
-                <p className="hp-label">{result?.needsGrading ? 'คะแนนข้อเลือกตอบ' : 'คะแนนของคุณ'}</p>
-                <div className="xd-score"><b>{fmt(got)}</b><span>/ {fmt(max)}</span></div>
-                <p className="hp-muted">{result?.needsGrading ? 'ข้อเขียนตอบรอฝ่าย HR ตรวจ ผลรวมจะแจ้งให้ทราบภายหลัง' : 'บันทึกผลเรียบร้อยแล้ว'}</p>
+                <div className="xd-check" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                </div>
+                <p className="hp-h2" style={{ margin: '14px 0 6px' }}>ได้รับคำตอบแล้ว</p>
+                <p className="hp-muted">ฝ่าย HR จะตรวจและแจ้งผลให้ทราบภายหลัง</p>
                 <a className="xbtn ghost wide" href="/" style={{ marginTop: 18 }}>กลับหน้าแรก</a>
               </div>
             ) : (

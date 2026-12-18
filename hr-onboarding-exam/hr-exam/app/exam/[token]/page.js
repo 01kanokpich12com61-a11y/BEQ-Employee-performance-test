@@ -1,7 +1,7 @@
 import { loadByToken } from '@/lib/exam';
 import { getSetting, q } from '@/lib/db';
 import { thDate, thDateTime, bkkToday } from '@/lib/util';
-import { getCalendar, stopStateByDate, daysBetween, examsForEmployee, ACTIVE_EXAMS_SQL } from '@/lib/schedule';
+import { getCalendar, stopStateByDate, daysBetween, examsForEmployee, ACTIVE_EXAMS_SQL, forEmployee } from '@/lib/schedule';
 import ExamClient from './ExamClient';
 import { stageLabel, isPeriodic } from '@/lib/stage';
 const unitLabel = (x) => (x.milestone_day >= 360 ? stageLabel(x.milestone_day) : `${x.milestone_day} ${x.count_mode === 'work' ? 'วันทำงาน' : 'วัน'}`);
@@ -32,7 +32,7 @@ export default async function ExamPage({ params }) {
       <Card icon="✅" title="ส่งคำตอบแล้ว">
         <p>{a.title}</p>
         <p>ส่งเมื่อ {thDateTime(a.submitted_at)}</p>
-        <p>{a.status === 'submitted' ? 'ฝ่าย HR กำลังตรวจข้อเขียนของคุณ' : 'ฝ่าย HR ตรวจเรียบร้อยแล้ว'}</p>
+        <p>ฝ่าย HR จะตรวจและแจ้งผลให้ทราบภายหลัง</p>
       </Card>
     );
   }
@@ -53,7 +53,7 @@ export default async function ExamPage({ params }) {
   const stops = exams.filter((x) => x.milestone_day < 360).map((x) => ({
     day: x.milestone_day,
     unit: x.count_mode === 'work' ? 'วันทำงาน' : 'วัน',
-    state: x.id === a.exam_id ? 'current' : stopStateByDate(byExam[x.id], cal.plan(sd, x), todayIso),
+    state: x.id === a.exam_id ? 'current' : forEmployee(stopStateByDate(byExam[x.id], cal.plan(sd, x), todayIso)),
   }));
   const mine1 = exams.find((x) => x.id === a.exam_id);
   const report = mine1 ? cal.plan(sd, mine1)?.report || null : null;

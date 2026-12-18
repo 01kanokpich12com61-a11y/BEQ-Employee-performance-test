@@ -1,7 +1,7 @@
 import { ok, bad, body } from '@/lib/http';
 import { q, one } from '@/lib/db';
 import { thDate } from '@/lib/util';
-import { getCalendar, stopStateByDate, daysBetween, examsForEmployee, ACTIVE_EXAMS_SQL } from '@/lib/schedule';
+import { getCalendar, stopStateByDate, daysBetween, examsForEmployee, ACTIVE_EXAMS_SQL, forEmployee } from '@/lib/schedule';
 import { bkkToday } from '@/lib/util';
 import { stageLabel, isPeriodic } from '@/lib/stage';
 const unitLabel = (x) => (x.milestone_day >= 360 ? stageLabel(x.milestone_day) : `${x.milestone_day} ${x.count_mode === 'work' ? 'วันทำงาน' : 'วัน'}`);
@@ -37,7 +37,7 @@ export async function POST(req) {
   const stops = exams.filter((x) => x.milestone_day < 360).map((x) => ({
     day: x.milestone_day,
     unit: x.count_mode === 'work' ? 'วันทำงาน' : 'วัน',
-    state: openOnes[0] && openOnes[0].exam_id === x.id ? 'current' : stopStateByDate(byExam[x.id], plans[x.id], todayIso),
+    state: openOnes[0] && openOnes[0].exam_id === x.id ? 'current' : forEmployee(stopStateByDate(byExam[x.id], plans[x.id], todayIso)),
   }));
   const next = exams.find((x) => x.auto_send !== false && x.mode !== 'hr' && !byExam[x.id] && plans[x.id] && plans[x.id].report >= todayIso && (x.milestone_day < 100000 || daysBetween(e.sd, plans[x.id].report) >= 119));
   return ok({
@@ -45,7 +45,7 @@ export async function POST(req) {
     today,
     stops,
     open: openOnes.map((a) => ({ token: a.token, title: a.title, milestone: a.milestone_day, due: thDate(a.due), started: a.status === 'in_progress', overdue: a.due < new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10) })),
-    done: asg.filter((a) => ['submitted', 'graded'].includes(a.status)).map((a) => ({ title: a.title, milestone: a.milestone_day, status: a.status, passed: a.passed })),
+    done: asg.filter((a) => ['submitted', 'graded'].includes(a.status)).map((a) => ({ title: a.title, milestone: a.milestone_day })),
     next: next ? { milestone: next.milestone_day, label: unitLabel(next), periodic: next.milestone_day >= 360, unit: next.count_mode === 'work' ? 'วันทำงาน' : 'วัน', sendOn: thDate(plans[next.id].send), sendIn: Math.max(0, daysBetween(todayIso, plans[next.id].send)) } : null,
   });
 }

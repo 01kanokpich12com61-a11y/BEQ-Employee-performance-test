@@ -125,9 +125,7 @@ export default function Home({ company }) {
                   {me.done.map((d) => (
                     <div key={d.milestone} className="hm-row">
                       <span>{stageName(d.milestone)}</span>
-                      <span className={`hm-st ${d.status === 'graded' ? (d.passed ? 'ok' : 'no') : 'wait'}`}>
-                        {d.status === 'graded' ? (d.passed ? 'ผ่าน' : 'ยังไม่ผ่าน') : 'รอ HR ตรวจ'}
-                      </span>
+                      <span className="hm-st ok" aria-label="ส่งแล้ว">✓</span>
                     </div>
                   ))}
                 </div>

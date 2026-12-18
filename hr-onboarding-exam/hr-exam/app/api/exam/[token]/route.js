@@ -11,7 +11,8 @@ export async function POST(req, { params }) {
   }
   if (b.action === 'submit') {
     const r = await submitExam(token, b.answers || {});
-    return r.ok ? ok(r) : bad(r.error);
+    // Employees are not shown their score: only that the answers were received.
+    return r.ok ? ok({ submitted: true }) : bad(r.error);
   }
   return bad('คำสั่งไม่ถูกต้อง');
 }

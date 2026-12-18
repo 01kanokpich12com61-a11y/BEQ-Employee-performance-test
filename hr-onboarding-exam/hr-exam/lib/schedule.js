@@ -92,3 +92,6 @@ export async function loadPlans({ activeOnly = true, employeeIds = null } = {}) 
   }
   return { cal, today, exams, rows };
 }
+
+/** What an employee may see of a stage: handed in or not, never the score or pass/fail. */
+export const forEmployee = (state) => (['passed', 'failed', 'waiting'].includes(state) ? 'sent' : state);
