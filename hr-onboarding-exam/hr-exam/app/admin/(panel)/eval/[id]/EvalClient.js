@@ -117,7 +117,7 @@ export default function EvalClient({ emp, evals, exams, initialStage }) {
 
       <div className="card">
         <h2>ความเห็น</h2>
-        <p className="small muted" style={{ marginTop: -6 }}>กรอกหลังพนักงานทำแบบทดสอบเสร็จ เว้นว่างได้ถ้าต้องการให้เขียนด้วยมือบนกระดาษ</p>
+        <p className="small muted" style={{ marginTop: -6 }}>ช่อง "ความเห็นสำหรับพนักงาน" พนักงานพิมพ์เองหลังส่งแบบทดสอบ ช่องอื่นเว้นว่างได้ถ้าต้องการให้เขียนด้วยมือบนกระดาษ</p>
         <div className="grid g2">
           {COMMENT_ROLES.map(([k, label]) => (
             <label key={k} className="f"><span>{label}</span>

@@ -21,7 +21,10 @@ export async function PUT(req, { params }) {
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,now())
        ON CONFLICT (employee_id, stage) DO UPDATE SET absent=EXCLUDED.absent, personal=EXCLUDED.personal, sick=EXCLUDED.sick,
          other=EXCLUDED.other, warnings=EXCLUDED.warnings, ratings=EXCLUDED.ratings, result=EXCLUDED.result,
-         comments=EXCLUDED.comments, updated_at=now()`,
+         -- keep the employee's own comment if HR's copy of the page was loaded before they wrote it
+         comments=EXCLUDED.comments || CASE WHEN COALESCE(EXCLUDED.comments->>'employee','')='' AND COALESCE(evaluations.comments->>'employee','')<>''
+           THEN jsonb_build_object('employee', evaluations.comments->>'employee') ELSE '{}'::jsonb END,
+         updated_at=now()`,
       [id, data.stage, data.absent, data.personal, data.sick, data.other, data.warnings,
         JSON.stringify(data.ratings), data.result, JSON.stringify(data.comments)]
     );
