@@ -23,10 +23,10 @@ export default async function Dashboard() {
               e.full_name, e.emp_code, x.title
          FROM assignments a JOIN employees e ON e.id=a.employee_id JOIN exams x ON x.id=a.exam_id
         WHERE a.submitted_at IS NOT NULL ORDER BY a.submitted_at DESC LIMIT 10`),
-    q(`SELECT x.id, x.title, x.milestone_day, x.count_mode, x.mc_count, x.essay_count, x.active,
+    q(`SELECT x.id, x.title, x.milestone_day, x.department, x.count_mode, x.mc_count, x.essay_count, x.active,
               count(qq.*) FILTER (WHERE qq.qtype='mc' AND qq.active)::int mc,
               count(qq.*) FILTER (WHERE qq.qtype='essay' AND qq.active)::int es
-         FROM exams x LEFT JOIN questions qq ON qq.exam_id=x.id GROUP BY x.id ORDER BY x.milestone_day`),
+         FROM exams x LEFT JOIN questions qq ON qq.exam_id=x.id GROUP BY x.id ORDER BY x.department NULLS FIRST, x.milestone_day`),
     one("SELECT created_at, ok, detail FROM notification_log WHERE kind='cron' ORDER BY created_at DESC LIMIT 1"),
   ]);
 
@@ -37,7 +37,7 @@ export default async function Dashboard() {
     .slice(0, 30)
     .map((r) => ({ full_name: r.e.full_name, emp_code: r.e.emp_code, line_user_id: r.e.line_user_id, milestone_day: r.x.milestone_day,
       unit: r.x.count_mode === 'work' ? 'วันทำงาน' : 'วัน', manual: r.x.auto_send === false, due_on: r.plan.send, report_on: r.plan.report, in_days: daysBetween(today, r.plan.send) }));
-  const thinBanks = banks.filter((b) => b.active && (b.mc < b.mc_count || b.es < b.essay_count));
+  const thinBanks = banks.filter((b) => b.active && (b.mc < b.mc_count || b.es < b.essay_count) && !(b.department && b.mc + b.es === 0));
   const passRate = stats.graded30 ? Math.round((stats.passed30 / stats.graded30) * 100) : null;
 
   return (
@@ -56,7 +56,7 @@ export default async function Dashboard() {
         <div className="alert warn">
           คลังข้อสอบยังมีไม่พอสำหรับการสุ่ม:{' '}
           {thinBanks.map((b, i) => (
-            <span key={b.id}>{i > 0 && ', '}<Link href={`/admin/exams/${b.id}`}>{b.milestone_day} วัน</Link> (ปรนัย {b.mc}/{b.mc_count}, อัตนัย {b.es}/{b.essay_count})</span>
+            <span key={b.id}>{i > 0 && ', '}<Link href={`/admin/exams/${b.id}`}>{b.milestone_day === 1 ? 'วันแรก' : `${b.milestone_day} วัน`}{b.department ? ` (${b.department})` : ''}</Link> (ปรนัย {b.mc}/{b.mc_count}, อัตนัย {b.es}/{b.essay_count})</span>
           ))}
           <div className="small" style={{ marginTop: 4 }}>แนะนำให้คลังมีข้อสอบมากกว่าจำนวนที่สุ่มอย่างน้อย 3–5 เท่า เพื่อให้แต่ละคนได้ชุดไม่ซ้ำกัน</div>
         </div>
@@ -113,7 +113,7 @@ export default async function Dashboard() {
           {banks.map((b) => (
             <tr key={b.id}>
               <td className="nowrap"><b>{b.milestone_day} {b.count_mode === 'work' ? 'วันทำงาน' : 'วัน'}</b></td>
-              <td><Link href={`/admin/exams/${b.id}`}>{b.title}</Link></td>
+              <td><Link href={`/admin/exams/${b.id}`}>{b.title}</Link>{b.department && b.mc + b.es === 0 && <span className="muted small"> · ยังว่าง ใช้ชุดกลาง</span>}</td>
               <td className="right" style={{ color: b.mc < b.mc_count ? 'var(--bad)' : undefined }}>{b.mc} / {b.mc_count}</td>
               <td className="right" style={{ color: b.es < b.essay_count ? 'var(--bad)' : undefined }}>{b.es} / {b.essay_count}</td>
               <td>{!b.active && <span className="pill">ปิดใช้งาน</span>}</td>

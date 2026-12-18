@@ -32,7 +32,7 @@ export default async function AssignmentsPage({ searchParams }) {
       ORDER BY a.created_at DESC LIMIT 300`,
     params
   );
-  const milestones = await q('SELECT milestone_day FROM exams ORDER BY milestone_day');
+  const milestones = await q('SELECT DISTINCT milestone_day FROM exams ORDER BY milestone_day');
   const today = bkkToday();
   const qs = (o) => '?' + new URLSearchParams(Object.fromEntries(Object.entries({ f, m: m || '', s, ...o }).filter(([, v]) => v))).toString();
 

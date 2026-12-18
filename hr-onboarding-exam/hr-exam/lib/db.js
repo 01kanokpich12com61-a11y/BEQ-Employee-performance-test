@@ -28,38 +28,37 @@ function ensureSchema() {
       const s = sql();
       const v = await s.query("SELECT value FROM settings WHERE key='schema_v'").catch(() => []);
       const ver = Number(v[0]?.value || 0);
-      if (ver >= 4) return;
+      if (ver >= 5) return;
+      if (ver < 3) {
+        await s.query('CREATE TABLE IF NOT EXISTS holidays (d DATE PRIMARY KEY, name TEXT NOT NULL)');
+        await s.query("ALTER TABLE exams ADD COLUMN IF NOT EXISTS count_mode TEXT NOT NULL DEFAULT 'calendar'");
+        await s.query('ALTER TABLE exams ADD COLUMN IF NOT EXISTS auto_send BOOLEAN NOT NULL DEFAULT true');
+        // Day-1 exam: done on the first day at work; HR sends it by hand at orientation.
+        await s.query(
+          `INSERT INTO exams (milestone_day, title, description, mc_count, essay_count, pass_percent, due_days, send_before_days, due_before_days, count_mode, auto_send)
+           SELECT 1, 'แบบทดสอบวันแรก: ปฐมนิเทศ', 'ทดสอบความเข้าใจหลังปฐมนิเทศวันแรก', 10, 1, 70, 0, 0, 0, 'calendar', false
+            WHERE NOT EXISTS (SELECT 1 FROM exams WHERE milestone_day=1)`
+        );
+        const n = await s.query('SELECT count(*)::int n FROM holidays');
+        if (!n[0].n) {
+          await s.query(
+            'INSERT INTO holidays (d, name) SELECT * FROM unnest($1::date[], $2::text[]) ON CONFLICT DO NOTHING',
+            [HOLIDAYS.map((h) => h[0]), HOLIDAYS.map((h) => h[1])]
+          );
+        }
+      }
       if (ver === 3) {
         // v4: the trial-data feature was removed; clear anything it created (DEMO employees, [ตัวอย่าง] questions).
         await s.query("DELETE FROM assignments WHERE employee_id IN (SELECT id FROM employees WHERE emp_code IN ('DEMO01','DEMO02'))");
         await s.query("DELETE FROM employees WHERE emp_code IN ('DEMO01','DEMO02')");
         await s.query("UPDATE questions SET active=false WHERE body LIKE '[ตัวอย่าง] %' AND id IN (SELECT question_id FROM answers)");
         await s.query("DELETE FROM questions WHERE body LIKE '[ตัวอย่าง] %' AND id NOT IN (SELECT question_id FROM answers)");
-        await s.query("UPDATE settings SET value='4' WHERE key='schema_v'");
-        return;
       }
-      await s.query('CREATE TABLE IF NOT EXISTS holidays (d DATE PRIMARY KEY, name TEXT NOT NULL)');
-      const added = await s.query(
-        "SELECT 1 FROM information_schema.columns WHERE table_name='exams' AND column_name='count_mode'"
-      );
-      if (!added.length) {
-        await s.query("ALTER TABLE exams ADD COLUMN count_mode TEXT NOT NULL DEFAULT 'calendar'");
-      }
-      await s.query('ALTER TABLE exams ADD COLUMN IF NOT EXISTS auto_send BOOLEAN NOT NULL DEFAULT true');
-      // Day-1 exam: done on the first day at work; HR sends it by hand at orientation.
-      await s.query(
-        `INSERT INTO exams (milestone_day, title, description, mc_count, essay_count, pass_percent, due_days, send_before_days, due_before_days, count_mode, auto_send)
-         VALUES (1, 'แบบทดสอบวันแรก: ปฐมนิเทศ', 'ทดสอบความเข้าใจหลังปฐมนิเทศวันแรก', 10, 1, 70, 0, 0, 0, 'calendar', false)
-         ON CONFLICT (milestone_day) DO NOTHING`
-      );
-      const n = await s.query('SELECT count(*)::int n FROM holidays');
-      if (!n[0].n) {
-        await s.query(
-          'INSERT INTO holidays (d, name) SELECT * FROM unnest($1::date[], $2::text[]) ON CONFLICT DO NOTHING',
-          [HOLIDAYS.map((h) => h[0]), HOLIDAYS.map((h) => h[1])]
-        );
-      }
-      await s.query("INSERT INTO settings(key,value) VALUES('schema_v','4') ON CONFLICT(key) DO UPDATE SET value='4'");
+      // v5: exam sets per department. department NULL = the shared set used by every department without its own.
+      await s.query('ALTER TABLE exams ADD COLUMN IF NOT EXISTS department TEXT');
+      await s.query('ALTER TABLE exams DROP CONSTRAINT IF EXISTS exams_milestone_day_key');
+      await s.query("CREATE UNIQUE INDEX IF NOT EXISTS exams_dept_milestone ON exams ((COALESCE(department, '')), milestone_day)");
+      await s.query("INSERT INTO settings(key,value) VALUES('schema_v','5') ON CONFLICT(key) DO UPDATE SET value='5'");
     })().catch((e) => { _schema = null; throw e; });
   }
   return _schema;

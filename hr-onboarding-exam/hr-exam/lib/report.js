@@ -22,20 +22,23 @@ export function checkSig(date, milestone, sig) {
 
 /** Everyone whose milestone `milestone` falls on `date`, with their result for that exam. */
 export async function buildReport(date, milestone, plans = null) {
-  const exam = await one('SELECT id, title, pass_percent, milestone_day FROM exams WHERE milestone_day=$1', [milestone]);
-  if (!exam) return null;
+  milestone = Number(milestone);
   const P = plans || (await loadPlans({ activeOnly: false }));
-  const ids = P.rows.filter((r) => r.x.id === exam.id && r.plan.report === date).map((r) => r.e.id);
+  const mine = P.rows.filter((r) => r.x.milestone_day === milestone && r.plan.report === date);
+  const exam = mine[0]?.x || (await one('SELECT id, title, pass_percent, milestone_day FROM exams WHERE milestone_day=$1 ORDER BY department NULLS FIRST LIMIT 1', [milestone]));
+  if (!exam) return null;
+  const ids = mine.map((r) => r.e.id);
+  const sets = new Set(mine.map((r) => r.x.id));
   const rows = ids.length ? await q(
     `SELECT e.id, e.emp_code, e.full_name, e.department, e.position, e.start_date::text start_date,
             a.id AS assignment_id, a.status, a.mc_score, a.mc_max, a.essay_score, a.essay_max, a.total_score, a.max_score,
             a.passed, a.grader_note, a.submitted_at, a.due_date::text due,
             ((a.submitted_at AT TIME ZONE 'Asia/Bangkok')::date > a.due_date) AS late
        FROM employees e
-       LEFT JOIN assignments a ON a.employee_id=e.id AND a.exam_id=$2
+       LEFT JOIN LATERAL (SELECT * FROM assignments z WHERE z.employee_id=e.id AND z.milestone_day=$2 ORDER BY z.id DESC LIMIT 1) a ON true
       WHERE e.id = ANY($1::int[])
       ORDER BY e.department NULLS LAST, e.full_name`,
-    [ids, exam.id]
+    [ids, milestone]
   ) : [];
   const people = rows.map((r) => {
     let state = 'missing';
@@ -47,7 +50,7 @@ export async function buildReport(date, milestone, plans = null) {
   });
   const count = (s) => people.filter((p) => p.state === s).length;
   return {
-    date, milestone, title: exam.title, passPercent: exam.pass_percent, people,
+    date, milestone, title: sets.size > 1 ? `แบบทดสอบ ${milestone === 1 ? 'วันแรก' : `${milestone} วัน`} (แยกตามแผนก)` : exam.title, passPercent: exam.pass_percent, people,
     totals: { all: people.length, passed: count('passed'), failed: count('failed'), grading: count('grading'), notSubmitted: count('not_submitted') + count('missing') },
   };
 }
@@ -108,10 +111,11 @@ export async function sendDueExecReports() {
   if (!lineConfigured()) return 0;
   const today = bkkToday();
   const plans = await loadPlans({ activeOnly: false });
-  const exams = plans.exams;
+  const milestones = [...new Set(plans.exams.map((x) => x.milestone_day))];
   const hr = await q("SELECT line_user_id FROM hr_recipients WHERE role='hr'");
   let n = 0;
-  for (const x of exams) {
+  for (const m of milestones) {
+    const x = { milestone_day: m };
     const already = await one("SELECT 1 FROM notification_log WHERE kind='hr_report' AND detail LIKE $1 LIMIT 1", [`${today} ด่าน ${x.milestone_day} %`]);
     if (already) continue;
     const rep = await buildReport(today, x.milestone_day, plans);
@@ -133,8 +137,9 @@ export async function warnHRBeforeReport() {
   const done = await one("SELECT 1 FROM notification_log WHERE kind='hr_prereport' AND detail LIKE $1 LIMIT 1", [`${target}%`]);
   if (done) return 0;
   const parts = [];
-  for (const x of plans.exams) {
-    const rep = await buildReport(target, x.milestone_day, plans);
+  for (const m of [...new Set(plans.exams.map((x) => x.milestone_day))]) {
+    const x = { milestone_day: m };
+    const rep = await buildReport(target, m, plans);
     if (!rep || !rep.people.length) continue;
     const t = rep.totals;
     if (t.grading || t.notSubmitted) {

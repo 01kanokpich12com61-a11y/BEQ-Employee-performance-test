@@ -805,3 +805,49 @@ body { font-family: var(--text); font-weight: 400; letter-spacing: 0; }
 .sc { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 520px; }
 .sc-i { justify-content: center; }
 @media (max-width: 900px) { .sc { gap: 8px; } .sc-i { padding: 9px 6px; } .sc-i b { font-size: 15px; } .sc-i span { font-size: 12px; } }
+/* exam bank grouped by department */
+.exam-group { margin-bottom: 26px; }
+.exam-group-h { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 17px; margin: 0 0 12px; }
+.exam-group-h .spacer { flex: 1; }
+.exam-card { color: inherit; text-decoration: none; margin-bottom: 0; }
+.exam-day { font-size: 26px; font-weight: 600; color: var(--brand); }
+.exam-day small { font-size: 14px; }
+.dchips { display: flex; gap: 6px; flex-wrap: wrap; margin: -4px 0 12px; }
+.dchip { border: 0; background: var(--brand-soft, #e8f3ed); color: var(--brand); border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+.dchip:hover { background: #d5ecdf; }
+.dept-tag { display: inline-block; font-size: 12px; font-weight: 500; padding: 2px 9px; border-radius: 999px; background: var(--brand-soft, #e8f3ed); color: var(--brand); vertical-align: middle; }
+/* PDF import */
+.seg { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--bg); margin-bottom: 14px; }
+.seg button { border: 0; background: transparent; font: inherit; font-size: 14px; padding: 7px 16px; border-radius: 999px; cursor: pointer; color: var(--muted); }
+.seg button.on { background: #fff; color: var(--ink); font-weight: 500; box-shadow: 0 4px 12px -8px rgba(10,42,30,.4); }
+.drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; min-height: 170px; border-radius: 20px; background: var(--bg); cursor: pointer; padding: 24px; position: relative; transition: background .15s; }
+.drop:hover { background: #e9f3ec; }
+.drop.busy { cursor: progress; opacity: .8; }
+.drop b { font-size: 17px; font-weight: 500; color: var(--brand); }
+.drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.paste { width: 100%; font: inherit; font-size: 14px; border: 0; border-radius: 16px; background: var(--bg); padding: 14px; resize: vertical; }
+.pi-sum { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; font-size: 14px; margin-bottom: 12px; }
+.pi-miss { border: 0; font: inherit; font-size: 13px; font-weight: 500; background: #fff4e0; color: #9a5b00; padding: 6px 12px; border-radius: 999px; cursor: pointer; }
+.pi-ok { font-size: 13px; font-weight: 500; background: var(--ok-soft); color: var(--ok); padding: 6px 12px; border-radius: 999px; }
+.pi-list { display: grid; gap: 10px; max-height: 58vh; overflow-y: auto; padding: 2px; }
+.pi-q { background: var(--bg); border-radius: 16px; padding: 14px; display: grid; gap: 8px; scroll-margin: 20px; }
+.pi-q.need { box-shadow: inset 0 0 0 2px #f3c77a; }
+.pi-q.off { opacity: .5; }
+.pi-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pi-head .spacer { flex: 1; }
+.pi-head select, .pi-pts input { font: inherit; font-size: 13px; border: 0; border-radius: 10px; padding: 5px 8px; background: #fff; }
+.pi-pts input { width: 64px; margin-left: 4px; }
+.pi-q textarea, .pi-guide { width: 100%; font: inherit; font-size: 14px; border: 0; border-radius: 12px; padding: 9px 12px; background: #fff; resize: vertical; }
+.pi-choices { display: grid; gap: 6px; }
+.pi-c { display: flex; align-items: center; gap: 8px; background: #fff; border-radius: 12px; padding: 4px 10px; cursor: pointer; }
+.pi-c.on { box-shadow: inset 0 0 0 2px var(--brand); background: #f0f8f3; }
+.pi-c input[type=radio] { width: 18px; height: 18px; accent-color: var(--brand); flex: none; }
+.pi-c .pi-l { font-weight: 600; width: 16px; color: var(--muted); }
+.pi-c input:not([type=radio]) { flex: 1; font: inherit; font-size: 14px; border: 0; padding: 6px 0; background: transparent; min-width: 0; }
+.pi-hint { color: #9a5b00; }
+.pi-head select { width: auto; min-height: 0; }
+.pi-head label { display: inline-flex; align-items: center; gap: 4px; margin: 0; width: auto; }
+.pi-pts input { width: 64px !important; min-height: 0; }
+.pi-head input[type=checkbox] { width: auto; min-height: 0; }
+.pi-q textarea { min-height: 0; }
+.pi-choices > .btn { justify-self: start; }

@@ -8,7 +8,9 @@ import Journey from '@/components/Journey';
 
 const EMPTY = { emp_code: '', full_name: '', department: '', position: '', phone: '', email: '', start_date: '' };
 
-export default function EmployeesClient({ employees, exams }) {
+const deptKey = (d) => String(d || '').trim().toLowerCase().replace(/^(แผนก|ฝ่าย)\s*/, '').replace(/\s+/g, '');
+
+export default function EmployeesClient({ employees, exams, departments = [] }) {
   const router = useRouter();
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('active');
@@ -84,7 +86,7 @@ export default function EmployeesClient({ employees, exams }) {
         </p>
       </div>
 
-      {edit && <EmployeeForm emp={edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); router.refresh(); }} />}
+      {edit && <EmployeeForm emp={edit} departments={departments} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); router.refresh(); }} />}
 
       {importing && (
         <Modal title="นำเข้าพนักงานจาก Excel / CSV" onClose={() => setImporting(false)}>
@@ -118,7 +120,7 @@ export default function EmployeesClient({ employees, exams }) {
   );
 }
 
-function EmployeeForm({ emp, onClose, onSaved }) {
+function EmployeeForm({ emp, departments = [], onClose, onSaved }) {
   const [f, setF] = useState(emp);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -139,7 +141,8 @@ function EmployeeForm({ emp, onClose, onSaved }) {
         </div>
         <label className="f"><span>ชื่อ-นามสกุล *</span><input type="text" value={f.full_name} onChange={set('full_name')} required /></label>
         <div className="grid g2">
-          <label className="f"><span>แผนก</span><input type="text" value={f.department || ''} onChange={set('department')} /></label>
+          <label className="f"><span>แผนก <span className="muted small">(ใช้เลือกชุดข้อสอบ)</span></span><input type="text" list="emp-depts" value={f.department || ''} onChange={set('department')} />
+            <datalist id="emp-depts">{departments.map((d) => <option key={d} value={d} />)}</datalist></label>
           <label className="f"><span>ตำแหน่ง</span><input type="text" value={f.position || ''} onChange={set('position')} /></label>
           <label className="f"><span>เบอร์โทร</span><input type="text" value={f.phone || ''} onChange={set('phone')} /></label>
           <label className="f"><span>อีเมล</span><input type="email" value={f.email || ''} onChange={set('email')} /></label>
@@ -168,7 +171,12 @@ function EmployeeForm({ emp, onClose, onSaved }) {
 
 function AssignForm({ emp, exams, onClose }) {
   const router = useRouter();
-  const available = exams.filter((x) => !emp.asg[x.id]);
+  // Their department's sets and the shared sets, minus milestones they already have.
+  const k = deptKey(emp.department);
+  const given = new Set(exams.filter((x) => emp.asg[x.id]).map((x) => x.milestone_day));
+  const available = exams
+    .filter((x) => !given.has(x.milestone_day) && (!x.department || deptKey(x.department) === k))
+    .sort((a, b) => a.milestone_day - b.milestone_day || (a.department ? -1 : 1));
   const [examId, setExamId] = useState(available[0]?.id || '');
   const [send, setSend] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -179,7 +187,7 @@ function AssignForm({ emp, exams, onClose }) {
         <p className="muted small">ปกติระบบส่งให้อัตโนมัติตามอายุงาน ใช้เมนูนี้เมื่อต้องการส่งก่อนกำหนดหรือส่งย้อนหลัง</p>
         <label className="f"><span>แบบทดสอบ</span>
           <select value={examId} onChange={(e) => setExamId(e.target.value)}>
-            {available.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
+            {available.map((x) => <option key={x.id} value={x.id}>{x.title}{x.department ? '' : ' · ชุดกลาง'}</option>)}
           </select>
         </label>
         <label className="row small"><input type="checkbox" checked={send} onChange={(e) => setSend(e.target.checked)} /> ส่งลิงก์ทาง LINE ทันที {!emp.linked && <span className="pill warn">พนักงานยังไม่ผูก LINE</span>}</label>

@@ -1,7 +1,7 @@
 import { ok, bad, body } from '@/lib/http';
 import { q, one } from '@/lib/db';
 import { thDate } from '@/lib/util';
-import { getCalendar, stopStateByDate, daysBetween } from '@/lib/schedule';
+import { getCalendar, stopStateByDate, daysBetween, examsForEmployee, ACTIVE_EXAMS_SQL } from '@/lib/schedule';
 import { bkkToday } from '@/lib/util';
 
 // Employee self-service: look up your own exams with employee code + personal 6-digit code.
@@ -11,7 +11,7 @@ export async function POST(req) {
   const pin = String(b.code || '').replace(/\D/g, '');
   if (!code || pin.length !== 6) return bad('กรอกรหัสพนักงานและรหัสส่วนตัว 6 หลักให้ครบ');
   const e = await one(
-    `SELECT id, full_name, emp_code, start_date::text AS sd
+    `SELECT id, full_name, emp_code, department, start_date::text AS sd
        FROM employees WHERE lower(emp_code)=lower($1) AND link_code=$2 AND active`,
     [code, pin]
   );
@@ -19,12 +19,13 @@ export async function POST(req) {
     await new Promise((r) => setTimeout(r, 700));
     return bad('รหัสพนักงานหรือรหัสส่วนตัวไม่ตรงกัน ตรวจสอบอีกครั้ง หรือสอบถามฝ่าย HR', 401);
   }
-  const [cal, exams, asg] = await Promise.all([
+  const [cal, allExams, asg] = await Promise.all([
     getCalendar(),
-    q('SELECT * FROM exams WHERE active ORDER BY milestone_day'),
+    q(ACTIVE_EXAMS_SQL),
     q(`SELECT a.exam_id, a.status, a.passed, a.token, a.due_date::text due, a.total_score, a.max_score, x.title, x.milestone_day
          FROM assignments a JOIN exams x ON x.id=a.exam_id WHERE a.employee_id=$1 ORDER BY x.milestone_day`, [e.id]),
   ]);
+  const exams = examsForEmployee(allExams, e.department, asg);
   const todayIso = bkkToday();
   const diff = daysBetween(e.sd, todayIso);
   const today = diff < 0 ? diff : diff + 1; // first day at work = day 1; negative = days before starting

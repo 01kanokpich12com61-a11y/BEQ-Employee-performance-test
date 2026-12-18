@@ -1,7 +1,7 @@
 import { loadByToken } from '@/lib/exam';
 import { getSetting, q } from '@/lib/db';
 import { thDate, thDateTime, bkkToday } from '@/lib/util';
-import { getCalendar, stopStateByDate, daysBetween } from '@/lib/schedule';
+import { getCalendar, stopStateByDate, daysBetween, examsForEmployee, ACTIVE_EXAMS_SQL } from '@/lib/schedule';
 import ExamClient from './ExamClient';
 
 export const dynamic = 'force-dynamic';
@@ -35,14 +35,15 @@ export default async function ExamPage({ params }) {
     );
   }
 
-  const [company, exams, mine, emp, cal] = await Promise.all([
+  const [company, allExams, mine, emp, cal] = await Promise.all([
     getSetting('company_name', ''),
-    q('SELECT * FROM exams WHERE active ORDER BY milestone_day'),
-    q('SELECT exam_id, status, passed FROM assignments WHERE employee_id=$1', [a.employee_id]),
-    q('SELECT start_date::text AS sd FROM employees WHERE id=$1', [a.employee_id]),
+    q(ACTIVE_EXAMS_SQL),
+    q('SELECT exam_id, milestone_day, status, passed FROM assignments WHERE employee_id=$1', [a.employee_id]),
+    q('SELECT start_date::text AS sd, department FROM employees WHERE id=$1', [a.employee_id]),
     getCalendar(),
   ]);
   const sd = emp[0].sd;
+  const exams = examsForEmployee(allExams, emp[0].department, mine);
   const todayIso = bkkToday();
   const diff = daysBetween(sd, todayIso);
   const today = diff < 0 ? diff : diff + 1;

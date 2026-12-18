@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { api, Modal, ImportBox, ActionButton } from '@/components/ui';
+import PdfImport from './PdfImport';
 
 const TH = ['ก', 'ข', 'ค', 'ง', 'จ', 'ฉ'];
 
@@ -13,6 +14,7 @@ export default function ExamClient({ exam, questions, holidays = [] }) {
   const [edit, setEdit] = useState(null);
   const [settings, setSettings] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [pdf, setPdf] = useState(false);
   const [search, setSearch] = useState('');
 
   const active = questions.filter((x) => x.active);
@@ -28,9 +30,11 @@ export default function ExamClient({ exam, questions, holidays = [] }) {
         <div>
           <div className="small"><Link href="/admin/exams">← คลังข้อสอบ</Link></div>
           <h1>{exam.title}</h1>
+          <div style={{ marginTop: 4 }}><span className="dept-tag">{exam.department ? `แผนก ${exam.department}` : 'ชุดกลาง · ทุกแผนก'}</span></div>
         </div>
         <div className="spacer" />
         <button className="btn ghost" onClick={() => setSettings(true)}>ตั้งค่าชุดสอบ</button>
+        <button className="btn ghost" onClick={() => setPdf(true)}>นำเข้าจาก PDF</button>
         <button className="btn ghost" onClick={() => setImporting(true)}>นำเข้าจาก Excel</button>
         <button className="btn" onClick={() => setEdit({ qtype: 'mc', body: '', choices: ['', '', '', ''], correct_index: 0, points: 1, guideline: '' })}>+ เพิ่มข้อสอบ</button>
       </div>
@@ -80,6 +84,7 @@ export default function ExamClient({ exam, questions, holidays = [] }) {
 
       {edit && <QuestionForm q={edit} examId={exam.id} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); router.refresh(); }} />}
       {settings && <SettingsForm exam={exam} holidays={holidays} onClose={() => setSettings(false)} onSaved={() => { setSettings(false); router.refresh(); }} />}
+      {pdf && <PdfImport exam={exam} onClose={() => setPdf(false)} />}
       {importing && (
         <Modal title="นำเข้าข้อสอบจาก Excel / CSV" onClose={() => setImporting(false)} wide>
           <ImportBox
