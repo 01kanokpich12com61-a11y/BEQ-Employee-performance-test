@@ -89,14 +89,19 @@ export default function PdfImport({ exam, exams, onClose }) {
   const jump = (key) => listRef.current?.querySelector(`[data-k="${key}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 
   const save = async () => {
-    if (missing.length) { jump(missing[0].key); return; }
     if (bad.length) { jump(bad[0].key); return; }
+    if (missing.length && !confirm(`บันทึกโดยยังไม่เลือกเฉลย ${missing.length} ข้อ?\n\nข้อที่ยังไม่มีเฉลยจะเก็บไว้ในคลังเป็น "รอเฉลย" และจะยังไม่ถูกสุ่มให้พนักงาน จนกว่าจะกดเลือกเฉลยในหน้าคลังข้อสอบ`)) return;
     setBusy(true); setErr('');
     try {
       const rows = kept.map((x) => x.qtype === 'mc'
-        ? { qtype: 'mc', body: x.body.trim(), choices: x.choices.map((c) => c.trim()).filter(Boolean), correct_index: x.correct_index, points: Number(x.points) || 1 }
+        ? (() => {
+            // Keep the answer pointing at the same choice after empty choices are dropped.
+            const ci = x.correct_index ?? null;
+            const before = ci === null ? 0 : x.choices.slice(0, ci).filter((c) => !c.trim()).length;
+            return { qtype: 'mc', body: x.body.trim(), choices: x.choices.map((c) => c.trim()).filter(Boolean), correct_index: ci === null ? null : ci - before, points: Number(x.points) || 1 };
+          })()
         : { qtype: 'essay', body: x.body.trim(), points: Number(x.points) || 5, guideline: x.guideline || '' });
-      const r = await api('/api/admin/questions/import', 'POST', { exam_id: targetExam.id, rows });
+      const r = await api('/api/admin/questions/import', 'POST', { exam_id: targetExam.id, rows, allow_no_answer: true });
       setResult(r); setStep('done'); router.refresh();
     } catch (e) { setErr(e.message); }
     setBusy(false);
@@ -147,7 +152,7 @@ export default function PdfImport({ exam, exams, onClose }) {
           <div className="pi-sum">
             <span>พบ <b>{items.length}</b> ข้อ{new Set(items.map((x) => x.src)).size > 1 ? ` จาก ${new Set(items.map((x) => x.src)).size} ไฟล์` : ''} · จะนำเข้า ปรนัย <b>{stats.mc}</b> · อัตนัย <b>{stats.es}</b></span>
             {missing.length > 0
-              ? <button type="button" className="pi-miss" onClick={() => jump(missing[0].key)}>ยังไม่เลือกเฉลย {missing.length} ข้อ →</button>
+              ? <button type="button" className="pi-miss" onClick={() => jump(missing[0].key)}>ยังไม่เลือกเฉลย {missing.length} ข้อ (เลือกทีหลังได้) →</button>
               : <span className="pi-ok">เลือกเฉลยครบแล้ว</span>}
           </div>
           <div className="pi-list" ref={listRef}>
@@ -178,7 +183,7 @@ export default function PdfImport({ exam, exams, onClose }) {
                         </label>
                       ))}
                       {x.keep && x.choices.length < 6 && <button type="button" className="btn ghost sm" onClick={() => upd(x.key, { choices: [...x.choices, ''] })}>+ ตัวเลือก</button>}
-                      {noAns && <div className="small pi-hint">แตะวงกลมหน้าตัวเลือกที่ถูก เพื่อกำหนดเฉลย</div>}
+                      {noAns && <div className="small pi-hint">แตะวงกลมหน้าตัวเลือกที่ถูก หรือเว้นไว้แล้วเลือกเฉลยทีหลังในหน้าคลังข้อสอบ</div>}
                     </div>
                   ) : (
                     <input className="pi-guide" placeholder="แนวคำตอบ (ไม่บังคับ) ช่วย HR ตอนตรวจ" value={x.guideline || ''} onChange={(e) => upd(x.key, { guideline: e.target.value })} disabled={!x.keep} />
@@ -192,7 +197,7 @@ export default function PdfImport({ exam, exams, onClose }) {
           <div className="actions">
             <button type="button" className="btn ghost" onClick={() => { setStep('pick'); setItems([]); setErr(''); }}>เลือกไฟล์ใหม่</button>
             <button type="button" className="btn" disabled={busy || !kept.length} onClick={save}>
-              {busy ? 'กำลังบันทึก…' : missing.length ? `เลือกเฉลยให้ครบก่อน (${missing.length})` : `บันทึก ${kept.length} ข้อเข้าคลัง`}
+              {busy ? 'กำลังบันทึก…' : missing.length ? `บันทึก ${kept.length} ข้อ · เลือกเฉลยทีหลัง ${missing.length} ข้อ` : `บันทึก ${kept.length} ข้อเข้าคลัง`}
             </button>
           </div>
         </>
@@ -201,6 +206,7 @@ export default function PdfImport({ exam, exams, onClose }) {
       {step === 'done' && result && (
         <>
           <div className="alert ok">นำเข้าข้อสอบ {result.created} ข้อ เข้าคลัง “{targetExam.title}” แล้ว</div>
+          {result.pending > 0 && <div className="alert warn small">มี {result.pending} ข้อที่ยังไม่มีเฉลย (ขึ้นป้าย “รอเฉลย”) เข้าไปที่ชุดข้อสอบนี้ เลือกแท็บ <b>รอเฉลย</b> แล้วแตะตัวเลือกที่ถูกได้เลย ข้อเหล่านี้จะยังไม่ถูกสุ่มให้พนักงานจนกว่าจะเลือกเฉลย</div>}
           {result.errors?.length > 0 && <div className="alert warn small">{result.errors.slice(0, 10).join(' · ')}</div>}
           <div className="actions"><button type="button" className="btn" onClick={onClose}>เสร็จแล้ว</button></div>
         </>

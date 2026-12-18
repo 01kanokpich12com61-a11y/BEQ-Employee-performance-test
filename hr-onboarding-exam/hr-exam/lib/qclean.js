@@ -46,7 +46,8 @@ function cleanRich(src, type, body, points) {
 const LETTERS = { a: 0, b: 1, c: 2, d: 3, e: 4, f: 5, 'ก': 0, 'ข': 1, 'ค': 2, 'ง': 3, 'จ': 4, 'ฉ': 5 };
 
 /** Validate one question. Accepts API shape or import row (Thai/English headers). */
-export function cleanQuestion(src) {
+/** opts.allowNoAnswer: keep a multiple-choice question without an answer ("รอเฉลย"); it is not drawn until HR sets one. */
+export function cleanQuestion(src, opts = {}) {
   const get = (...keys) => {
     for (const k of keys) if (src[k] !== undefined && src[k] !== null && String(src[k]).trim() !== '') return src[k];
     return null;
@@ -97,7 +98,10 @@ export function cleanQuestion(src) {
   let ci = src.correct_index;
   if (ci === undefined || ci === null || ci === '') {
     const ans = get('answer', 'คำตอบ', 'เฉลย', 'correct');
-    if (ans === null) return { error: 'ไม่มีเฉลย' };
+    if (ans === null || String(ans).trim() === '') {
+      if (opts.allowNoAnswer) return { data: { qtype: 'mc', body: String(body).trim(), choices, correct_index: null, points, guideline: null, media: media ? { img: media } : null, extra: null } };
+      return { error: 'ไม่มีเฉลย' };
+    }
     const a = String(ans).trim().toLowerCase();
     if (a in LETTERS) ci = LETTERS[a];
     else if (/^\d+$/.test(a)) ci = Number(a) - 1;

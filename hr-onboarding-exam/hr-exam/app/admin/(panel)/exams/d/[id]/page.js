@@ -12,8 +12,9 @@ export default async function DeptPage({ params }) {
   if (!d) notFound();
   const [exams, emps] = await Promise.all([
     q(`SELECT x.id, x.title, x.milestone_day, x.active, x.auto_send, x.mc_count, x.essay_count, x.pass_percent, x.mode, x.format, x.exam_date::text exam_on,
-              count(qq.*) FILTER (WHERE qq.qtype IN ('mc','match','select') AND qq.active)::int mc,
+              count(qq.*) FILTER (WHERE qq.qtype IN ('mc','match','select') AND qq.active AND NOT (qq.qtype='mc' AND qq.correct_index IS NULL))::int mc,
               count(qq.*) FILTER (WHERE qq.qtype IN ('essay','draw') AND qq.active)::int es,
+              count(qq.*) FILTER (WHERE qq.active AND qq.qtype='mc' AND qq.correct_index IS NULL)::int pending,
               (SELECT count(*)::int FROM assignments a WHERE a.exam_id=x.id) given
          FROM exams x LEFT JOIN questions qq ON qq.exam_id=x.id
         WHERE x.department=$1 GROUP BY x.id ORDER BY x.milestone_day`, [d.name]),

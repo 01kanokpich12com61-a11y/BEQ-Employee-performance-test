@@ -65,6 +65,7 @@ export default function QuestionForm({ q, examId, onClose, onSaved }) {
     e.preventDefault(); setBusy(true); setErr('');
     const payload = { exam_id: examId, qtype: f.qtype, body: f.body, points: f.points, guideline: f.guideline || '', media: f.img ? { img: f.img } : null };
     if (f.qtype === 'mc') {
+      if (f.correct_index === null || f.correct_index === undefined) { setErr('แตะวงกลมหน้าตัวเลือกที่ถูก เพื่อเลือกเฉลยก่อนบันทึก'); setBusy(false); return; }
       if (!filled(f.choices[f.correct_index] || { t: '' })) { setErr('ตัวเลือกที่เป็นเฉลยต้องไม่ว่าง'); setBusy(false); return; }
       const before = f.choices.slice(0, f.correct_index).filter((c) => !filled(c)).length;
       payload.choices = f.choices.filter(filled).map(out);

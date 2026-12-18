@@ -10,7 +10,7 @@ export default async function ExamsPage() {
     q('SELECT id, name FROM departments ORDER BY name'),
     q(`SELECT x.id, x.department, x.milestone_day, x.active, x.mc_count, x.essay_count,
               count(qq.*) FILTER (WHERE qq.active)::int n,
-              count(qq.*) FILTER (WHERE qq.qtype IN ('mc','match','select') AND qq.active)::int mc,
+              count(qq.*) FILTER (WHERE qq.qtype IN ('mc','match','select') AND qq.active AND NOT (qq.qtype='mc' AND qq.correct_index IS NULL))::int mc,
               count(qq.*) FILTER (WHERE qq.qtype IN ('essay','draw') AND qq.active)::int es
          FROM exams x LEFT JOIN questions qq ON qq.exam_id=x.id GROUP BY x.id`),
     q(`SELECT department FROM employees WHERE active`),

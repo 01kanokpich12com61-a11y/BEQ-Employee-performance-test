@@ -44,12 +44,22 @@ export default function ExamClient({ exam, dept, questions, holidays = [], roste
     } catch (e) { alert(e.message); setBusy(''); }
   };
 
-  const active = questions.filter((x) => x.active);
+  // Answers picked here for questions imported without one (saved straight away, shown at once).
+  const [setAns, setSetAns] = useState({});
+  const qs = questions.map((x) => (setAns[x.id] !== undefined ? { ...x, correct_index: setAns[x.id] } : x));
+  const isPending = (x) => x.qtype === 'mc' && (x.correct_index === null || x.correct_index === undefined);
+  const active = qs.filter((x) => x.active);
+  const pendingN = active.filter(isPending).length;
+  const pickAnswer = async (x, j) => {
+    setSetAns((m) => ({ ...m, [x.id]: j }));
+    try { await api(`/api/admin/questions/${x.id}`, 'PATCH', { correct_index: j }); }
+    catch (e) { setSetAns((m) => { const n = { ...m }; delete n[x.id]; return n; }); alert(e.message); }
+  };
   const auto = (x) => !!QTYPES[x.qtype]?.auto;
   const mc = active.filter(auto).length;
   const es = active.filter((x) => !auto(x)).length;
-  const shown = questions.filter((x) =>
-    (tab === 'all' ? x.active : tab === 'off' ? !x.active : x.active && (tab === 'mc' ? auto(x) : !auto(x))) &&
+  const shown = qs.filter((x) =>
+    (tab === 'all' ? x.active : tab === 'off' ? !x.active : tab === 'pending' ? x.active && (isPending(x) || setAns[x.id] !== undefined) : x.active && (tab === 'mc' ? auto(x) : !auto(x))) &&
     (!search || x.body.toLowerCase().includes(search.toLowerCase())));
 
   return (
@@ -67,6 +77,12 @@ export default function ExamClient({ exam, dept, questions, holidays = [], roste
         {exam.mode !== 'hr' && <button className="btn" onClick={() => setEdit({ qtype: 'mc', body: '', choices: ['', '', '', ''], correct_index: 0, points: 1, guideline: '' })}>+ เพิ่มข้อสอบ</button>}
       </div>
 
+      {exam.mode !== 'hr' && pendingN > 0 && tab !== 'pending' && (
+        <div className="alert warn small">
+          มีข้อสอบ <b>{pendingN} ข้อ</b> ที่ยังไม่มีเฉลย และจะยังไม่ถูกสุ่มให้พนักงาน{' '}
+          <a href="#" onClick={(e) => { e.preventDefault(); setTab('pending'); }}>เลือกเฉลยตอนนี้ →</a>
+        </div>
+      )}
       {exam.mode === 'hr' ? <HrResults exam={exam} roster={roster || []} /> : (<>
       <div className="grid g4" style={{ marginBottom: 16 }}>
         <div className="stat"><div className="n">{isPeriodic(exam.milestone_day) || exam.count_mode !== 'work' ? stageLabel(exam.milestone_day) : `${exam.milestone_day} วันทำงาน`}</div><div className="l">{exam.auto_send === false ? 'HR กดส่งเองจากหน้าพนักงาน ทำให้เสร็จในวันนั้น' : <>ส่งก่อนครบ {exam.send_before_days} {exam.count_mode === 'work' ? 'วันทำงาน' : 'วัน'}{exam.send_before_days === exam.due_before_days ? ' ทำให้เสร็จในวันนั้น' : `, ส่งคำตอบก่อนครบ ${exam.due_before_days} วัน`} และ HR รายงานผู้บริหารวันที่ครบ</>}</div></div>
@@ -81,7 +97,7 @@ export default function ExamClient({ exam, dept, questions, holidays = [], roste
 
       <div className="card">
         <div className="tabs">
-          {[['all', `ทั้งหมด (${active.length})`], ['mc', `ระบบตรวจ (${mc})`], ['essay', `HR ตรวจ (${es})`], ['off', `ปิดใช้งาน (${questions.length - active.length})`]].map(([k, l]) => (
+          {[['all', `ทั้งหมด (${active.length})`], ['mc', `ระบบตรวจ (${mc})`], ['essay', `HR ตรวจ (${es})`], ...(pendingN || tab === 'pending' ? [['pending', `รอเฉลย (${pendingN})`]] : []), ['off', `ปิดใช้งาน (${questions.length - active.length})`]].map(([k, l]) => (
             <a key={k} href="#" className={tab === k ? 'on' : ''} onClick={(e) => { e.preventDefault(); setTab(k); }}>{l}</a>
           ))}
           <div style={{ flex: 1 }} />
@@ -100,6 +116,7 @@ export default function ExamClient({ exam, dept, questions, holidays = [], roste
               <input type="checkbox" className="qsel" checked={sel.has(x.id)} onChange={() => toggle(x.id)} aria-label={`เลือกข้อ ${i + 1}`} />
               <span className="muted small">#{i + 1}</span>
               <span className={`pill ${QTYPES[x.qtype]?.auto ? 'sent' : 'submitted'}`}>{QTYPES[x.qtype]?.label || x.qtype}</span>
+              {isPending(x) && <span className="pill warn">รอเฉลย</span>}
               <span className="small muted">{x.points} คะแนน</span>
               {x.answered > 0 && <span className="small muted">· ใช้สอบแล้ว {x.answered} ครั้ง{x.qtype === 'mc' && ` · ตอบถูก ${Math.round((x.correct / x.answered) * 100)}%`}</span>}
               <div style={{ flex: 1 }} />
@@ -110,7 +127,16 @@ export default function ExamClient({ exam, dept, questions, holidays = [], roste
             </div>
             <div style={{ whiteSpace: 'pre-wrap', fontWeight: 500 }}>{x.body}</div>
             {x.media?.img && <img className="q-thumb" src={x.media.img} alt="" />}
-            {x.qtype === 'mc' ? (
+            {x.qtype === 'mc' && (isPending(x) || (tab === 'pending' && setAns[x.id] !== undefined)) ? (
+              <div className="pend">
+                <div className="small pend-h">{isPending(x) ? '⚠ ยังไม่มีเฉลย แตะตัวเลือกที่ถูก (ข้อนี้ยังไม่ถูกสุ่มให้พนักงาน)' : '✓ บันทึกเฉลยแล้ว แตะตัวอื่นเพื่อเปลี่ยนได้'}</div>
+                {(x.choices || []).map((c, j) => (
+                  <button key={j} type="button" className={`pend-c ${x.correct_index === j ? 'on' : ''}`} onClick={() => pickAnswer(x, j)}>
+                    <b>{TH[j]}.</b> <Item v={c} className="q-mini" />{x.correct_index === j && <span className="pend-ok">✓ เฉลย</span>}
+                  </button>
+                ))}
+              </div>
+            ) : x.qtype === 'mc' ? (
               <ol type="1" style={{ listStyle: 'none', paddingLeft: 4 }}>
                 {(x.choices || []).map((c, j) => <li key={j} className={j === x.correct_index ? 'correct' : ''}>{TH[j]}. <Item v={c} className="q-mini" /> {j === x.correct_index && '✓'}</li>)}
               </ol>

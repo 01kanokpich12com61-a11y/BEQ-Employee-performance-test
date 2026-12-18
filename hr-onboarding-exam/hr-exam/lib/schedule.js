@@ -25,7 +25,7 @@ export function stopStateByDate(a, plan, today = bkkToday()) {
 export const MODE_UNIT = { work: 'วันทำงาน', calendar: 'วัน' };
 
 /** Active exams of every department, flagged with whether their bank has any active question. */
-export const ACTIVE_EXAMS_SQL = `SELECT x.*, to_char(x.exam_date, 'YYYY-MM-DD') AS exam_on, EXISTS (SELECT 1 FROM questions qq WHERE qq.exam_id=x.id AND qq.active) AS has_q
+export const ACTIVE_EXAMS_SQL = `SELECT x.*, to_char(x.exam_date, 'YYYY-MM-DD') AS exam_on, EXISTS (SELECT 1 FROM questions qq WHERE qq.exam_id=x.id AND qq.active AND NOT (qq.qtype='mc' AND qq.correct_index IS NULL)) AS has_q
   FROM exams x WHERE x.active ORDER BY x.milestone_day, x.department NULLS FIRST`;
 
 /** Department names are matched loosely: case, spaces and the word แผนก/ฝ่าย are ignored. */

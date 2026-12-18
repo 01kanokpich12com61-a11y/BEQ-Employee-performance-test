@@ -14,6 +14,7 @@ function StageCard({ x }) {
   else if (x.mode === 'hr') pill = <span className="pill sent">HR บันทึกผล</span>;
   else if (!total) pill = <span className="pill bad">ยังไม่มีข้อสอบ</span>;
   else if (short) pill = <span className="pill warn">ข้อยังน้อย</span>;
+  if (x.active && x.pending > 0) pill = <span className="pill warn">รอเฉลย {x.pending} ข้อ</span>;
   return (
     <Link href={`/admin/exams/${x.id}`} className="stage-card" style={{ opacity: x.active ? 1 : 0.55 }}>
       <div className="stage-top"><span className={`stage-day ${isQuarter(x.milestone_day) ? 'q' : ''}`}>{stageLabel(x.milestone_day)}</span>{pill}</div>

@@ -17,7 +17,8 @@ export async function createAssignment(employeeId, examId, dueDate = null) {
 
   const exam = await one('SELECT * FROM exams WHERE id=$1', [examId]);
   if (!exam) throw new Error('ไม่พบแบบทดสอบ');
-  const pool = await q('SELECT id, qtype, choices, extra FROM questions WHERE exam_id=$1 AND active', [examId]);
+  // Questions still waiting for an answer (imported without one) are never drawn.
+  const pool = await q("SELECT id, qtype, choices, extra FROM questions WHERE exam_id=$1 AND active AND NOT (qtype='mc' AND correct_index IS NULL)", [examId]);
   // "mc_count" draws from the auto-graded kinds, "essay_count" from the ones HR grades.
   const mcPool = pool.filter((p) => isAutoType(p.qtype));
   const esPool = pool.filter((p) => !isAutoType(p.qtype));

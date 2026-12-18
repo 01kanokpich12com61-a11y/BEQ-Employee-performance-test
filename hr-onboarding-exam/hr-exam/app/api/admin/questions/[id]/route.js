@@ -34,3 +34,16 @@ export async function DELETE(req, { params }) {
   await q('DELETE FROM questions WHERE id=$1', [id]);
   return ok();
 }
+
+/** Set (or change) the answer of a multiple-choice question — used for questions imported without one. */
+export async function PATCH(req, { params }) {
+  const g = await guard(); if (g) return g;
+  const { id } = await params;
+  const b = await body(req);
+  const x = await q('SELECT qtype, choices FROM questions WHERE id=$1', [id]);
+  if (!x.length) return bad('ไม่พบข้อสอบ');
+  const ci = Number(b.correct_index);
+  if (x[0].qtype !== 'mc' || !Number.isInteger(ci) || ci < 0 || ci >= (x[0].choices || []).length) return bad('เฉลยไม่ถูกต้อง');
+  await q('UPDATE questions SET correct_index=$2 WHERE id=$1', [id, ci]);
+  return ok({ id: Number(id), correct_index: ci });
+}

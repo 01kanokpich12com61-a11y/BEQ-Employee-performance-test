@@ -948,3 +948,10 @@ body { font-family: var(--text); font-weight: 400; letter-spacing: 0; }
 .xq-choices.imgs .qi-img { max-height: 150px; }
 @media (max-width: 560px) { .xq-choices.imgs { grid-template-columns: 1fr 1fr; gap: 8px; } .xq-choices.imgs .qi-img { max-height: 110px; } }
 .stage-day.q { font-size: 18px; white-space: nowrap; }
+/* questions waiting for an answer */
+.pend { display: grid; gap: 6px; margin-top: 8px; }
+.pend-h { color: #9a5b00; }
+.pend-c { display: flex; align-items: center; gap: 8px; text-align: left; border: 0; font: inherit; font-size: 14px; background: var(--bg); border-radius: 12px; padding: 9px 12px; cursor: pointer; transition: background .12s; }
+.pend-c:hover { background: #e6f1ea; }
+.pend-c.on { background: #e3f3ea; box-shadow: inset 0 0 0 2px var(--ok); }
+.pend-ok { margin-left: auto; color: var(--ok); font-weight: 600; font-size: 13px; }

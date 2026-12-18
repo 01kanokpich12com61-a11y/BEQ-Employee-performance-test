@@ -26,7 +26,7 @@ export default async function Dashboard() {
          FROM assignments a JOIN employees e ON e.id=a.employee_id JOIN exams x ON x.id=a.exam_id
         WHERE a.submitted_at IS NOT NULL ORDER BY a.submitted_at DESC LIMIT 10`),
     q(`SELECT x.id, x.title, x.milestone_day, x.department, x.count_mode, x.mode, x.exam_date::text exam_on, x.mc_count, x.essay_count, x.active,
-              count(qq.*) FILTER (WHERE qq.qtype IN ('mc','match','select') AND qq.active)::int mc,
+              count(qq.*) FILTER (WHERE qq.qtype IN ('mc','match','select') AND qq.active AND NOT (qq.qtype='mc' AND qq.correct_index IS NULL))::int mc,
               count(qq.*) FILTER (WHERE qq.qtype IN ('essay','draw') AND qq.active)::int es
          FROM exams x LEFT JOIN questions qq ON qq.exam_id=x.id GROUP BY x.id ORDER BY x.department NULLS FIRST, x.milestone_day`),
     one("SELECT created_at, ok, detail FROM notification_log WHERE kind='cron' ORDER BY created_at DESC LIMIT 1"),
