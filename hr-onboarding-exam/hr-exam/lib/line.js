@@ -73,25 +73,25 @@ export function examCard({ name, title, milestone, qCount, dueDate, url, reminde
     contents: {
       type: 'bubble',
       header: {
-        type: 'box', layout: 'vertical', backgroundColor: reminder ? '#B45309' : '#1E4FA3', paddingAll: '16px',
+        type: 'box', layout: 'vertical', backgroundColor: reminder ? '#6B4A1E' : '#1D4A2B', paddingAll: '16px',
         contents: [
-          { type: 'text', text: head, color: '#FFFFFF', size: 'sm', weight: 'bold', wrap: true },
-          { type: 'text', text: title, color: '#FFFFFF', size: 'md', weight: 'bold', wrap: true, margin: 'sm' },
+          { type: 'text', text: head, color: '#DBB34B', size: 'sm', weight: 'bold', wrap: true },
+          { type: 'text', text: title, color: '#FBF6E4', size: 'md', weight: 'bold', wrap: true, margin: 'sm' },
         ],
       },
       body: {
-        type: 'box', layout: 'vertical', spacing: 'sm',
+        type: 'box', layout: 'vertical', spacing: 'sm', backgroundColor: '#FBF8EE',
         contents: rows.map(([k, v]) => ({
           type: 'box', layout: 'baseline', spacing: 'sm',
           contents: [
-            { type: 'text', text: k, color: '#6B7280', size: 'sm', flex: 2 },
-            { type: 'text', text: String(v), size: 'sm', flex: 5, wrap: true, color: '#111827' },
+            { type: 'text', text: k, color: '#7A7A62', size: 'sm', flex: 2 },
+            { type: 'text', text: String(v), size: 'sm', flex: 5, wrap: true, color: '#15281B' },
           ],
         })),
       },
       footer: {
-        type: 'box', layout: 'vertical',
-        contents: [{ type: 'button', style: 'primary', color: '#1E4FA3', action: { type: 'uri', label: 'เริ่มทำแบบทดสอบ', uri: url } }],
+        type: 'box', layout: 'vertical', backgroundColor: '#FBF8EE',
+        contents: [{ type: 'button', style: 'primary', color: '#1D4A2B', action: { type: 'uri', label: 'เริ่มทำแบบทดสอบ', uri: url } }],
       },
     },
   };

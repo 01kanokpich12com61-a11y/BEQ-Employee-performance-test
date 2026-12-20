@@ -5,6 +5,19 @@ import { api, ActionButton, CopyButton } from '@/components/ui';
 
 const KIND = { hr_report: 'ส่งรายงานให้ HR', exec_report: 'ส่งรายงานผู้บริหาร', hr_prereport: 'เตือน HR ก่อนรายงาน', exam_link: 'ส่งลิงก์ข้อสอบ', reminder: 'เตือนใกล้ครบกำหนด', hr_alert: 'แจ้ง HR มีข้อสอบรอตรวจ', result: 'แจ้งผลสอบ', cron: 'รอบตรวจประจำวัน' };
 
+const MENU_BTNS = ['กำหนดการสอบ', 'รายละเอียดการสอบ', 'ผลการประเมิน', 'คู่มือการสอบ', 'ประกาศจาก HR', 'ติดต่อ HR'];
+/** What the bot answers each button with (sample data; the real reply uses the employee's own data). */
+function previewReply(i, ann, ct) {
+  return [
+    '📅 กำหนดการสอบของคุณสมหญิง\n\n✅ แบบทดสอบวันแรก · ส่งแล้ว\n✅ ด่าน 7 วัน · ส่งแล้ว\n👉 ด่าน 14 วัน · ทำได้แล้ว (ภายใน 27 ธ.ค.)\n• ด่าน 30 วัน · 12 ม.ค. 2570\n• ด่าน 60 วัน · 11 ก.พ. 2570\n• ด่าน 90 วัน · 13 มี.ค. 2570\n• ด่าน 119 วัน · 11 เม.ย. 2570',
+    '📝 แบบทดสอบที่ต้องทำ\n\n• แบบทดสอบ 14 วัน\n  20 ข้อ (ตอบทุกข้อ)\n  เวลา 30 นาที\n  ทำภายใน 27 ธ.ค. 2569\n  [ลิงก์แบบทดสอบ]',
+    '📊 ผลการประเมิน\n\n• แบบทดสอบวันแรก\n  ตรวจเรียบร้อยแล้ว\n• แบบทดสอบ 7 วัน\n  รอตรวจ\n\nฝ่าย HR จะแจ้งผลการประเมินให้ทราบ',
+    '📖 คู่มือการสอบ\n\n1) ระบบส่งลิงก์มาทาง LINE 1 วันก่อนครบแต่ละด่าน\n2) ทำให้เสร็จภายในวันที่ได้รับ\n3) ตอบทุกข้อ บางชุดจับเวลา\n4) เน็ตหลุด เปิดลิงก์เดิมทำต่อได้\n5) ส่งหลังกำหนดได้ แต่จะบันทึกว่าส่งช้า\n6) เขียนความเห็นถึง HR ได้หลังส่ง',
+    ann.trim() ? `📢 ประกาศจากฝ่าย HR\n\n${ann.trim()}` : 'ตอนนี้ยังไม่มีประกาศจากฝ่าย HR\n(พิมพ์ประกาศได้ในช่องด้านล่าง)',
+    `☎️ ติดต่อฝ่าย HR\n\n${ct.trim() || 'พิมพ์คำถามทิ้งไว้ในแชตนี้ได้เลย ฝ่าย HR จะติดต่อกลับ\n(ใส่ช่องทางติดต่อได้ในช่องด้านล่าง)'}`,
+  ][i];
+}
+
 export default function SettingsClient({ line, webhookUrl, hr: allRecipients, hrCode, execCode, grace, notifyResult, cronReady, logs, company, formNo, announcement, contact, richAt }) {
   const router = useRouter();
   const [wh, setWh] = useState(null);
@@ -18,6 +31,7 @@ export default function SettingsClient({ line, webhookUrl, hr: allRecipients, hr
   const [ct, setCt] = useState(contact || '');
   const [rm, setRm] = useState(null);
   const [rmBusy, setRmBusy] = useState(false);
+  const [pv, setPv] = useState(null);
 
   const setKey = async (key, value) => {
     try { await api('/api/admin/settings', 'POST', { action: 'set', key, value }); router.refresh(); } catch (e) { alert(e.message); }
@@ -80,8 +94,25 @@ export default function SettingsClient({ line, webhookUrl, hr: allRecipients, hr
       <div className="card rm-card">
         <h2>เมนู LINE OA</h2>
         <div className="rm-grid">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/line-richmenu.jpg" alt="เมนู 6 ปุ่มใน LINE OA" className="rm-img" />
+          <div>
+            <div className="rm-phone">
+              {pv === null ? <div className="rm-chat rm-empty">กดปุ่มในเมนูด้านล่างเพื่อลอง</div> : (
+                <div className="rm-chat">
+                  <div className="rm-me">{MENU_BTNS[pv]}</div>
+                  <div className="rm-bot">{previewReply(pv, ann, ct)}</div>
+                </div>
+              )}
+              <div className="rm-wrap">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/line-richmenu.jpg" alt="เมนู 6 ปุ่มใน LINE OA" className="rm-img" />
+                {MENU_BTNS.map((b, i) => (
+                  <button key={b} type="button" className={`rm-hot${pv === i ? ' on' : ''}`} style={{ left: `${(i % 3) * 33.333}%`, top: `${Math.floor(i / 3) * 50}%` }}
+                    onClick={() => setPv(i)} aria-label={`ลองกด ${b}`} />
+                ))}
+              </div>
+            </div>
+            <p className="muted small" style={{ margin: '8px 0 0' }}>ลองกดปุ่มบนรูปเพื่อดูว่าพนักงานจะได้รับข้อความอะไร (ตัวอย่าง)</p>
+          </div>
           <div>
             <p className="small" style={{ marginTop: 0 }}>เมนู 6 ปุ่มใต้ช่องแชตของ LINE OA พนักงานกดแล้วระบบตอบให้ทันที</p>
             <ul className="small rm-list">
