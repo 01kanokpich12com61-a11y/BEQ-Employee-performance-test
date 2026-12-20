@@ -552,3 +552,17 @@ img.side-mark { width: 32px; height: 32px; border-radius: 50%; display: block; b
 .mtop { background: linear-gradient(90deg, #d9f8e9, #c3f0da) !important; color: #0b4a36 !important; border-bottom-color: #a8e2c7 !important; }
 .mtop button { color: #0a7a55 !important; background: rgba(255,255,255,.7) !important; }
 .mtop .badge { background: #ff8fab !important; color: #fff !important; }
+
+/* menu bar: deep green at the top fading to white at the bottom */
+.side {
+  background: linear-gradient(180deg, #0b7f58 0px, #18a874 150px, #8fe0bd 300px, #e3f8ee 460px, #ffffff 640px) !important;
+  border-right: 1px solid #d7efe3 !important;
+}
+.side .logo, .side .logo span { color: #fff !important; }
+.side .logo small { color: rgba(255,255,255,.8) !important; }
+.side img.side-mark { box-shadow: 0 0 0 2px #fff, 0 6px 14px -6px rgba(0,40,25,.6); }
+.side-pulse { background: rgba(255,255,255,.16) !important; border-color: rgba(255,255,255,.35) !important; color: #fff !important; }
+.side-pulse i { background: #d9ffee !important; }
+.mtop { background: linear-gradient(90deg, #0b7f58, #18a874) !important; color: #fff !important; border-bottom-color: rgba(255,255,255,.2) !important; }
+.mtop button { color: #fff !important; background: rgba(255,255,255,.18) !important; }
+.side-me { background: #f3fbf7 !important; border-color: #d7efe3 !important; }
