@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 export default async function SettingsPage() {
   await requireFull();
   const configured = lineConfigured();
-  const [info, hr, execCode, hrCode, grace, notifyResult, logs, company, formNo, announcement, contact, richAt, quota, remindEmp, hrEach, pushes, apptTime, apptPlace] = await Promise.all([
+  const [info, hr, execCode, hrCode, grace, notifyResult, logs, company, announcement, contact, richAt, quota, remindEmp, hrEach, pushes, apptTime, apptPlace] = await Promise.all([
     configured ? botInfo() : null,
     q('SELECT id, display_name, created_at, role FROM hr_recipients ORDER BY role, id'),
     getSetting('exec_link_code'),
@@ -18,7 +18,6 @@ export default async function SettingsPage() {
     getSetting('notify_result', '0'),
     q(`SELECT l.*, e.full_name FROM notification_log l LEFT JOIN employees e ON e.id=l.employee_id ORDER BY l.created_at DESC LIMIT 40`),
     getSetting('company_name', ''),
-    getSetting('form_no', ''),
     getSetting('hr_announcement', ''),
     getSetting('hr_contact', ''),
     getSetting('richmenu_at', ''),
@@ -41,7 +40,6 @@ export default async function SettingsPage() {
       execCode={execCode}
       grace={grace}
       company={company}
-      formNo={formNo}
       announcement={announcement}
       contact={contact}
       richAt={richAt ? thDateTime(richAt) : ''}

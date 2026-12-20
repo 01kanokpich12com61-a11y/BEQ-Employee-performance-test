@@ -25,7 +25,7 @@ function Box({ on, label }) {
   return <span className="pf-box"><span className={`pf-chk${on ? ' on' : ''}`}>{on ? '✓' : ''}</span>{label}</span>;
 }
 
-export default function EvalSheet({ emp, rows, company, formNo, stageParam }) {
+export default function EvalSheet({ emp, rows, company, stageParam }) {
   const ev = Object.fromEntries(rows.map((r) => [r.stage, r]));
   const stage = EVAL_STAGES.includes(Number(stageParam)) ? Number(stageParam) : (rows.at(-1)?.stage || 7);
   const cur = ev[stage] || { ratings: [], comments: {} };
@@ -34,7 +34,7 @@ export default function EvalSheet({ emp, rows, company, formNo, stageParam }) {
   const later = EVAL_STAGES.filter((s) => s !== 7);
 
   const footer = (page) => (
-    <footer className="pf-foot"><span>{formNo}</span><span>หน้า {page}/2</span></footer>
+    <footer className="pf-foot"><span /><span>หน้า {page}/2</span></footer>
   );
 
   return (
