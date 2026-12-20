@@ -1,3 +1,4 @@
+import { requireFull } from '@/lib/auth';
 import { notFound } from 'next/navigation';
 import { q, one } from '@/lib/db';
 import { EVAL_STAGES } from '@/lib/evaluation';
@@ -6,6 +7,7 @@ import EvalClient from './EvalClient';
 export const dynamic = 'force-dynamic';
 
 export default async function EvalPage({ params, searchParams }) {
+  await requireFull();
   const { id } = await params;
   const sp = await searchParams;
   if (!/^\d+$/.test(id)) notFound();

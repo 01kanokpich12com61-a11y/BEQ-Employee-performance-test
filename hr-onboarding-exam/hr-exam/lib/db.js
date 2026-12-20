@@ -58,7 +58,7 @@ function ensureSchema() {
       const s = sql();
       const v = await s.query("SELECT value FROM settings WHERE key='schema_v'").catch(() => []);
       const ver = Number(v[0]?.value || 0);
-      if (ver >= 11) return;
+      if (ver >= 12) return;
       if (ver < 3) {
         await s.query('CREATE TABLE IF NOT EXISTS holidays (d DATE PRIMARY KEY, name TEXT NOT NULL)');
         await s.query("ALTER TABLE exams ADD COLUMN IF NOT EXISTS count_mode TEXT NOT NULL DEFAULT 'calendar'");
@@ -139,6 +139,14 @@ function ensureSchema() {
         created_at TIMESTAMPTZ NOT NULL DEFAULT now(), last_login_at TIMESTAMPTZ)`);
       await s.query('ALTER TABLE evaluations ADD COLUMN IF NOT EXISTS updated_by TEXT');
       await s.query("INSERT INTO settings(key,value) VALUES('schema_v','11') ON CONFLICT(key) DO UPDATE SET value='11'");
+      // v12: graders — heads who grade written answers for their departments (or for chosen exam sets).
+      await s.query('ALTER TABLE admin_users DROP CONSTRAINT IF EXISTS admin_users_role_check');
+      await s.query("ALTER TABLE admin_users ADD CONSTRAINT admin_users_role_check CHECK (role IN ('admin','hr','coo','ceo','grader'))");
+      await s.query('ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS line_user_id TEXT');
+      await s.query('ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS line_code TEXT');
+      await s.query("ALTER TABLE departments ADD COLUMN IF NOT EXISTS graders INT[] NOT NULL DEFAULT '{}'");
+      await s.query("ALTER TABLE exams ADD COLUMN IF NOT EXISTS graders INT[] NOT NULL DEFAULT '{}'");
+      await s.query("INSERT INTO settings(key,value) VALUES('schema_v','12') ON CONFLICT(key) DO UPDATE SET value='12'");
     })().catch((e) => { _schema = null; throw e; });
   }
   return _schema;

@@ -1,5 +1,7 @@
 import { guard } from '@/lib/auth';
 import { ok, bad, body } from '@/lib/http';
+import { q } from '@/lib/db';
+import { cleanIds } from '@/lib/graders';
 import { renameDepartment, deleteDepartment, addRound, setCycle, addQuarter, addStage } from '@/lib/departments';
 
 export async function PUT(req, { params }) {
@@ -12,6 +14,7 @@ export async function PUT(req, { params }) {
     if (b.action === 'cycle') return ok(await setCycle(Number(id), b.cycle));
     if (b.action === 'add_quarter') return ok(await addQuarter(Number(id), b));
     if (b.action === 'add_stage') return ok(await addStage(Number(id), b.day));
+    if (b.action === 'graders') { await q('UPDATE departments SET graders=$2 WHERE id=$1', [Number(id), cleanIds(b.graders)]); return ok(); }
     return bad('ไม่รู้จักคำสั่งนี้');
   } catch (e) { return bad(e.message); }
 }

@@ -1,3 +1,4 @@
+import { requireFull } from '@/lib/auth';
 import { q } from '@/lib/db';
 import EmployeesClient from './EmployeesClient';
 import { getCalendar, stopStateByDate, examsForEmployee, ACTIVE_EXAMS_SQL } from '@/lib/schedule';
@@ -7,6 +8,7 @@ import { isPeriodic } from '@/lib/stage';
 export const dynamic = 'force-dynamic';
 
 export default async function EmployeesPage() {
+  await requireFull();
   const [emps, exams, asg, cal] = await Promise.all([
     q(`SELECT id, emp_code, full_name, department, position, phone, email, start_date::text start_date,
               line_user_id IS NOT NULL linked, line_display_name, link_code, active,

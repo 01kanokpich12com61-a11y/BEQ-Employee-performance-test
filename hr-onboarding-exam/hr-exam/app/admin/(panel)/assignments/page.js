@@ -1,3 +1,4 @@
+import { requireFull } from '@/lib/auth';
 import Link from 'next/link';
 import { q } from '@/lib/db';
 import { thDate, thDateTime, fmtScore, STATUS_TH, examLink, bkkToday } from '@/lib/util';
@@ -12,6 +13,7 @@ const FILTERS = [
 ];
 
 export default async function AssignmentsPage({ searchParams }) {
+  await requireFull();
   const sp = await searchParams;
   const f = FILTERS.some(([k]) => k === sp.f) ? sp.f : 'open';
   const m = /^\d+$/.test(sp.m || '') ? Number(sp.m) : null;

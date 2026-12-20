@@ -1,3 +1,4 @@
+import { requireFull } from '@/lib/auth';
 import Link from 'next/link';
 import { q } from '@/lib/db';
 import { deptKey } from '@/lib/schedule';
@@ -6,6 +7,7 @@ import { AddDepartment } from './DeptActions';
 export const dynamic = 'force-dynamic';
 
 export default async function ExamsPage() {
+  await requireFull();
   const [depts, exams, emps] = await Promise.all([
     q('SELECT id, name FROM departments ORDER BY name'),
     q(`SELECT x.id, x.department, x.milestone_day, x.active, x.mc_count, x.essay_count,

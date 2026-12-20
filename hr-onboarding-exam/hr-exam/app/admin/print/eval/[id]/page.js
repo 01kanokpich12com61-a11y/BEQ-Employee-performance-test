@@ -1,5 +1,5 @@
 import { notFound, redirect } from 'next/navigation';
-import { isAdmin } from '@/lib/auth';
+import { isAdmin, requireFull } from '@/lib/auth';
 import { q, one, getSetting } from '@/lib/db';
 import EvalSheet from './EvalSheet';
 import FormSheet from './FormSheet';
@@ -8,6 +8,7 @@ export const dynamic = 'force-dynamic';
 export const metadata = { title: 'แบบประเมินผลการทดลองงาน' };
 
 export default async function PrintEval({ params, searchParams }) {
+  await requireFull();
   if (!(await isAdmin())) redirect('/?hr=1');
   const { id } = await params;
   const sp = await searchParams;

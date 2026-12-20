@@ -1,3 +1,4 @@
+import { requireFull } from '@/lib/auth';
 import { q, getSetting } from '@/lib/db';
 import { lineConfigured, botInfo, messageQuota } from '@/lib/line';
 import { appUrl, thDateTime } from '@/lib/util';
@@ -6,6 +7,7 @@ import SettingsClient from './SettingsClient';
 export const dynamic = 'force-dynamic';
 
 export default async function SettingsPage() {
+  await requireFull();
   const configured = lineConfigured();
   const [info, hr, execCode, hrCode, grace, notifyResult, logs, company, formNo, announcement, contact, richAt, quota, remindEmp, hrEach, pushes] = await Promise.all([
     configured ? botInfo() : null,
@@ -25,7 +27,7 @@ export default async function SettingsPage() {
     getSetting('hr_alert_each', '0'),
     // Rough split of this month's pushes by kind, from our own log.
     q(`SELECT kind, count(*)::int n FROM notification_log
-        WHERE ok AND kind IN ('exam_link','reminder','hr_alert','hr_report','hr_prereport','exec_report','result')
+        WHERE ok AND kind IN ('exam_link','reminder','hr_alert','hr_report','hr_prereport','exec_report','result','grader_digest')
           AND created_at >= date_trunc('month', now() AT TIME ZONE 'Asia/Bangkok') GROUP BY kind`),
   ]);
   return (

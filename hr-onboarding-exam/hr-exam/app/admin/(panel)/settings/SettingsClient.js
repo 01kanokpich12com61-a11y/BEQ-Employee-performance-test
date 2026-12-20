@@ -103,7 +103,7 @@ export default function SettingsClient({ line, webhookUrl, hr: allRecipients, hr
         <div className="qt-split small">
           <span>ส่งแบบทดสอบ <b>{pushes.exam_link || 0}</b></span>
           <span>เตือนพนักงาน <b>{pushes.reminder || 0}</b></span>
-          <span>แจ้ง HR <b>{(pushes.hr_alert || 0) + (pushes.hr_report || 0) + (pushes.hr_prereport || 0)}</b></span>
+          <span>แจ้ง HR / ผู้ตรวจ <b>{(pushes.hr_alert || 0) + (pushes.hr_report || 0) + (pushes.hr_prereport || 0) + (pushes.grader_digest || 0)}</b></span>
           <span>รายงานผู้บริหาร <b>{pushes.exec_report || 0}</b></span>
         </div>
         <div className="qt-opts">

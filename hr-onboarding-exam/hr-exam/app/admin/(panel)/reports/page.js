@@ -1,3 +1,4 @@
+import { requireFull } from '@/lib/auth';
 import { reportCalendar, reportUrl } from '@/lib/report';
 import { q } from '@/lib/db';
 import { thDate, thDateTime, bkkToday } from '@/lib/util';
@@ -7,6 +8,7 @@ import { stageLabel, stageName, isPeriodic } from '@/lib/stage';
 export const dynamic = 'force-dynamic';
 
 export default async function ReportsPage() {
+  await requireFull();
   const [cal, execs] = await Promise.all([reportCalendar(), q("SELECT count(*)::int n FROM hr_recipients WHERE role='exec'")]);
   const today = bkkToday();
   return (

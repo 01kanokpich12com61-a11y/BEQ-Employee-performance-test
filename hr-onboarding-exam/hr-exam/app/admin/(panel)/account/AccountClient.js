@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { api } from '@/components/ui';
 
-export default function AccountClient({ me }) {
+export default function AccountClient({ me, line }) {
   const [f, setF] = useState({ current: '', next: '', again: '' });
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
@@ -17,6 +17,19 @@ export default function AccountClient({ me }) {
   return (
     <>
       <div className="topbar"><h1>บัญชีของฉัน</h1></div>
+      {line && (
+        <div className="card" style={{ maxWidth: 560 }}>
+          <h2>รับแจ้งเตือนทาง LINE</h2>
+          {line.linked ? (
+            <p className="small" style={{ margin: 0 }}><span className="pill ok">ผูก LINE แล้ว</span> จะได้สรุปข้อเขียนที่รอคุณตรวจ วันละครั้งตอน 16:00 (เฉพาะวันที่มีงาน)</p>
+          ) : (
+            <>
+              <p className="small" style={{ marginTop: 0 }}>เพิ่มเพื่อน LINE OA ของบริษัท แล้วพิมพ์ข้อความนี้ในแชต เพื่อรับสรุปข้อเขียนที่รอคุณตรวจวันละครั้งตอน 16:00</p>
+              <div className="ac-code">ผู้ตรวจ {line.code}</div>
+            </>
+          )}
+        </div>
+      )}
       <div className="card" style={{ maxWidth: 560 }}>
         <h2>{me.name}</h2>
         <p className="muted small" style={{ marginTop: -6 }}>ชื่อผู้ใช้ <code>{me.username}</code> · {me.role}</p>

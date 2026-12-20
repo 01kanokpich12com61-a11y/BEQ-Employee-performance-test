@@ -27,11 +27,11 @@ const ITEMS = [
   ['/admin/settings', 'ตั้งค่า / LINE', 'gear'],
 ];
 
-export default function Nav({ pendingGrading = 0, isAdmin = false }) {
+export default function Nav({ pendingGrading = 0, isAdmin = false, grader = false }) {
   const path = usePathname();
   return (
     <nav>
-      {[...ITEMS, ...(isAdmin ? [['/admin/users', 'ผู้ใช้หลังบ้าน', 'key']] : [])].map(([href, label, icon]) => {
+      {(grader ? ITEMS.filter(([h]) => h === '/admin/grading') : [...ITEMS, ...(isAdmin ? [['/admin/users', 'ผู้ใช้หลังบ้าน', 'key']] : [])]).map(([href, label, icon]) => {
         const on = href === '/admin' ? path === '/admin' : path.startsWith(href);
         return (
           <Link key={href} href={href} className={on ? 'active' : ''}>

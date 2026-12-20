@@ -63,6 +63,17 @@ async function handle(ev) {
       : '✅ ลงทะเบียนผู้บริหารเรียบร้อย จะได้รับรายงานผลแบบทดสอบพนักงานในวันที่พนักงานครบแต่ละด่าน'));
   }
 
+  // A back-office person (head, CEO, COO …) links LINE for their grading summary: "ผู้ตรวจ 12345678".
+  const gm = msg.match(/^ผู้ตรวจ\s*(\d{8})$/);
+  if (gm) {
+    const u = await one('SELECT id, display_name FROM admin_users WHERE line_code=$1 AND active', [gm[1]]);
+    if (!u) return reply(ev.replyToken, text('รหัสไม่ถูกต้อง ดูรหัสได้ที่หลังบ้าน เมนู "บัญชีของฉัน"'));
+    await q('UPDATE admin_users SET line_user_id=NULL WHERE line_user_id=$1 AND id<>$2', [userId, u.id]);
+    await q('UPDATE admin_users SET line_user_id=$2 WHERE id=$1', [u.id, userId]);
+    return reply(ev.replyToken, card({ kicker: 'ผูก LINE ผู้ตรวจเรียบร้อย', title: /^(คุณ|หมอ|นพ|พญ|ดร)/.test(u.display_name) ? u.display_name : `คุณ${u.display_name}`,
+      body: [para('จะได้สรุปข้อเขียนที่รอคุณตรวจ วันละครั้งตอน 16:00 เฉพาะวันที่มีงาน')] }));
+  }
+
   // Employee link code: 6 digits
   if (/^\d{6}$/.test(digits)) {
     const emp = await one('SELECT *, start_date::text AS sd FROM employees WHERE link_code=$1 AND active', [digits]);

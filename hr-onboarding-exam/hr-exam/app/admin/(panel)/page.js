@@ -4,7 +4,7 @@ import { thDate, thDateTime, fmtScore, STATUS_TH, bkkToday } from '@/lib/util';
 import { lineConfigured } from '@/lib/line';
 import RunDaily from './RunDaily';
 import HideGuide from './HideGuide';
-import { getAdmin } from '@/lib/auth';
+import { getAdmin, requireFull } from '@/lib/auth';
 import { loadPlans, addDays, daysBetween, deptKey } from '@/lib/schedule';
 import { addMonths } from '@/lib/workcal';
 import { stageLabel, stageName, isPeriodic, monthsToDay } from '@/lib/stage';
@@ -12,6 +12,7 @@ import { stageLabel, stageName, isPeriodic, monthsToDay } from '@/lib/stage';
 export const dynamic = 'force-dynamic';
 
 export default async function Dashboard() {
+  await requireFull();
   const [stats, plans, recent, banks, lastCron, depts, staff] = await Promise.all([
     one(`SELECT
         (SELECT count(*)::int FROM employees WHERE active) employees,

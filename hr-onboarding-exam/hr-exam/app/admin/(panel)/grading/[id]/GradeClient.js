@@ -8,7 +8,7 @@ import { thDateTime, fmtScore, STATUS_TH } from '@/lib/util';
 
 const TH = ['ก', 'ข', 'ค', 'ง', 'จ', 'ฉ'];
 
-export default function GradeClient({ a, answers }) {
+export default function GradeClient({ a, answers, grader = false }) {
   const router = useRouter();
   const essays = answers.filter((x) => x.essay_text !== null);
   const mcs = answers.filter((x) => x.essay_text === null);
@@ -47,7 +47,7 @@ export default function GradeClient({ a, answers }) {
           <div className="muted small">{a.title} · {a.department || '-'} {a.position && `· ${a.position}`} · ส่งเมื่อ {thDateTime(a.submitted_at)}</div>
         </div>
         <div className="spacer" />
-        {[7, 30, 60, 90, 119].includes(a.milestone_day) && <Link className="btn ghost" href={`/admin/eval/${a.employee_id}?stage=${a.milestone_day}`}>กรอกแบบประเมิน {a.milestone_day} วัน</Link>}
+        {!grader && [7, 30, 60, 90, 119].includes(a.milestone_day) && <Link className="btn ghost" href={`/admin/eval/${a.employee_id}?stage=${a.milestone_day}`}>กรอกแบบประเมิน {a.milestone_day} วัน</Link>}
         <span className={`pill ${a.status}`}>{STATUS_TH[a.status]}</span>
       </div>
 

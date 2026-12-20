@@ -1,14 +1,18 @@
+import { requireFull } from '@/lib/auth';
 import { notFound } from 'next/navigation';
 import { q, one } from '@/lib/db';
 import { deptKey } from '@/lib/schedule';
 import DeptClient from './DeptClient';
+import GraderPicker from '@/components/GraderPicker';
+import { graderChoices } from '@/lib/graders';
 
 export const dynamic = 'force-dynamic';
 
 export default async function DeptPage({ params }) {
+  await requireFull();
   const { id } = await params;
   if (!/^\d+$/.test(id)) notFound();
-  const d = await one('SELECT id, name, cycle FROM departments WHERE id=$1', [id]);
+  const d = await one('SELECT id, name, cycle, graders FROM departments WHERE id=$1', [id]);
   if (!d) notFound();
   const [exams, emps] = await Promise.all([
     q(`SELECT x.id, x.title, x.milestone_day, x.active, x.auto_send, x.mc_count, x.essay_count, x.pass_percent, x.mode, x.draw_all, x.time_limit_min, x.format, x.exam_date::text exam_on,
@@ -21,5 +25,13 @@ export default async function DeptPage({ params }) {
     q('SELECT department FROM employees WHERE active'),
   ]);
   const staff = emps.filter((e) => deptKey(e.department) === deptKey(d.name)).length;
-  return <DeptClient dept={d} exams={exams} staff={staff} />;
+  const choices = await graderChoices();
+  return (
+    <>
+      <DeptClient dept={d} exams={exams} staff={staff} />
+      <GraderPicker url={`/api/admin/departments/${d.id}`} value={d.graders || []} choices={choices}
+        title={`ผู้ตรวจข้อเขียนแผนก ${d.name}`}
+        help="ใช้กับทุกชุดข้อสอบของแผนกนี้ (ตั้งชุดไหนให้คนอื่นตรวจแทนได้ในหน้าชุดข้อสอบ) · ผู้ตรวจเห็นเฉพาะข้อสอบที่มอบหมาย และได้สรุปทาง LINE วันละครั้ง 16:00" />
+    </>
+  );
 }

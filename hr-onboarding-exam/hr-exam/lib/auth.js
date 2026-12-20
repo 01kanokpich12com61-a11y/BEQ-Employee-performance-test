@@ -4,8 +4,8 @@ import { NextResponse } from 'next/server';
 
 export const COOKIE = 'hr_admin';
 export const SESSION_HOURS = 8;
-/** Back-office roles. Everyone can use every menu; only admin manages back-office accounts. */
-export const ROLES = { admin: 'ผู้ดูแลระบบ', hr: 'HR', coo: 'COO', ceo: 'CEO' };
+/** Back-office roles. admin/HR/COO/CEO use every menu (only admin manages accounts); a grader sees only the exams assigned to them. */
+export const ROLES = { admin: 'ผู้ดูแลระบบ', hr: 'HR', coo: 'COO', ceo: 'CEO', grader: 'หัวหน้า / ผู้ตรวจ' };
 /** Reserved for the owner account whose password is ADMIN_PASSWORD in Vercel (works even with no accounts, so nobody is locked out). */
 export const OWNER = 'admin';
 
@@ -72,10 +72,22 @@ export async function isAdmin() {
   return !!(await getAdmin());
 }
 
-/** For API routes: returns a 401 response if not logged in, else null */
+/** For API routes: returns a 401 response if not logged in (403 for graders, who only grade), else null */
 export async function guard() {
-  if (await getAdmin()) return null;
-  return NextResponse.json({ error: 'กรุณาเข้าสู่ระบบ' }, { status: 401 });
+  const me = await getAdmin();
+  if (!me) return NextResponse.json({ error: 'กรุณาเข้าสู่ระบบ' }, { status: 401 });
+  if (me.role === 'grader') return NextResponse.json({ error: 'บัญชีผู้ตรวจใช้ได้เฉพาะการตรวจข้อสอบ' }, { status: 403 });
+  return null;
+}
+
+/** For back-office pages other than grading: send graders to their grading list. */
+export async function requireFull() {
+  const me = await getAdmin();
+  if (me?.role === 'grader') {
+    const { redirect } = await import('next/navigation');
+    redirect('/admin/grading');
+  }
+  return me;
 }
 
 /** For API routes that only an admin may use. */

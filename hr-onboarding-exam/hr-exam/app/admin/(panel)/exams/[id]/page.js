@@ -1,11 +1,15 @@
+import { requireFull } from '@/lib/auth';
 import { notFound } from 'next/navigation';
 import { q, one } from '@/lib/db';
 import ExamClient from './ExamClient';
+import GraderPicker from '@/components/GraderPicker';
+import { graderChoices, namesOf } from '@/lib/graders';
 import { loadPlans } from '@/lib/schedule';
 
 export const dynamic = 'force-dynamic';
 
 export default async function ExamPage({ params }) {
+  await requireFull();
   const { id } = await params;
   if (!/^\d+$/.test(id)) notFound();
   const exam = await one('SELECT *, exam_date::text AS exam_on FROM exams WHERE id=$1', [id]);
@@ -17,7 +21,8 @@ export default async function ExamPage({ params }) {
     [id]
   );
   const hol = await q('SELECT d::text AS d FROM holidays');
-  const dept = exam.department ? await one('SELECT id, name FROM departments WHERE name=$1', [exam.department]) : null;
+  const dept = exam.department ? await one('SELECT id, name, graders FROM departments WHERE name=$1', [exam.department]) : null;
+  const [choices, deptGraders] = await Promise.all([graderChoices(), namesOf(dept?.graders || [])]);
   let roster = null;
   if (exam.mode === 'hr') {
     // Everyone this round applies to, plus anyone who already has a recorded result.
@@ -30,5 +35,14 @@ export default async function ExamPage({ params }) {
     roster = list.map((x) => ({ ...x, score: by[x.id] ? Number(by[x.id].total_score) : null, passed: by[x.id]?.passed ?? null, note: by[x.id]?.grader_note || '' }))
       .sort((a, b) => a.full_name.localeCompare(b.full_name, 'th'));
   }
-  return <ExamClient exam={{ ...exam, exam_date: exam.exam_on || null, full_score: Number(exam.full_score) }} roster={roster} dept={dept} holidays={hol.map((h) => h.d)} questions={questions.map((x) => ({ ...x, points: Number(x.points) }))} />;
+  return (
+    <>
+      <ExamClient exam={{ ...exam, exam_date: exam.exam_on || null, full_score: Number(exam.full_score) }} roster={roster} dept={dept ? { id: dept.id, name: dept.name } : null} holidays={hol.map((h) => h.d)} questions={questions.map((x) => ({ ...x, points: Number(x.points) }))} />
+      {exam.mode !== 'hr' && (
+        <GraderPicker url={`/api/admin/exams/${exam.id}`} value={exam.graders || []} choices={choices} inherit={deptGraders}
+          title="ผู้ตรวจข้อเขียนชุดนี้"
+          help="เลือกเฉพาะเมื่อชุดนี้ต้องให้คนอื่นตรวจแทนผู้ตรวจของแผนก เช่น ข้อสอบแนวจิตวิทยาให้ COO ตรวจ" />
+      )}
+    </>
+  );
 }

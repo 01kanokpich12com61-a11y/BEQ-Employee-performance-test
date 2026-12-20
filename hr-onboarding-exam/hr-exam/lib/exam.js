@@ -361,7 +361,10 @@ export async function gradeAssignment(assignmentId, scores, note, grader) {
   const passed = max > 0 ? (total / max) * 100 >= a.pass_percent : null;
   const wasGraded = a.status === 'graded';
   await q(
-    `UPDATE assignments SET status='graded', graded_at=now(), graded_by=$2, grader_note=$3,
+    `UPDATE assignments SET status='graded', graded_at=now(), grader_note=$3,
+       -- several people may grade the same paper (e.g. the head, then the CEO): keep every name
+       graded_by = CASE WHEN graded_by IS NULL OR graded_by='ระบบอัตโนมัติ' OR graded_by=$2 THEN $2
+                        WHEN position($2 in graded_by) > 0 THEN graded_by ELSE graded_by || ', ' || $2 END,
        essay_score=$4, total_score=$5, passed=$6 WHERE id=$1`,
     [assignmentId, grader || 'HR', note || null, essayScore, total, passed]
   );
@@ -478,7 +481,37 @@ export async function runAfternoon() {
   }
   const { warnHRBeforeReport } = await import('./report');
   try { summary.hrWarned = await warnHRBeforeReport(); } catch (e) { summary.errors.push('แจ้ง HR: ' + e.message); }
+  try { summary.gradersNotified = await notifyGraders(); } catch (e) { summary.errors.push('แจ้งผู้ตรวจ: ' + e.message); }
   return summary;
+}
+
+/** 16:00: one LINE summary to each grader who has written answers waiting (once a day, only when there is work). */
+export async function notifyGraders() {
+  if (!lineConfigured()) return 0;
+  const { GRADERS_OF_X } = await import('./graders');
+  const rows = await q(
+    `SELECT u.id, u.display_name, u.line_user_id, count(a.id)::int n,
+            string_agg(DISTINCT COALESCE(x.department, '-'), ', ') depts
+       FROM admin_users u
+       JOIN assignments a ON a.status='submitted'
+       JOIN exams x ON x.id=a.exam_id
+      WHERE u.active AND u.line_user_id IS NOT NULL AND u.id = ANY(${GRADERS_OF_X})
+      GROUP BY u.id`
+  );
+  let n = 0;
+  for (const u of rows) {
+    const today = bkkToday();
+    if (await one("SELECT 1 FROM notification_log WHERE kind='grader_digest' AND detail LIKE $1 LIMIT 1", [`${today} #${u.id} %`])) continue;
+    const { card, para, fact } = await import('./lineCards');
+    const r = await push(u.line_user_id, card({
+      kicker: 'ข้อเขียนรอตรวจ', title: /^(คุณ|หมอ|นพ|พญ|ดร)/.test(u.display_name) ? u.display_name : `คุณ${u.display_name}`,
+      body: [fact('รอตรวจ', `${u.n} ชุด`), fact('แผนก', u.depts), para('ตรวจแล้วระบบรวมคะแนนและส่งรายงานให้ HR อัตโนมัติ', { color: '#7A7A62', size: 'xs' })],
+      buttons: [{ label: 'เปิดหน้าตรวจข้อสอบ', uri: `${appUrl()}/admin/grading` }],
+    }));
+    await log('grader_digest', r.ok, `${today} #${u.id} ${u.display_name}: ${u.n} ชุด${r.ok ? '' : ' · ' + r.error}`);
+    if (r.ok) n++;
+  }
+  return n;
 }
 
 /**
