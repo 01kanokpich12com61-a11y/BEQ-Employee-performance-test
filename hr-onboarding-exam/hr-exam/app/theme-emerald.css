@@ -566,3 +566,19 @@ img.side-mark { width: 32px; height: 32px; border-radius: 50%; display: block; b
 .mtop { background: linear-gradient(90deg, #0b7f58, #18a874) !important; color: #fff !important; border-bottom-color: rgba(255,255,255,.2) !important; }
 .mtop button { color: #fff !important; background: rgba(255,255,255,.18) !important; }
 .side-me { background: #f3fbf7 !important; border-color: #d7efe3 !important; }
+
+/* menu bar: pastel mint at the top fading lighter towards the bottom */
+.side {
+  background:
+    radial-gradient(360px 220px at 0% 0%, rgba(255,255,255,.45), transparent 70%),
+    linear-gradient(180deg, #a9e8cb 0%, #c3f0da 35%, #e2f8ee 70%, #f6fdf9 100%) !important;
+  border-right: 1px solid #c6ecd9 !important;
+}
+.side .logo, .side .logo span { color: #0b4a36 !important; }
+.side .logo small { color: #3f7a63 !important; }
+.side img.side-mark { box-shadow: 0 0 0 2px #fff, 0 6px 14px -6px rgba(11,74,54,.5); }
+.side-pulse { background: rgba(255,255,255,.6) !important; border-color: rgba(255,255,255,.9) !important; color: #3f7a63 !important; }
+.side-pulse i { background: #12b07a !important; }
+.side-me { background: rgba(255,255,255,.75) !important; border-color: #d3f1e2 !important; }
+.mtop { background: linear-gradient(90deg, #a9e8cb, #c3f0da) !important; color: #0b4a36 !important; border-bottom-color: #b5e6cf !important; }
+.mtop button { color: #0a7a55 !important; background: rgba(255,255,255,.7) !important; }
