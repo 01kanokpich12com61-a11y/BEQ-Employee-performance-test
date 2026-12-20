@@ -15,8 +15,6 @@ export default function GradeClient({ a, answers }) {
   const [scores, setScores] = useState(() => Object.fromEntries(essays.map((x) => [x.id, x.score === null ? '' : String(Number(x.score))])));
   const [comments, setComments] = useState(() => Object.fromEntries(essays.map((x) => [x.id, x.grader_comment || ''])));
   const [note, setNote] = useState(a.grader_note || '');
-  const [grader, setGrader] = useState('');
-  useEffect(() => { try { setGrader(localStorage.getItem('grader_name') || ''); } catch {} }, []);
   const [showMc, setShowMc] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -31,10 +29,9 @@ export default function GradeClient({ a, answers }) {
   const save = async () => {
     setBusy(true); setErr('');
     try {
-      try { localStorage.setItem('grader_name', grader); } catch {}
       await api(`/api/admin/grade/${a.id}`, 'POST', {
         scores: essays.map((x) => ({ answerId: x.id, score: scores[x.id], comment: comments[x.id] })),
-        note, grader,
+        note,
       });
       router.push('/admin/grading');
       router.refresh();
@@ -113,7 +110,7 @@ export default function GradeClient({ a, answers }) {
       {['submitted', 'graded'].includes(a.status) && (
         <div className="card">
           <div className="grid g2">
-            <label className="f"><span>ชื่อผู้ตรวจ</span><input type="text" value={grader} onChange={(e) => setGrader(e.target.value)} placeholder="เช่น คุณนภา (HR)" /></label>
+            <p className="small muted" style={{ margin: 0 }}>บันทึกชื่อผู้ตรวจตามบัญชีที่เข้าสู่ระบบ</p>
             <label className="f"><span>ความเห็นโดยรวม</span><input type="text" value={note} onChange={(e) => setNote(e.target.value)} /></label>
           </div>
           {err && <div className="alert bad">{err}</div>}

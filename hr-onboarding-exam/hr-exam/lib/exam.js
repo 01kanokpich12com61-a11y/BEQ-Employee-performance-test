@@ -266,7 +266,7 @@ export async function gradeAssignment(assignmentId, scores, note, grader) {
   if (!['submitted', 'graded'].includes(a.status)) return { ok: false, error: 'พนักงานยังไม่ได้ส่งคำตอบ' };
   const ans = await q('SELECT * FROM answers WHERE assignment_id=$1', [assignmentId]);
   const byId = Object.fromEntries(ans.map((x) => [x.id, x]));
-  for (const s of scores || []) {
+  for (const s of Array.isArray(scores) ? scores : []) {
     const row = byId[s.answerId];
     if (!row || row.essay_text === null) continue;
     let v = num(s.score);

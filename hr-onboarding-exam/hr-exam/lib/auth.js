@@ -3,10 +3,34 @@ import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 
 export const COOKIE = 'hr_admin';
+export const SESSION_HOURS = 8;
+/** Back-office roles. Everyone can use every menu; only admin manages back-office accounts. */
+export const ROLES = { admin: 'ผู้ดูแลระบบ', hr: 'HR', coo: 'COO', ceo: 'CEO' };
+/** Reserved for the owner account whose password is ADMIN_PASSWORD in Vercel (works even with no accounts, so nobody is locked out). */
+export const OWNER = 'admin';
 
-export function adminToken() {
-  const pw = process.env.ADMIN_PASSWORD || '';
-  return crypto.createHmac('sha256', pw).update('hr-admin-v2').digest('hex');
+function secret() {
+  return crypto.createHash('sha256')
+    .update(`hr-session-v3|${process.env.SESSION_SECRET || ''}|${process.env.ADMIN_PASSWORD || ''}|${process.env.DATABASE_URL || ''}`)
+    .digest();
+}
+const sign = (s) => crypto.createHmac('sha256', secret()).update(s).digest('base64url');
+
+/** Signed session: "<userId>.<sessionVersion>.<expiry>.<signature>". User 0 is the owner account. */
+export function sessionToken(uid, ver = 0) {
+  const exp = Math.floor(Date.now() / 1000) + SESSION_HOURS * 3600;
+  const body = `${uid}.${ver}.${exp}`;
+  return `${body}.${sign(body)}`;
+}
+
+function readToken(t) {
+  const m = /^(\d+)\.(\d+)\.(\d+)\.([\w-]+)$/.exec(t || '');
+  if (!m) return null;
+  const want = Buffer.from(sign(`${m[1]}.${m[2]}.${m[3]}`));
+  const got = Buffer.from(m[4]);
+  if (want.length !== got.length || !crypto.timingSafeEqual(want, got)) return null;
+  if (Number(m[3]) < Date.now() / 1000) return null;
+  return { uid: Number(m[1]), ver: Number(m[2]) };
 }
 
 export function checkPassword(input) {
@@ -17,18 +41,49 @@ export function checkPassword(input) {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
+export function hashPassword(pw) {
+  const salt = crypto.randomBytes(16);
+  const hash = crypto.scryptSync(String(pw), salt, 32);
+  return `s1$${salt.toString('base64')}$${hash.toString('base64')}`;
+}
+
+export function verifyPassword(pw, stored) {
+  const [v, s, h] = String(stored || '').split('$');
+  if (v !== 's1' || !s || !h) return false;
+  const want = Buffer.from(h, 'base64');
+  const got = crypto.scryptSync(String(pw || ''), Buffer.from(s, 'base64'), want.length);
+  return crypto.timingSafeEqual(want, got);
+}
+
+/** The logged-in back-office user, or null. */
+export async function getAdmin() {
+  const t = readToken((await cookies()).get(COOKIE)?.value);
+  if (!t) return null;
+  if (t.uid === 0) {
+    if (!process.env.ADMIN_PASSWORD) return null;
+    return { id: 0, username: OWNER, name: 'ผู้ดูแลระบบหลัก', role: 'admin', owner: true };
+  }
+  const { one } = await import('./db');
+  const u = await one('SELECT id, username, display_name, role FROM admin_users WHERE id=$1 AND active AND session_ver=$2', [t.uid, t.ver]);
+  return u ? { id: u.id, username: u.username, name: u.display_name, role: u.role } : null;
+}
+
 export async function isAdmin() {
-  if (!process.env.ADMIN_PASSWORD) return false;
-  const c = (await cookies()).get(COOKIE)?.value;
-  if (!c) return false;
-  const t = adminToken();
-  return c.length === t.length && crypto.timingSafeEqual(Buffer.from(c), Buffer.from(t));
+  return !!(await getAdmin());
 }
 
 /** For API routes: returns a 401 response if not logged in, else null */
 export async function guard() {
-  if (await isAdmin()) return null;
+  if (await getAdmin()) return null;
   return NextResponse.json({ error: 'กรุณาเข้าสู่ระบบ' }, { status: 401 });
+}
+
+/** For API routes that only an admin may use. */
+export async function guardAdmin() {
+  const me = await getAdmin();
+  if (!me) return NextResponse.json({ error: 'กรุณาเข้าสู่ระบบ' }, { status: 401 });
+  if (me.role !== 'admin') return NextResponse.json({ error: 'เฉพาะผู้ดูแลระบบ' }, { status: 403 });
+  return null;
 }
 
 export function randomToken(bytes = 18) {

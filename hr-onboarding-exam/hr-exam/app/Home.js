@@ -15,11 +15,12 @@ export default function Home({ company }) {
   const [me, setMe] = useState(null);
   const [hrOpen, setHrOpen] = useState(false);
   const [hrPw, setHrPw] = useState('');
+  const [hrUser, setHrUser] = useState('');
   const [hrErr, setHrErr] = useState('');
   const [hrBusy, setHrBusy] = useState(false);
 
   useEffect(() => {
-    try { setEmpCode(localStorage.getItem('emp_code') || ''); } catch {}
+    try { setEmpCode(localStorage.getItem('emp_code') || ''); setHrUser(localStorage.getItem('hr_user') || ''); } catch {}
     if (new URLSearchParams(window.location.search).get('hr') === '1') setHrOpen(true);
   }, []);
 
@@ -40,9 +41,10 @@ export default function Home({ company }) {
     e.preventDefault();
     setHrBusy(true); setHrErr('');
     try {
-      const res = await fetch('/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: hrPw }) });
+      const res = await fetch('/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: hrUser, password: hrPw }) });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(j.error || 'เข้าสู่ระบบไม่สำเร็จ');
+      try { localStorage.setItem('hr_user', hrUser.trim()); } catch {}
       window.location.href = '/admin';
     } catch (x) { setHrErr(x.message); setHrBusy(false); }
   };
@@ -54,7 +56,7 @@ export default function Home({ company }) {
       <header className="hp-nav">
         <div className="hp-wrap hp-nav-in">
           <Brand company={company} light />
-          <button type="button" className="hp-hrbtn" onClick={() => { setHrOpen(true); setHrPw(''); setHrErr(''); }}>สำหรับฝ่าย HR</button>
+          <button type="button" className="hp-hrbtn" onClick={() => { setHrOpen(true); setHrPw(''); setHrErr(''); }}>เข้าหลังบ้าน</button>
         </div>
       </header>
 
@@ -147,14 +149,18 @@ export default function Home({ company }) {
         <div className="xs-bg" onMouseDown={(e) => e.target === e.currentTarget && !hrBusy && setHrOpen(false)}>
           <form className="xs" role="dialog" aria-label="เข้าสู่ระบบ HR" onSubmit={hrLogin}>
             <button type="button" className="xs-x" onClick={() => setHrOpen(false)} aria-label="ปิด">✕</button>
-            <h2 className="hp-h2">เข้าหลังบ้าน HR</h2>
-            <p className="hp-muted">สำหรับเจ้าหน้าที่ฝ่ายบุคคลเท่านั้น</p>
+            <h2 className="hp-h2">เข้าหลังบ้าน</h2>
+            <p className="hp-muted">สำหรับผู้ดูแลระบบ HR COO และ CEO</p>
+            <label className="fld">
+              <span>ชื่อผู้ใช้</span>
+              <input value={hrUser} onChange={(e) => setHrUser(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="เช่น napa.hr" autoFocus={!hrUser} required />
+            </label>
             <label className="fld">
               <span>รหัสผ่าน</span>
-              <SecretInput value={hrPw} onChange={(e) => setHrPw(e.target.value)} autoComplete="current-password" autoFocus required />
+              <SecretInput value={hrPw} onChange={(e) => setHrPw(e.target.value)} autoComplete="current-password" autoFocus={!!hrUser} required />
             </label>
             {hrErr && <div className="note-err">{hrErr}</div>}
-            <button className="xbtn primary wide" disabled={hrBusy || !hrPw}>{hrBusy ? 'กำลังตรวจสอบ…' : 'เข้าสู่ระบบ'}</button>
+            <button className="xbtn primary wide" disabled={hrBusy || !hrPw || !hrUser.trim()}>{hrBusy ? 'กำลังตรวจสอบ…' : 'เข้าสู่ระบบ'}</button>
           </form>
         </div>
       )}

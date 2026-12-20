@@ -4,6 +4,7 @@ import { thDate, thDateTime, fmtScore, STATUS_TH, bkkToday } from '@/lib/util';
 import { lineConfigured } from '@/lib/line';
 import RunDaily from './RunDaily';
 import HideGuide from './HideGuide';
+import { getAdmin } from '@/lib/auth';
 import { loadPlans, addDays, daysBetween, deptKey } from '@/lib/schedule';
 import { addMonths } from '@/lib/workcal';
 import { stageLabel, stageName, isPeriodic, monthsToDay } from '@/lib/stage';
@@ -34,10 +35,12 @@ export default async function Dashboard() {
     q('SELECT id, name, cycle FROM departments'),
     q("SELECT id, full_name, department, start_date::text sd FROM employees WHERE active"),
   ]);
+  const me = await getAdmin();
   const [setup, needEval] = await Promise.all([
     one(`SELECT
         (SELECT value FROM settings WHERE key='company_name') company,
         (SELECT value FROM settings WHERE key='setup_hidden') hidden,
+        (SELECT count(*)::int FROM admin_users WHERE active) users,
         (SELECT count(*)::int FROM hr_recipients WHERE role='hr') hr,
         (SELECT count(*)::int FROM hr_recipients WHERE role='exec') exec,
         (SELECT count(*)::int FROM eval_form WHERE jsonb_array_length(fields) > 0) form,
@@ -123,7 +126,8 @@ export default async function Dashboard() {
     { done: stats.employees > 0 && stats.unlinked === 0, t: 'ให้พนักงานผูก LINE', d: stats.unlinked ? `ยังไม่ผูก ${stats.unlinked} คน · แจกรหัสผูก LINE ตอนปฐมนิเทศ` : 'ผูกครบทุกคนแล้ว', href: '/admin/employees', go: 'ดูรหัสผูก' },
     { done: setup.holidays > 0, t: 'ตรวจวันหยุดบริษัท', d: setup.holidays ? `มีวันหยุดข้างหน้า ${setup.holidays} วัน` : 'ยังไม่มีวันหยุดในปีนี้', href: '/admin/holidays', go: 'วันหยุด' },
     { done: setup.form > 0, optional: true, t: 'อัปโหลดแบบประเมินของบริษัท', d: 'ไม่บังคับ ถ้าไม่อัปโหลดจะใช้แบบฟอร์มของระบบ', href: '/admin/eval-form', go: 'อัปโหลด' },
-    { done: !defaultPw, t: 'เปลี่ยนรหัสผ่าน HR', d: defaultPw ? 'ยังเป็นรหัสเริ่มต้น เปลี่ยนที่ Vercel → Settings → Environment Variables → ADMIN_PASSWORD แล้วกด Redeploy' : 'เปลี่ยนจากรหัสเริ่มต้นแล้ว' },
+    { done: setup.users > 0, t: 'สร้างบัญชีให้ HR, COO และ CEO', d: setup.users ? `มีบัญชีแล้ว ${setup.users} คน` : 'แต่ละคนเข้าด้วยชื่อผู้ใช้ของตัวเอง ระบบบันทึกได้ว่าใครตรวจอะไร', href: me?.role === 'admin' ? '/admin/users' : undefined, go: 'เพิ่มผู้ใช้' },
+    { done: !defaultPw, t: 'เปลี่ยนรหัสหลัก (admin)', d: defaultPw ? 'ยังเป็นรหัสเริ่มต้น hr12345 เปลี่ยนที่ Vercel → Settings → Environment Variables → ADMIN_PASSWORD แล้วกด Redeploy' : 'เปลี่ยนจากรหัสเริ่มต้นแล้ว' },
   ];
   const required = steps.filter((x) => !x.optional);
   const doneCount = required.filter((x) => x.done).length;
