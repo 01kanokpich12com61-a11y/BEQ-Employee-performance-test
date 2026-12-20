@@ -14,7 +14,7 @@ export const metadata = {
   description: 'แจ้งเตือนและสอบวัดผลพนักงานตามอายุงาน',
 };
 
-export const viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#f3f2e6' };
+export const viewport = { width: 'device-width', initialScale: 1, themeColor: '#f3f2e6' };
 
 export default function RootLayout({ children }) {
   return (
