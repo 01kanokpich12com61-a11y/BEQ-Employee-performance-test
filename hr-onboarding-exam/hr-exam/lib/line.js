@@ -73,7 +73,7 @@ export function examCard({ name, title, milestone, qCount, dueDate, url, reminde
     contents: {
       type: 'bubble',
       header: {
-        type: 'box', layout: 'vertical', backgroundColor: reminder ? '#6B4A1E' : '#1D4A2B', paddingAll: '16px',
+        type: 'box', layout: 'vertical', backgroundColor: '#1D4A2B', paddingAll: '16px',
         contents: [
           { type: 'text', text: head, color: '#DBB34B', size: 'sm', weight: 'bold', wrap: true },
           { type: 'text', text: title, color: '#FBF6E4', size: 'md', weight: 'bold', wrap: true, margin: 'sm' },

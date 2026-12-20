@@ -99,7 +99,8 @@ export default function SettingsClient({ line, webhookUrl, hr: allRecipients, hr
               {pv === null ? <div className="rm-chat rm-empty">กดปุ่มในเมนูด้านล่างเพื่อลอง</div> : (
                 <div className="rm-chat">
                   <div className="rm-me">{MENU_BTNS[pv]}</div>
-                  <div className="rm-bot">{previewReply(pv, ann, ct)}</div>
+                  <div className="rm-bot">{previewReply(pv, announcement || '', contact || '')}</div>
+                  {((pv === 4 && ann !== (announcement || '')) || (pv === 5 && ct !== (contact || ''))) && <div className="rm-note">ข้อความที่แก้ยังไม่ได้บันทึก LINE จะตอบตามที่บันทึกไว้ด้านบน กด "บันทึก" ก่อน</div>}
                 </div>
               )}
               <div className="rm-wrap">
@@ -138,11 +139,11 @@ export default function SettingsClient({ line, webhookUrl, hr: allRecipients, hr
         <div className="grid g2" style={{ marginTop: 16 }}>
           <label className="f"><span>ประกาศจาก HR (ตอบเมื่อพนักงานกด "ประกาศจาก HR")</span>
             <textarea rows={5} maxLength={1000} value={ann} onChange={(e) => setAnn(e.target.value)} placeholder="เช่น สัปดาห์นี้มีอบรมความปลอดภัย วันศุกร์ 10:00 ห้องประชุมใหญ่" />
-            <div className="row" style={{ marginTop: 6 }}><button type="button" className="btn ghost sm" disabled={ann === (announcement || '')} onClick={() => setKey('hr_announcement', ann)}>บันทึกประกาศ</button><span className="muted small">{ann.length}/1000 · เว้นว่างได้ถ้าไม่มีประกาศ</span></div>
+            <div className="row" style={{ marginTop: 6 }}><button type="button" className="btn ghost sm" disabled={ann === (announcement || '')} onClick={() => setKey('hr_announcement', ann)}>บันทึกประกาศ</button><span className="muted small">{ann.length}/1000</span>{ann !== (announcement || '') ? <span className="pill warn">ยังไม่ได้บันทึก</span> : announcement ? <span className="pill ok">บันทึกแล้ว</span> : null}</div>
           </label>
           <label className="f"><span>ช่องทางติดต่อ HR (ตอบเมื่อกด "ติดต่อ HR")</span>
             <textarea rows={5} maxLength={400} value={ct} onChange={(e) => setCt(e.target.value)} placeholder={'เช่น คุณนภา ฝ่ายบุคคล\nโทร 02-xxx-xxxx ต่อ 123\nอีเมล hr@beq.co.th\nจันทร์–ศุกร์ 08:30–17:30'} />
-            <div className="row" style={{ marginTop: 6 }}><button type="button" className="btn ghost sm" disabled={ct === (contact || '')} onClick={() => setKey('hr_contact', ct)}>บันทึกช่องทางติดต่อ</button><span className="muted small">{ct.length}/400</span></div>
+            <div className="row" style={{ marginTop: 6 }}><button type="button" className="btn ghost sm" disabled={ct === (contact || '')} onClick={() => setKey('hr_contact', ct)}>บันทึกช่องทางติดต่อ</button><span className="muted small">{ct.length}/400</span>{ct !== (contact || '') ? <span className="pill warn">ยังไม่ได้บันทึก</span> : contact ? <span className="pill ok">บันทึกแล้ว</span> : null}</div>
           </label>
         </div>
       </div>
