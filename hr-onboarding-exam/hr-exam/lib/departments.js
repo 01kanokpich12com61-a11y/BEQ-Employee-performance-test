@@ -107,8 +107,8 @@ export async function addStage(id, dayRaw) {
   const std = PROBATION.find((s) => s.d === day);
   const x = await one(
     `INSERT INTO exams (milestone_day, title, mc_count, essay_count, pass_percent, due_days, send_before_days, due_before_days, count_mode, auto_send, department)
-     VALUES ($1, $2, $3, $4, 70, 1, $5, $5, 'calendar', $6, $7) RETURNING id`,
-    [day, std?.title || `แบบทดสอบ ${day} วัน`, std?.mc || 10, std?.es ?? 1, std?.send ?? (day === 1 ? 0 : 1), day !== 1, d.name]
+     VALUES ($1, $2, $3, $4, 70, 1, $5, $5, $8, $6, $7) RETURNING id`,
+    [day, std?.title || `แบบทดสอบ ${day} วัน`, std?.mc || 10, std?.es ?? 1, std?.send ?? (day === 1 ? 0 : 1), day !== 1, d.name, std?.mode || 'calendar']
   );
   return { id: x.id };
 }

@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { q, one } from './db';
+import { q, one, getSetting } from './db';
 import { push, text, lineConfigured } from './line';
 import { appUrl, bkkToday, thDate, fmtScore } from './util';
 import { loadPlans, addDays as addD } from './schedule';
@@ -155,10 +155,17 @@ export async function warnHRBeforeReport() {
   }
   // One summary a day for HR: what tomorrow's report still needs, and everything waiting to be graded.
   const backlog = await one("SELECT count(*)::int n FROM assignments WHERE status='submitted'");
-  if (!parts.length && !backlog.n) return 0;
+  // Appraisal appointments tomorrow (30/60/90-day stages counted in whole months).
+  const appts = plans.rows.filter((r) => r.plan.appt && r.plan.grade === today && r.e.active);
+  if (!parts.length && !backlog.n && !appts.length) return 0;
   const hr = await q("SELECT line_user_id FROM hr_recipients WHERE role='hr'");
   const lines = ['🗂 สรุปงาน HR วันนี้'];
   if (parts.length) lines.push('', `⏰ พรุ่งนี้ (${thDate(target)}) ต้องรายงานผลให้ CEO / COO`, ...parts);
+  if (appts.length) {
+    const time = (await getSetting('appt_time', '16:00')) || '16:00';
+    lines.push('', `📅 นัดประเมิน ${thDate(appts[0].plan.appt)} เวลา ${time} น. รวม ${appts.length} คน (แจ้งพนักงานทาง LINE แล้วเช้านี้)`,
+      ...appts.slice(0, 15).map((r) => `• ${r.e.full_name}${r.e.department ? ` (${r.e.department})` : ''} · ${stageName(r.x.milestone_day).replace(/^แบบทดสอบ\s*/, '')}${r.a?.status === 'submitted' ? ' · ข้อเขียนยังไม่ได้ตรวจ' : !r.a || !['submitted', 'graded'].includes(r.a.status) ? ' · ยังไม่ได้ทำแบบทดสอบ' : ''}`));
+  }
   if (backlog.n) lines.push('', `📥 ข้อเขียนรอตรวจทั้งหมด ${backlog.n} ชุด`);
   lines.push('', `ตรวจได้ที่: ${appUrl()}/admin/grading`);
   const msg = text(lines.join('\n'));

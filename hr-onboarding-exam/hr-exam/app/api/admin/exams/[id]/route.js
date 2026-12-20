@@ -31,7 +31,7 @@ export async function PUT(req, { params }) {
     b.time_limit_min === '' || b.time_limit_min === null || b.time_limit_min === undefined ? null : int(b.time_limit_min, 1, 600),
     int(b.send_before_days, 0, 60) ?? 5,
     int(b.due_before_days, 0, 30) ?? 2,
-    b.count_mode === 'work' ? 'work' : 'calendar',
+    ['work', 'month'].includes(b.count_mode) ? b.count_mode : 'calendar',
     b.auto_send === false || b.auto_send === 'false' ? false : true,
     b.mode === 'hr' ? 'hr' : 'online',
     /^\d{4}-\d{2}-\d{2}$/.test(String(b.exam_date || '')) ? b.exam_date : null,

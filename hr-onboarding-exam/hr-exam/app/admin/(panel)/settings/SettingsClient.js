@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { api, ActionButton, CopyButton } from '@/components/ui';
 
-const KIND = { hr_report: 'ส่งรายงานให้ HR', exec_report: 'ส่งรายงานผู้บริหาร', hr_prereport: 'เตือน HR ก่อนรายงาน', exam_link: 'ส่งลิงก์ข้อสอบ', reminder: 'เตือนใกล้ครบกำหนด', hr_alert: 'แจ้ง HR มีข้อสอบรอตรวจ', result: 'แจ้งผลสอบ', cron: 'รอบตรวจประจำวัน' };
+const KIND = { hr_report: 'ส่งรายงานให้ HR', exec_report: 'ส่งรายงานผู้บริหาร', hr_prereport: 'เตือน HR ก่อนรายงาน', exam_link: 'ส่งลิงก์ข้อสอบ', reminder: 'เตือนใกล้ครบกำหนด', hr_alert: 'แจ้ง HR มีข้อสอบรอตรวจ', result: 'แจ้งผลสอบ', cron: 'รอบตรวจประจำวัน', appointment: 'แจ้งนัดประเมินพนักงาน', grader_digest: 'สรุปให้ผู้ตรวจ', grader_urgent: 'เตือนผู้ตรวจ (ต้องเสร็จวันนี้)' };
 
 const MENU_BTNS = ['กำหนดการสอบ', 'รายละเอียดการสอบ', 'ผลการประเมิน', 'คู่มือการสอบ', 'ประกาศจาก HR', 'ติดต่อ HR'];
 /** What the bot answers each button with (sample data; the real reply uses the employee's own data). */
@@ -18,7 +18,9 @@ function previewReply(i, ann, ct) {
   ][i];
 }
 
-export default function SettingsClient({ line, webhookUrl, hr: allRecipients, hrCode, execCode, grace, notifyResult, cronReady, logs, company, formNo, announcement, contact, richAt, quota, remindEmp, hrEach, pushes = {} }) {
+const APPT_TIMES = Array.from({ length: 27 }, (_, i) => `${String(7 + Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
+
+export default function SettingsClient({ line, webhookUrl, hr: allRecipients, hrCode, execCode, grace, notifyResult, cronReady, logs, company, formNo, announcement, contact, richAt, quota, remindEmp, hrEach, pushes = {}, appt = { time: '16:00', place: '' } }) {
   const router = useRouter();
   const [wh, setWh] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -32,6 +34,8 @@ export default function SettingsClient({ line, webhookUrl, hr: allRecipients, hr
   const [rm, setRm] = useState(null);
   const [rmBusy, setRmBusy] = useState(false);
   const [pv, setPv] = useState(null);
+  const [at, setAt] = useState(appt.time);
+  const [ap, setAp] = useState(appt.place);
 
   const setKey = async (key, value) => {
     try { await api('/api/admin/settings', 'POST', { action: 'set', key, value }); router.refresh(); } catch (e) { alert(e.message); }
@@ -103,7 +107,8 @@ export default function SettingsClient({ line, webhookUrl, hr: allRecipients, hr
         <div className="qt-split small">
           <span>ส่งแบบทดสอบ <b>{pushes.exam_link || 0}</b></span>
           <span>เตือนพนักงาน <b>{pushes.reminder || 0}</b></span>
-          <span>แจ้ง HR / ผู้ตรวจ <b>{(pushes.hr_alert || 0) + (pushes.hr_report || 0) + (pushes.hr_prereport || 0) + (pushes.grader_digest || 0)}</b></span>
+          <span>แจ้งนัดประเมิน <b>{pushes.appointment || 0}</b></span>
+          <span>แจ้ง HR / ผู้ตรวจ <b>{(pushes.hr_alert || 0) + (pushes.hr_report || 0) + (pushes.hr_prereport || 0) + (pushes.grader_digest || 0) + (pushes.grader_urgent || 0)}</b></span>
           <span>รายงานผู้บริหาร <b>{pushes.exec_report || 0}</b></span>
         </div>
         <div className="qt-opts">
@@ -221,6 +226,22 @@ export default function SettingsClient({ line, webhookUrl, hr: allRecipients, hr
             <input type="checkbox" checked={notifyResult === '1'} onChange={(e) => setKey('notify_result', e.target.checked ? '1' : '0')} />
             แจ้งคะแนนและผลผ่าน/ไม่ผ่านให้พนักงานทาง LINE หลังตรวจเสร็จ
           </label>
+        </div>
+
+        <div className="card">
+          <h2>📅 นัดประเมิน 30 / 60 / 90 วัน</h2>
+          <p className="small">นับครบเดือนแล้วถอยไป 1 วัน เช่น เริ่มงาน 26 ต.ค. 2569 → <b>23 พ.ย.</b> ส่งแบบทดสอบ ทำให้เสร็จในวันนั้น → <b>24 พ.ย.</b> ผู้ตรวจตรวจข้อเขียนให้เสร็จ และระบบแจ้งนัดพนักงานทาง LINE ตอน 08:00 → <b>25 พ.ย.</b> นัดประเมิน (ถ้าตรงวันหยุด ระบบเลื่อนเป็นวันทำงานก่อนหน้า)</p>
+          <div className="g2 grid" style={{ gap: 12 }}>
+            <label className="f"><span>เวลานัดประเมิน (ตั้งแต่)</span>
+              <select value={at} onChange={(e) => setAt(e.target.value)} style={{ width: '100%' }}>
+                {[...new Set([...APPT_TIMES, at])].sort().map((t) => <option key={t} value={t}>{t} น.</option>)}
+              </select></label>
+            <label className="f"><span>สถานที่ (ไม่ใส่ก็ได้)</span><input type="text" value={ap} maxLength={120} placeholder="เช่น ห้องประชุม HR ชั้น 2" onChange={(e) => setAp(e.target.value)} style={{ width: '100%' }} /></label>
+          </div>
+          <div className="row">
+            <button type="button" className="btn ghost sm" disabled={at === appt.time && ap === appt.place} onClick={async () => { if (at !== appt.time) await setKey('appt_time', at); if (ap !== appt.place) await setKey('appt_place', ap.trim()); }}>บันทึกนัดประเมิน</button>
+            {(at !== appt.time || ap !== appt.place) && <span className="pill warn">ยังไม่ได้บันทึก</span>}
+          </div>
         </div>
       </div>
 

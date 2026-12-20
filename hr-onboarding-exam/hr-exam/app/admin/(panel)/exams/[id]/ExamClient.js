@@ -219,6 +219,7 @@ function SettingsForm({ exam, holidays, onClose, onSaved }) {
             <select value={f.count_mode || 'calendar'} onChange={set('count_mode')}>
               <option value="calendar">นับทุกวัน รวมเสาร์–อาทิตย์และวันหยุด</option>
               <option value="work">นับเฉพาะวันทำงาน (ข้ามเสาร์–อาทิตย์และวันในเมนูวันหยุด)</option>
+              {exam.milestone_day % 30 === 0 && <option value="month">นับครบ {exam.milestone_day / 30} เดือน แล้วถอย 1 วัน (นัดประเมินวันนั้น)</option>}
             </select></label>}
           <label className="f"><span>ส่งแบบทดสอบล่วงหน้า (วัน ก่อนวันครบ)</span><input type="number" min="0" value={f.send_before_days} onChange={set('send_before_days')} /></label>
           <label className="f"><span>กำหนดส่งคำตอบ (วัน ก่อนวันครบ)</span><input type="number" min="0" value={f.due_before_days} onChange={set('due_before_days')} /></label>
@@ -246,6 +247,11 @@ function Timeline({ milestone, mode, send, due, holidays }) {
   const cal = new WorkCalendar(holidays);
   const p = cal.plan('2026-10-26', { milestone_day: milestone, count_mode: mode, send_before_days: send, due_before_days: due });
   const f = (iso) => { const d = new Date(iso + 'T00:00:00Z'); return `${TH_D[d.getUTCDay()]} ${d.getUTCDate()} ${TH_M[d.getUTCMonth()]}`; };
+  if (mode === 'month') return (
+    <div className="alert info small">
+      ตัวอย่าง: เริ่มงาน 26 ต.ค. → ส่งแบบทดสอบเช้า <b>{f(p.send)}</b> {p.send === p.due ? <>ทำให้เสร็จ<b>ในวันนั้น</b></> : <>ส่งคำตอบภายใน <b>{f(p.due)}</b></>} → <b>{f(p.grade)}</b> ผู้ตรวจตรวจข้อเขียนให้เสร็จ และแจ้งนัดพนักงานทาง LINE → <b>{f(p.appt)}</b> นัดประเมิน (เวลาตั้งที่เมนูตั้งค่า) และรายงานผู้บริหาร
+    </div>
+  );
   return (
     <div className="alert info small">
       ตัวอย่าง: เริ่มงานจันทร์ 26 ต.ค. (วันที่ 1) → ส่งแบบทดสอบเช้า <b>{f(p.send)}</b> → {p.send === p.due ? <>ต้องทำให้เสร็จ<b>ในวันเดียวกัน</b></> : <>ต้องส่งคำตอบภายใน <b>{f(p.due)}</b></>} → HR ตรวจ → รายงานผู้บริหาร <b>{f(p.report)}</b> (ครบ {isPeriodic(milestone) || mode !== 'work' ? stageLabel(milestone) : `${milestone} วันทำงาน`}){isPeriodic(milestone) && p.report.slice(0, 4) !== '2026' && <> ปี {Number(p.report.slice(0, 4)) + 543}</>}

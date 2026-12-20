@@ -39,9 +39,9 @@ export async function seedDepartmentExams(s, name) {
   for (const st of PROBATION) {
     await s.query(
       `INSERT INTO exams (milestone_day, title, description, mc_count, essay_count, pass_percent, due_days, send_before_days, due_before_days, count_mode, auto_send, department)
-       SELECT $1, $2, NULL, $3, $4, 70, 1, $5, $5, 'calendar', $6, $7
+       SELECT $1, $2, NULL, $3, $4, 70, 1, $5, $5, $8, $6, $7
         WHERE NOT EXISTS (SELECT 1 FROM exams WHERE department=$7 AND milestone_day=$1)`,
-      [st.d, st.title, st.mc, st.es, st.send ?? 1, st.auto !== false, name]
+      [st.d, st.title, st.mc, st.es, st.send ?? 1, st.auto !== false, name, st.mode || 'calendar']
     );
   }
   await s.query(
@@ -58,7 +58,7 @@ function ensureSchema() {
       const s = sql();
       const v = await s.query("SELECT value FROM settings WHERE key='schema_v'").catch(() => []);
       const ver = Number(v[0]?.value || 0);
-      if (ver >= 12) return;
+      if (ver >= 13) return;
       if (ver < 3) {
         await s.query('CREATE TABLE IF NOT EXISTS holidays (d DATE PRIMARY KEY, name TEXT NOT NULL)');
         await s.query("ALTER TABLE exams ADD COLUMN IF NOT EXISTS count_mode TEXT NOT NULL DEFAULT 'calendar'");
@@ -147,6 +147,13 @@ function ensureSchema() {
       await s.query("ALTER TABLE departments ADD COLUMN IF NOT EXISTS graders INT[] NOT NULL DEFAULT '{}'");
       await s.query("ALTER TABLE exams ADD COLUMN IF NOT EXISTS graders INT[] NOT NULL DEFAULT '{}'");
       await s.query("INSERT INTO settings(key,value) VALUES('schema_v','12') ON CONFLICT(key) DO UPDATE SET value='12'");
+      if (ver < 13) {
+        // v13: 30/60/90-day stages count whole months, stepping back one day: start 26 Oct → appraisal 25 Nov,
+        // exam 23 Nov (done that day), written answers graded and the employee told on 24 Nov.
+        await s.query(`UPDATE exams SET count_mode='month', send_before_days=2, due_before_days=2
+                        WHERE milestone_day IN (30, 60, 90) AND count_mode='calendar'`);
+        await s.query("INSERT INTO settings(key,value) VALUES('schema_v','13') ON CONFLICT(key) DO UPDATE SET value='13'");
+      }
     })().catch((e) => { _schema = null; throw e; });
   }
   return _schema;

@@ -138,6 +138,7 @@ async function handle(ev) {
   if (msg === 'กำหนดการสอบ') {
     if (!emp) return reply(ev.replyToken, text(NOT_LINKED));
     const { rows, today } = await loadPlans({ employeeIds: [emp.id] });
+    const apptTime = (await getSetting('appt_time', '16:00')) || '16:00';
     const DONE = ['submitted', 'graded'];
     const items = rows
       .filter((r) => r.x.milestone_day < 100000 || r.plan.report >= today)
@@ -145,6 +146,9 @@ async function handle(ev) {
       .slice(0, 12)
       .map((r) => {
         const name = stageName(r.x.milestone_day).replace(/^แบบทดสอบ/, '').replace(/^ด่าน /, '').trim() || stageName(r.x.milestone_day);
+        // 30/60/90 days: also show the appraisal appointment while it is still ahead.
+        if (r.plan.appt && r.plan.appt >= today && (!r.a || ['submitted', 'graded'].includes(r.a.status)) && r.plan.due < today)
+          return item({ mark: '📅', markColor: C.green, name, detail: `นัดประเมิน ${thDate(r.plan.appt)} ${apptTime} น.`, detailColor: C.green, highlight: true });
         if (r.a && DONE.includes(r.a.status)) return item({ mark: '✓', markColor: C.green, name, detail: 'ส่งแล้ว', detailColor: C.green });
         if (r.a && ['sent', 'in_progress', 'pending'].includes(r.a.status))
           return item({ mark: '▶', markColor: C.amber, name, detail: `ทำภายใน ${thDate(r.plan.due)}`, detailColor: C.amber, highlight: true });

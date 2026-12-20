@@ -3,7 +3,7 @@ import { randomToken } from './auth';
 import { shuffle, examLink, num, bkkToday, fmtScore, appUrl } from './util';
 import { push, examCard, text, lineConfigured } from './line';
 import { getCalendar, loadPlans, addDays } from './schedule';
-import { isAutoType } from './stage';
+import { isAutoType, stageName } from './stage';
 import { parseSelect, scoreSelect } from './qselect';
 
 /**
@@ -461,6 +461,9 @@ export async function runDaily({ dryRun = false } = {}) {
 
   const { sendDueExecReports } = await import('./report');
   try { summary.reports = await sendDueExecReports(); } catch (e) { summary.errors.push('รายงานผู้บริหาร: ' + e.message); }
+  // Month stages: on the day before the appraisal, tell the employee the appointment and push graders to finish.
+  try { summary.appointments = await notifyAppointments({ cal, today, rows }); } catch (e) { summary.errors.push('แจ้งนัดประเมิน: ' + e.message); }
+  try { summary.gradersUrgent = await notifyGraders({ morning: true, rows, today }); } catch (e) { summary.errors.push('แจ้งผู้ตรวจ: ' + e.message); }
   return summary;
 }
 
@@ -485,31 +488,85 @@ export async function runAfternoon() {
   return summary;
 }
 
-/** 16:00: one LINE summary to each grader who has written answers waiting (once a day, only when there is work). */
-export async function notifyGraders() {
+const TH_DAYS = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
+const TH_MONTHS_FULL = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+/** "วันพุธที่ 25 พฤศจิกายน 2569" */
+export function thLongDate(iso) {
+  const [y, m, d] = iso.split('-').map(Number);
+  return `วัน${TH_DAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]}ที่ ${d} ${TH_MONTHS_FULL[m - 1]} ${y + 543}`;
+}
+const honorific = (n) => (/^(คุณ|หมอ|นพ|พญ|ดร)/.test(n) ? n : `คุณ${n}`);
+
+/** Written answers whose grading deadline (the day before the appraisal) is today or already passed. */
+function urgentIds(rows, today) {
+  return rows.filter((r) => r.a?.status === 'submitted' && r.plan.grade && r.plan.grade <= today).map((r) => r.a.id);
+}
+
+/**
+ * LINE summary to each grader with written answers waiting, at most once per run kind a day.
+ * 16:00 (default): everyone with work waiting. 08:00 (morning): only graders with papers that must be
+ * graded today because the appraisal is tomorrow.
+ */
+export async function notifyGraders({ morning = false, rows = null, today = bkkToday() } = {}) {
   if (!lineConfigured()) return 0;
   const { GRADERS_OF_X } = await import('./graders');
-  const rows = await q(
+  const urgent = urgentIds(rows || (await loadPlans()).rows, today);
+  if (morning && !urgent.length) return 0;
+  const people = await q(
     `SELECT u.id, u.display_name, u.line_user_id, count(a.id)::int n,
+            count(a.id) FILTER (WHERE a.id = ANY($1::int[]))::int urgent,
             string_agg(DISTINCT COALESCE(x.department, '-'), ', ') depts
        FROM admin_users u
        JOIN assignments a ON a.status='submitted'
        JOIN exams x ON x.id=a.exam_id
       WHERE u.active AND u.line_user_id IS NOT NULL AND u.id = ANY(${GRADERS_OF_X})
-      GROUP BY u.id`
+      GROUP BY u.id`,
+    [urgent]
   );
+  const kind = morning ? 'grader_urgent' : 'grader_digest';
+  const { card, para, fact } = await import('./lineCards');
   let n = 0;
-  for (const u of rows) {
-    const today = bkkToday();
-    if (await one("SELECT 1 FROM notification_log WHERE kind='grader_digest' AND detail LIKE $1 LIMIT 1", [`${today} #${u.id} %`])) continue;
-    const { card, para, fact } = await import('./lineCards');
+  for (const u of people) {
+    if (morning && !u.urgent) continue;
+    if (await one('SELECT 1 FROM notification_log WHERE kind=$1 AND detail LIKE $2 LIMIT 1', [kind, `${today} #${u.id} %`])) continue;
+    const body = [fact('รอตรวจ', `${u.n} ชุด`)];
+    if (u.urgent) body.push(fact('ต้องเสร็จวันนี้', `${u.urgent} ชุด (ก่อนวันนัดประเมิน)`, { color: '#B4402F' }));
+    body.push(fact('แผนก', u.depts), para('ตรวจแล้วระบบรวมคะแนนและส่งรายงานให้ HR อัตโนมัติ', { color: '#7A7A62', size: 'xs' }));
     const r = await push(u.line_user_id, card({
-      kicker: 'ข้อเขียนรอตรวจ', title: /^(คุณ|หมอ|นพ|พญ|ดร)/.test(u.display_name) ? u.display_name : `คุณ${u.display_name}`,
-      body: [fact('รอตรวจ', `${u.n} ชุด`), fact('แผนก', u.depts), para('ตรวจแล้วระบบรวมคะแนนและส่งรายงานให้ HR อัตโนมัติ', { color: '#7A7A62', size: 'xs' })],
-      buttons: [{ label: 'เปิดหน้าตรวจข้อสอบ', uri: `${appUrl()}/admin/grading` }],
+      kicker: u.urgent ? 'ข้อเขียนต้องตรวจให้เสร็จวันนี้' : 'ข้อเขียนรอตรวจ', title: honorific(u.display_name),
+      body, buttons: [{ label: 'เปิดหน้าตรวจข้อสอบ', uri: `${appUrl()}/admin/grading` }],
+      altText: u.urgent ? `ข้อเขียน ${u.urgent} ชุดต้องตรวจให้เสร็จวันนี้` : `ข้อเขียนรอตรวจ ${u.n} ชุด`,
     }));
-    await log('grader_digest', r.ok, `${today} #${u.id} ${u.display_name}: ${u.n} ชุด${r.ok ? '' : ' · ' + r.error}`);
+    await log(kind, r.ok, `${today} #${u.id} ${u.display_name}: ${u.n} ชุด${u.urgent ? ` (ด่วน ${u.urgent})` : ''}${r.ok ? '' : ' · ' + r.error}`);
     if (r.ok) n++;
+  }
+  return n;
+}
+
+/**
+ * 08:00 on the day before the appraisal (month stages): tell each employee the appointment date and time.
+ * One push per person; never twice for the same appointment.
+ */
+export async function notifyAppointments({ rows, today }) {
+  if (!lineConfigured()) return 0;
+  const time = (await getSetting('appt_time', '16:00')) || '16:00';
+  const place = (await getSetting('appt_place', '')).trim();
+  const { card, para, fact } = await import('./lineCards');
+  let n = 0;
+  for (const r of rows) {
+    if (!r.plan.appt || r.plan.grade !== today || !r.e.active || !r.e.line_user_id) continue;
+    const key = `${r.plan.appt} E${r.e.id} M${r.x.milestone_day}`;
+    if (await one("SELECT 1 FROM notification_log WHERE kind='appointment' AND detail LIKE $1 LIMIT 1", [`${key}%`])) continue;
+    const body = [fact('วันที่', thLongDate(r.plan.appt)), fact('เวลา', `${time} น. เป็นต้นไป`)];
+    if (place) body.push(fact('สถานที่', place));
+    body.push(para('กรุณามาตามเวลานัด หากติดธุระหรือมีเหตุจำเป็น กรุณาแจ้งฝ่าย HR ล่วงหน้า', { color: '#7A7A62', size: 'xs' }));
+    const stage = stageName(r.x.milestone_day).replace(/^แบบทดสอบ\s*/, '');
+    const res = await push(r.e.line_user_id, card({
+      kicker: 'นัดหมายประเมินผล', title: `ประเมินผลงาน ${stage}`, sub: `คุณ${r.e.full_name}`, body,
+      altText: `นัดหมายประเมิน ${stage}: ${thLongDate(r.plan.appt)} เวลา ${time} น.`,
+    }));
+    await log('appointment', res.ok, `${key} ${r.e.full_name}${res.ok ? '' : ' · ' + res.error}`, r.a?.id || null, r.e.id);
+    if (res.ok) n++;
   }
   return n;
 }

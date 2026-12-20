@@ -1,5 +1,6 @@
 
 /**
+ * Probation calendar. 'month' (30/60/90 days): whole months stepping back one day, see reportDate.
  * Probation calendar. Default ('calendar'): every day counts, weekends and holidays included;
  * the first day at work is day 1, so the 7-day exam is sent on day 6 and done that day.
  * Optional per exam ('work'): count working days only, using the rules below.
@@ -28,6 +29,9 @@ export function addMonths(iso, n) {
   t.setUTCDate(Math.min(d, last));
   return t.toISOString().slice(0, 10);
 }
+
+/** 30 → 1 month, 60 → 2, 90 → 3 (used by count_mode 'month'). */
+export const monthsOf = (days) => Math.max(1, Math.round(Number(days) / 30));
 
 export function daysBetween(a, b) {
   return Math.round((new Date(b + 'T00:00:00Z') - new Date(a + 'T00:00:00Z')) / 86400000);
@@ -83,6 +87,11 @@ export class WorkCalendar {
     if (Number(exam.milestone_day) >= 360) return addMonths(start, Math.round((Number(exam.milestone_day) * 12) / 365));
     const m = Number(exam.milestone_day);
     if (exam.count_mode === 'work') return this.nthWork(start, m);
+    // Whole months, stepping back one day (start 26 Oct, 1 month → 25 Nov); a weekend or holiday moves it earlier.
+    if (exam.count_mode === 'month') {
+      const d = addDays(addMonths(start, monthsOf(m)), -1);
+      return this.isWork(d) ? d : this.prevWork(d, 1);
+    }
     return addDays(start, m - 1);
   }
 
@@ -92,6 +101,10 @@ export class WorkCalendar {
     if (!report) return null;
     const sb = Math.max(0, Number(exam.send_before_days ?? 1));
     const db = Math.max(0, Number(exam.due_before_days ?? 1));
+    if (exam.count_mode === 'month') {
+      // report = appraisal appointment; grade = the working day before it (written answers graded, employee told).
+      return { report, send: this.prevWork(report, sb), due: this.prevWork(report, db), grade: this.prevWork(report, 1), appt: report };
+    }
     if (exam.count_mode !== 'work') return { report, send: addDays(report, -sb), due: addDays(report, -db) };
     return { report, send: this.prevWork(report, sb), due: this.prevWork(report, db) };
   }

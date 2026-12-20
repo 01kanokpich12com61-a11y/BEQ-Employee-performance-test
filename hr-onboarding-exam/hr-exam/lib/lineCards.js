@@ -59,10 +59,10 @@ export function item({ mark = '•', markColor = C.muted, name, detail, detailCo
 }
 
 /** A label / value row (for exam facts). */
-export function fact(label, value) {
+export function fact(label, value, opts = {}) {
   return {
     type: 'box', layout: 'horizontal', spacing: 'md',
-    contents: [t(label, { flex: 3, color: C.muted }), t(value, { flex: 5, align: 'end', weight: 'bold' })],
+    contents: [t(label, { flex: 3, color: C.muted }), t(value, { flex: 5, align: 'end', weight: 'bold', wrap: true, ...opts })],
   };
 }
 

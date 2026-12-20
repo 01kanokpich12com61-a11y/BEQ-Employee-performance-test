@@ -32,9 +32,9 @@ export const PROBATION = [
   { d: 1, title: 'แบบทดสอบวันแรก: ปฐมนิเทศ', mc: 10, es: 1, send: 0, auto: false },
   { d: 7, title: 'แบบทดสอบ 7 วัน', mc: 10, es: 1 },
   { d: 14, title: 'แบบทดสอบ 14 วัน', mc: 10, es: 1 },
-  { d: 30, title: 'แบบทดสอบ 30 วัน', mc: 15, es: 2 },
-  { d: 60, title: 'แบบทดสอบ 60 วัน', mc: 15, es: 2 },
-  { d: 90, title: 'แบบทดสอบ 90 วัน', mc: 20, es: 2 },
+  { d: 30, title: 'แบบทดสอบ 30 วัน', mc: 15, es: 2, send: 2, mode: 'month' },
+  { d: 60, title: 'แบบทดสอบ 60 วัน', mc: 15, es: 2, send: 2, mode: 'month' },
+  { d: 90, title: 'แบบทดสอบ 90 วัน', mc: 20, es: 2, send: 2, mode: 'month' },
   { d: 119, title: 'แบบทดสอบ 119 วัน: ประเมินก่อนผ่านทดลองงาน', mc: 20, es: 3 },
 ];
 
