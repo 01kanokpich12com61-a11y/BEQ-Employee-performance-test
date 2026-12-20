@@ -523,3 +523,32 @@ img.side-mark { width: 32px; height: 32px; border-radius: 50%; display: block; b
 .mtop { background: linear-gradient(90deg, #13916a, #0e7d5b) !important; border-bottom-color: rgba(255,255,255,.2) !important; }
 .mtop button { color: #fff !important; background: rgba(255,255,255,.16) !important; }
 .mtop .badge { background: #fff !important; color: var(--forest) !important; }
+
+/* menu bar: soft pastel mint ("cute green") */
+.side {
+  background:
+    radial-gradient(360px 260px at 0% 0%, rgba(255,255,255,.7), transparent 70%),
+    radial-gradient(300px 260px at 100% 100%, rgba(140,235,200,.45), transparent 70%),
+    linear-gradient(180deg, #d9f8e9 0%, #c3f0da 55%, #afe8cd 100%) !important;
+  border-right: 1px solid #a8e2c7 !important;
+  color: #2f6b55 !important;
+}
+.side .logo { color: #0b4a36 !important; }
+.side .logo small, .side-who small, .side-pulse, .side-acts a.link, .side-acts button, .side button.link, .side form button { color: #3f7a63 !important; }
+.side-acts a.link:hover, .side-acts button:hover, .side button.link:hover { color: #0b4a36 !important; }
+.side img.side-mark { box-shadow: 0 0 0 2px #fff, 0 6px 14px -6px rgba(11,74,54,.5); }
+.side nav a { color: #1f5a45 !important; border-radius: 999px !important; }
+.side nav a .nav-ico { color: #2f8a68 !important; opacity: 1; }
+.side nav a:hover { background: rgba(255,255,255,.55) !important; color: #0b4a36 !important; }
+.side nav a.active { background: #fff !important; color: #0a7a55 !important; border-color: transparent !important;
+  box-shadow: 0 8px 20px -10px rgba(16,140,98,.55), 0 0 0 3px rgba(255,255,255,.5) !important; }
+.side nav a.active::before { display: none; }
+.side nav a.active .nav-ico { color: #12b07a !important; }
+.side-pulse, .side-me { background: rgba(255,255,255,.6) !important; border-color: rgba(255,255,255,.9) !important; }
+.side-pulse i { background: #12b07a !important; }
+.side .badge { background: #ff8fab !important; color: #fff !important; box-shadow: 0 4px 10px -4px rgba(255,120,150,.8) !important; }
+.side-av { background: linear-gradient(160deg, #5fe0ad, #12b07a) !important; color: #fff !important; box-shadow: 0 0 0 3px #fff !important; }
+.side-who b { color: #0b4a36 !important; }
+.mtop { background: linear-gradient(90deg, #d9f8e9, #c3f0da) !important; color: #0b4a36 !important; border-bottom-color: #a8e2c7 !important; }
+.mtop button { color: #0a7a55 !important; background: rgba(255,255,255,.7) !important; }
+.mtop .badge { background: #ff8fab !important; color: #fff !important; }
