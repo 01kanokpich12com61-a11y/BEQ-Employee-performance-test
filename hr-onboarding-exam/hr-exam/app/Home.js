@@ -68,17 +68,17 @@ export default function Home({ company }) {
             <>
               <p className="hp-eyebrow">สวัสดี คุณ{firstName}</p>
               {me.today < 0 ? (
-                <h1 className="hp-big"><span className="hp-num">{-me.today}</span><span className="hp-unit">วัน<br />ก่อนเริ่มงานวันแรก</span></h1>
+                <h1 className="hp-big"><span className="hp-numwrap"><span className="hp-num">{-me.today}</span></span><span className="hp-unit">วัน<br />ก่อนเริ่มงานวันแรก</span></h1>
               ) : me.today === 1 ? (
                 <h1 className="hp-big"><span className="hp-unit">วันนี้วันแรก<br />ยินดีต้อนรับ</span></h1>
               ) : (
-                <h1 className="hp-big"><span className="hp-num">{me.today}</span><span className="hp-unit">วันแล้ว<br />ที่คุณอยู่กับเรา</span></h1>
+                <h1 className="hp-big"><span className="hp-numwrap"><span className="hp-num">{me.today}</span></span><span className="hp-unit">วันแล้ว<br />ที่คุณอยู่กับเรา</span></h1>
               )}
               <p className="hp-lead">{me.open.length ? 'มีแบบทดสอบรอคุณอยู่ ใช้เวลาไม่นาน ทำให้เสร็จภายในวันนี้นะ' : me.next ? `${me.next.periodic ? `รอบประเมินถัดไปคือ ${me.next.label}` : `${me.today < 0 ? 'แบบทดสอบด่านแรก' : 'ด่านต่อไป'}คือ ${me.next.label}`} ระบบจะส่งลิงก์ให้ทาง LINE ${me.next.sendIn > 0 ? `วันที่ ${me.next.sendOn}` : 'วันนี้'}` : 'ตอนนี้ยังไม่มีแบบทดสอบที่ต้องทำ'}</p>
             </>
           ) : (
             <>
-              <h1 className="hp-big"><span className="hp-num">119</span><span className="hp-unit">วันแรก<br />ของคุณ</span></h1>
+              <h1 className="hp-big"><span className="hp-numwrap"><span className="hp-num">119</span></span><span className="hp-unit">วันแรก<br />ของคุณ</span></h1>
               <p className="hp-lead">เริ่มด้วยแบบทดสอบวันแรกหลังปฐมนิเทศ จากนั้นอีก 6 ด่าน ระบบส่งให้ทาง LINE ก่อนครบแต่ละด่าน 1 วัน ทำให้เสร็จในวันนั้น แล้วฝ่าย HR จะตรวจและรายงานผลต่อผู้บริหาร</p>
             </>
           )}

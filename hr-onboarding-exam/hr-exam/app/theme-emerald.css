@@ -716,3 +716,23 @@ img.side-mark { width: 32px; height: 32px; border-radius: 50%; display: block; b
 }
 .hp-hrbtn.hp-hrhome { width: 44px; height: 44px; padding: 0 !important; display: inline-grid; place-items: center; border-radius: 50%; color: #1d4a2b; }
 .hp-hrbtn.hp-hrhome:hover { color: #0f2d18; border-color: #c9a44c; }
+
+/* hero ring v2: a quiet dotted orbit sized to the number only, with one gold "planet"; never over the text */
+.hp-big::before, .hp-big::after { content: none !important; }
+.hp-big { isolation: isolate; }
+.hp-numwrap { position: relative; display: inline-flex; flex: none; }
+.hp-numwrap::before, .hp-numwrap::after {
+  content: ''; position: absolute; z-index: -1; pointer-events: none; left: 50%; top: 50%;
+  height: 118%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%;
+}
+.hp-numwrap::before {
+  border: 1.5px dashed rgba(169,133,47,.38);
+  background: radial-gradient(circle, rgba(219,179,75,.16), rgba(219,179,75,0) 62%);
+}
+.hp-numwrap::after {
+  height: calc(118% + 22px); border-radius: 0;
+  background: radial-gradient(circle at 50% 11px, #dbb34b 0 5px, rgba(219,179,75,.3) 5.5px 10px, transparent 10.5px);
+  animation: hp-orbit 18s linear infinite;
+}
+.hp-unit, .hp-lead, .hp-eyebrow { position: relative; z-index: 1; }
+@media (prefers-reduced-motion: reduce) { .hp-numwrap::after { animation: none; } }
