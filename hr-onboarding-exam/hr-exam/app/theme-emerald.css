@@ -465,3 +465,7 @@ body { font-family: var(--font); background: var(--bg); color: var(--ink); lette
 .side-acts { display: flex; gap: 16px; padding: 4px 12px; font-size: 13.5px; }
 .side-acts a.link { color: var(--muted); }
 .side-acts a.link:hover { color: var(--brand); text-decoration: none; }
+
+/* company logo */
+.brand-logo { width: 34px; height: 34px; flex: none; display: block; border-radius: 50%; box-shadow: 0 4px 14px -6px rgba(6,40,20,.45); }
+img.side-mark { width: 32px; height: 32px; border-radius: 50%; display: block; box-shadow: 0 4px 12px -6px rgba(6,40,20,.45); }
