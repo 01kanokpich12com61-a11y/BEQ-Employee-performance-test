@@ -714,3 +714,5 @@ img.side-mark { width: 32px; height: 32px; border-radius: 50%; display: block; b
   .sp-i.is-current .sp-dot, .sp-i.is-open .sp-dot { animation: sp-pulse 2.4s ease-in-out infinite; }
   @keyframes sp-pulse { 50% { box-shadow: 0 0 0 9px rgba(219,179,75,.08), 0 0 22px rgba(219,179,75,.6); } }
 }
+.hp-hrbtn.hp-hrhome { width: 44px; height: 44px; padding: 0 !important; display: inline-grid; place-items: center; border-radius: 50%; color: #1d4a2b; }
+.hp-hrbtn.hp-hrhome:hover { color: #0f2d18; border-color: #c9a44c; }
