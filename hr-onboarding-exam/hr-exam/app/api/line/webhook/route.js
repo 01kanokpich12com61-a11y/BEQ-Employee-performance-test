@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { verifySignature, reply, text, getProfile } from '@/lib/line';
+import { verifySignature, reply, text, getProfile, examCard } from '@/lib/line';
+import { card, para, sep, item, fact, step, C } from '@/lib/lineCards';
 import { q, one, getSetting } from '@/lib/db';
 import { sendAssignment } from '@/lib/exam';
 import { examLink, thDate, fmtScore, STATUS_TH, appUrl } from '@/lib/util';
@@ -38,7 +39,11 @@ async function handle(ev) {
     ));
   }
   if (ev.type !== 'message' || ev.message?.type !== 'text') return;
-  const msg = ev.message.text.trim();
+  // Menu buttons are matched loosely (spaces and letter case ignored), so a hand-made rich menu still works.
+  const norm = (t) => t.replace(/\s+/g, '').toLowerCase();
+  const BUTTONS = ['กำหนดการสอบ', 'รายละเอียดการสอบ', 'ผลการประเมิน', 'คู่มือการสอบ', 'ประกาศจาก HR', 'ติดต่อ HR'];
+  const raw = ev.message.text.trim();
+  const msg = BUTTONS.find((b) => norm(b) === norm(raw)) || raw;
   const digits = msg.replace(/[\s-]/g, '');
 
   // HR registration: "HR 12345678"  ·  Executive registration: "ผู้บริหาร 12345678" or "EXEC 12345678"
@@ -84,70 +89,84 @@ async function handle(ev) {
 
   const emp = await one('SELECT * FROM employees WHERE line_user_id=$1', [userId]);
 
-  // ---- the 6 buttons of the LINE OA menu ----
+  // ---- the 6 buttons of the LINE OA menu (answered as BEQ-styled cards) ----
   if (msg === 'ประกาศจาก HR') {
     const a = (await getSetting('hr_announcement', '')).trim();
-    return reply(ev.replyToken, text(a ? `📢 ประกาศจากฝ่าย HR\n\n${a}` : 'ตอนนี้ยังไม่มีประกาศจากฝ่าย HR', MENU));
+    return reply(ev.replyToken, card({
+      kicker: 'ประกาศจาก HR', title: a ? 'ประกาศจากฝ่ายบุคคล' : 'ยังไม่มีประกาศ',
+      body: a ? a.split(/\n+/).map((l) => para(l)) : [para('ตอนนี้ยังไม่มีประกาศจากฝ่าย HR เมื่อมีประกาศใหม่จะแสดงที่นี่', { color: C.muted })],
+    }));
   }
   if (msg === 'ติดต่อ HR') {
     const c = (await getSetting('hr_contact', '')).trim();
-    return reply(ev.replyToken, text(`☎️ ติดต่อฝ่าย HR\n\n${c || 'พิมพ์คำถามทิ้งไว้ในแชตนี้ได้เลย ฝ่าย HR จะติดต่อกลับ'}`, MENU));
+    const phone = (c.match(/(?:\+66|0)[\d\s-]{8,12}\d/) || [])[0];
+    const lines = c ? c.split(/\n+/).filter(Boolean) : ['พิมพ์คำถามทิ้งไว้ในแชตนี้ได้เลย ฝ่าย HR จะติดต่อกลับ'];
+    return reply(ev.replyToken, card({
+      kicker: 'ติดต่อ HR', title: 'ฝ่ายบุคคล',
+      body: lines.map((l, i) => para(l, i === 0 && c ? { weight: 'bold', size: 'md' } : {})),
+      buttons: phone ? [{ label: `โทร ${phone.replace(/\s/g, '')}`.slice(0, 20), uri: `tel:${phone.replace(/[\s-]/g, '')}` }] : [],
+    }));
   }
   if (msg === 'คู่มือการสอบ') {
-    return reply(ev.replyToken, text([
-      '📖 คู่มือการสอบ',
-      '',
-      '1) ระบบส่งลิงก์แบบทดสอบมาทาง LINE นี้ 1 วันก่อนครบแต่ละด่าน (วันแรก HR ส่งให้ตอนปฐมนิเทศ)',
-      '2) กดลิงก์ แล้วทำให้เสร็จภายในวันที่ได้รับ ทำบนมือถือได้เลย',
-      '3) ต้องตอบทุกข้อ แต่ละคนได้ลำดับข้อไม่เหมือนกัน บางชุดมีจับเวลา เมื่อหมดเวลาระบบจะส่งให้อัตโนมัติ',
-      '4) ถ้าเน็ตหลุด คำตอบที่ทำไว้ยังอยู่ เปิดลิงก์เดิมแล้วทำต่อได้',
-      '5) ส่งหลังกำหนดยังส่งได้ แต่จะถูกบันทึกว่า "ส่งช้า"',
-      '6) หลังส่ง เขียนความเห็นของตัวเองถึงฝ่าย HR ได้ในหน้าส่งแล้ว',
-      '',
-      `ดูแบบทดสอบทั้งหมดได้ที่ ${appUrl()} (ใช้รหัสพนักงาน + รหัส 6 หลัก)`,
-    ].join('\n'), MENU));
+    return reply(ev.replyToken, card({
+      kicker: 'คู่มือการสอบ', title: 'ทำแบบทดสอบอย่างไร',
+      body: [
+        step(1, 'ระบบส่งลิงก์มาทาง LINE นี้ 1 วันก่อนครบแต่ละด่าน (วันแรก HR ส่งให้ตอนปฐมนิเทศ)'),
+        step(2, 'กดลิงก์แล้วทำให้เสร็จภายในวันที่ได้รับ ทำบนมือถือได้เลย'),
+        step(3, 'ตอบให้ครบทุกข้อ บางชุดจับเวลา หมดเวลาระบบส่งให้อัตโนมัติ'),
+        step(4, 'ถ้าเน็ตหลุด คำตอบยังอยู่ เปิดลิงก์เดิมทำต่อได้'),
+        step(5, 'ส่งหลังกำหนดได้ แต่จะถูกบันทึกว่า "ส่งช้า"'),
+        step(6, 'หลังส่ง เขียนความเห็นถึงฝ่าย HR ได้ในหน้าส่งแล้ว'),
+      ],
+      buttons: [{ label: 'เปิดหน้าแบบทดสอบ', uri: appUrl() }, { label: 'ดูกำหนดการสอบ', text: 'กำหนดการสอบ' }],
+    }));
   }
   if (msg === 'กำหนดการสอบ') {
     if (!emp) return reply(ev.replyToken, text(NOT_LINKED));
     const { rows, today } = await loadPlans({ employeeIds: [emp.id] });
     const DONE = ['submitted', 'graded'];
-    const lines = rows
+    const items = rows
       .filter((r) => r.x.milestone_day < 100000 || r.plan.report >= today)
       .sort((a, b) => (a.plan.report < b.plan.report ? -1 : 1))
       .slice(0, 12)
       .map((r) => {
-        const name = stageName(r.x.milestone_day);
-        if (r.a && DONE.includes(r.a.status)) return `✅ ${name} · ส่งแล้ว`;
-        const day = r.plan.send === r.plan.due ? thDate(r.plan.due) : `${thDate(r.plan.send)} – ${thDate(r.plan.due)}`;
-        if (r.a && ['sent', 'in_progress', 'pending'].includes(r.a.status)) return `👉 ${name} · ทำได้แล้ว (ภายใน ${thDate(r.plan.due)})`;
-        if (r.plan.due < today) return `• ${name} · เลยกำหนด ${thDate(r.plan.due)}`;
-        return `• ${name} · ${r.x.milestone_day === 1 ? 'HR ส่งให้ตอนปฐมนิเทศ' : day}`;
+        const name = stageName(r.x.milestone_day).replace(/^แบบทดสอบ/, '').replace(/^ด่าน /, '').trim() || stageName(r.x.milestone_day);
+        if (r.a && DONE.includes(r.a.status)) return item({ mark: '✓', markColor: C.green, name, detail: 'ส่งแล้ว', detailColor: C.green });
+        if (r.a && ['sent', 'in_progress', 'pending'].includes(r.a.status))
+          return item({ mark: '▶', markColor: C.amber, name, detail: `ทำภายใน ${thDate(r.plan.due)}`, detailColor: C.amber, highlight: true });
+        if (r.plan.due < today) return item({ mark: '!', markColor: C.red, name, detail: `เลยกำหนด ${thDate(r.plan.due)}`, detailColor: C.red });
+        return item({ name, detail: r.x.milestone_day === 1 ? 'HR ส่งให้ตอนปฐมนิเทศ' : thDate(r.plan.send) });
       });
-    return reply(ev.replyToken, text(
-      lines.length ? `📅 กำหนดการสอบของคุณ${emp.full_name}\n\n${lines.join('\n')}` : 'ยังไม่มีกำหนดการสอบสำหรับคุณ',
-      MENU
-    ));
+    return reply(ev.replyToken, card({
+      kicker: 'กำหนดการสอบ', title: `คุณ${emp.full_name}`, sub: 'วันที่ในรายการคือวันที่จะได้รับแบบทดสอบ',
+      body: items.length ? items : [para('ยังไม่มีกำหนดการสอบสำหรับคุณ', { color: C.muted })],
+      buttons: [{ label: 'แบบทดสอบที่ต้องทำ', text: 'รายละเอียดการสอบ' }],
+    }));
   }
 
   if (msg === 'รายละเอียดการสอบ' || /แบบทดสอบ|ข้อสอบ|ลิงก์|ลิ้ง/.test(msg)) {
     if (!emp) return reply(ev.replyToken, text(NOT_LINKED));
     const open = await q(
-      `SELECT a.token, a.due_date::text due, a.status, x.title, x.time_limit_min, jsonb_array_length(COALESCE(a.layout,'[]'::jsonb)) n
+      `SELECT a.token, a.due_date::text due, a.status, a.milestone_day, x.title, x.time_limit_min, jsonb_array_length(COALESCE(a.layout,'[]'::jsonb)) n
          FROM assignments a JOIN exams x ON x.id=a.exam_id
         WHERE a.employee_id=$1 AND a.status IN ('pending','sent','in_progress') ORDER BY a.milestone_day`,
       [emp.id]
     );
-    if (!open.length) return reply(ev.replyToken, text('ตอนนี้ไม่มีแบบทดสอบที่ต้องทำ 👍\nกด "กำหนดการสอบ" เพื่อดูด่านถัดไป', MENU));
-    return reply(ev.replyToken, text(
-      '📝 แบบทดสอบที่ต้องทำ\n\n' + open.map((o) => [
-        `• ${o.title}`,
-        o.n ? `  ${o.n} ข้อ (ตอบทุกข้อ)` : null,
-        o.time_limit_min ? `  เวลา ${o.time_limit_min} นาที` : '  ไม่จับเวลา',
-        `  ทำภายใน ${thDate(o.due)}`,
-        `  ${examLink(o.token)}`,
-      ].filter(Boolean).join('\n')).join('\n\n'),
-      MENU
-    ));
+    if (!open.length) {
+      return reply(ev.replyToken, card({
+        kicker: 'รายละเอียดการสอบ', title: 'ไม่มีแบบทดสอบค้าง',
+        body: [para('ตอนนี้ยังไม่มีแบบทดสอบที่ต้องทำ เมื่อใกล้ครบด่านถัดไป ระบบจะส่งมาที่ LINE นี้', { color: C.muted })],
+        buttons: [{ label: 'ดูกำหนดการสอบ', text: 'กำหนดการสอบ' }],
+      }));
+    }
+    const bubbles = open.slice(0, 10).map((o) => examCard({
+      name: emp.full_name, title: o.title, milestone: o.milestone_day, qCount: o.n || '-', dueDate: o.due,
+      url: examLink(o.token), timeLimit: o.time_limit_min,
+    }).contents);
+    return reply(ev.replyToken, {
+      type: 'flex', altText: `แบบทดสอบที่ต้องทำ ${open.length} ชุด`,
+      contents: bubbles.length === 1 ? bubbles[0] : { type: 'carousel', contents: bubbles },
+    });
   }
 
   if (/ผล|คะแนน/.test(msg)) {
@@ -158,15 +177,18 @@ async function handle(ev) {
         WHERE a.employee_id=$1 AND a.status IN ('submitted','graded') ORDER BY a.milestone_day`,
       [emp.id]
     );
-    if (!done.length) return reply(ev.replyToken, text('ยังไม่มีแบบทดสอบที่ส่งแล้ว', MENU));
-    return reply(ev.replyToken, text(
-      '📊 ผลการประเมิน\n\n' + done.map((d) =>
-        `• ${d.title}\n  ${d.status === 'graded'
-          ? showScore ? `คะแนน ${fmtScore(d.total_score)}/${fmtScore(d.max_score)} · ${d.passed ? 'ผ่าน' : 'ไม่ผ่าน'}` : 'ตรวจเรียบร้อยแล้ว'
-          : STATUS_TH[d.status]}`
-      ).join('\n') + (showScore ? '' : '\n\nฝ่าย HR จะแจ้งผลการประเมินให้ทราบ'),
-      MENU
-    ));
+    const items = done.map((d) => {
+      const name = stageName(d.milestone_day).replace(/^แบบทดสอบ/, '').replace(/^ด่าน /, '').trim() || d.title;
+      if (d.status !== 'graded') return item({ mark: '•', markColor: C.amber, name, detail: 'รอ HR ตรวจ', detailColor: C.amber });
+      if (showScore) return item({ mark: '✓', markColor: C.green, name, detail: `${fmtScore(d.total_score)}/${fmtScore(d.max_score)} · ${d.passed ? 'ผ่าน' : 'ไม่ผ่าน'}`, detailColor: d.passed ? C.green : C.red });
+      return item({ mark: '✓', markColor: C.green, name, detail: 'ตรวจเรียบร้อย', detailColor: C.green });
+    });
+    return reply(ev.replyToken, card({
+      kicker: 'ผลการประเมิน', title: `คุณ${emp.full_name}`,
+      body: items.length
+        ? [...items, sep(), para(showScore ? 'คะแนนรวมทุกส่วนของแต่ละด่าน' : 'ฝ่าย HR จะแจ้งผลการประเมินให้ทราบ', { color: C.muted, size: 'xs' })]
+        : [para('ยังไม่มีแบบทดสอบที่ส่งแล้ว', { color: C.muted })],
+    }));
   }
 
   if (/ผูก|วิธี|ช่วย|help|เมนู/i.test(msg) || !emp) {

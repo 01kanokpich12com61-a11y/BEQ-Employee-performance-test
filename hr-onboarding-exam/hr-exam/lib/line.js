@@ -80,7 +80,7 @@ export function examCard({ name, title, milestone, qCount, dueDate, url, reminde
         ],
       },
       body: {
-        type: 'box', layout: 'vertical', spacing: 'sm', backgroundColor: '#FBF8EE',
+        type: 'box', layout: 'vertical', spacing: 'md', backgroundColor: '#FBF8EE', paddingAll: '18px',
         contents: rows.map(([k, v]) => ({
           type: 'box', layout: 'baseline', spacing: 'sm',
           contents: [
@@ -90,7 +90,7 @@ export function examCard({ name, title, milestone, qCount, dueDate, url, reminde
         })),
       },
       footer: {
-        type: 'box', layout: 'vertical', backgroundColor: '#FBF8EE',
+        type: 'box', layout: 'vertical', backgroundColor: '#FBF8EE', paddingAll: '14px', paddingTop: '0px',
         contents: [{ type: 'button', style: 'primary', color: '#1D4A2B', action: { type: 'uri', label: 'เริ่มทำแบบทดสอบ', uri: url } }],
       },
     },
