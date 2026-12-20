@@ -9,7 +9,7 @@ export async function POST(req) {
   const b = await body(req);
   switch (b.action) {
     case 'set': {
-      const allowed = { grace_days: /^\d{1,2}$/, notify_result: /^[01]$/, company_name: /^[^<>]{0,60}$/, form_no: /^[^<>]{0,60}$/ };
+      const allowed = { grace_days: /^\d{1,2}$/, notify_result: /^[01]$/, company_name: /^[^<>]{0,60}$/, form_no: /^[^<>]{0,60}$/, setup_hidden: /^[01]$/ };
       if (!allowed[b.key] || !allowed[b.key].test(String(b.value))) return bad('ค่าไม่ถูกต้อง');
       await setSetting(b.key, b.value);
       return ok();

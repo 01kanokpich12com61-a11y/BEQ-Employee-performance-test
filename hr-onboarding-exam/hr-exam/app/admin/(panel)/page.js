@@ -3,6 +3,7 @@ import { q, one } from '@/lib/db';
 import { thDate, thDateTime, fmtScore, STATUS_TH, bkkToday } from '@/lib/util';
 import { lineConfigured } from '@/lib/line';
 import RunDaily from './RunDaily';
+import HideGuide from './HideGuide';
 import { loadPlans, addDays, daysBetween, deptKey } from '@/lib/schedule';
 import { addMonths } from '@/lib/workcal';
 import { stageLabel, stageName, isPeriodic, monthsToDay } from '@/lib/stage';
@@ -32,6 +33,26 @@ export default async function Dashboard() {
     one("SELECT created_at, ok, detail FROM notification_log WHERE kind='cron' ORDER BY created_at DESC LIMIT 1"),
     q('SELECT id, name, cycle FROM departments'),
     q("SELECT id, full_name, department, start_date::text sd FROM employees WHERE active"),
+  ]);
+  const [setup, needEval] = await Promise.all([
+    one(`SELECT
+        (SELECT value FROM settings WHERE key='company_name') company,
+        (SELECT value FROM settings WHERE key='setup_hidden') hidden,
+        (SELECT count(*)::int FROM hr_recipients WHERE role='hr') hr,
+        (SELECT count(*)::int FROM hr_recipients WHERE role='exec') exec,
+        (SELECT count(*)::int FROM eval_form WHERE jsonb_array_length(fields) > 0) form,
+        (SELECT count(*)::int FROM holidays WHERE d >= (now() AT TIME ZONE 'Asia/Bangkok')::date) holidays,
+        (SELECT min(q.exam_id) FROM questions q JOIN exams x ON x.id=q.exam_id
+          WHERE q.active AND x.active AND q.qtype='mc' AND q.correct_index IS NULL) pending_exam,
+        (SELECT count(*)::int FROM questions q JOIN exams x ON x.id=q.exam_id
+          WHERE q.active AND x.active AND q.qtype='mc' AND q.correct_index IS NULL) pending`),
+    // Probation evaluation forms still to fill: the employee has handed in that stage's exam but no result is recorded yet.
+    q(`SELECT DISTINCT ON (a.employee_id, a.milestone_day) a.employee_id, a.milestone_day, e.full_name, a.submitted_at
+         FROM assignments a JOIN employees e ON e.id=a.employee_id
+         LEFT JOIN evaluations v ON v.employee_id=a.employee_id AND v.stage=a.milestone_day
+        WHERE a.status IN ('submitted','graded') AND e.active AND a.milestone_day IN (7,30,60,90,119)
+          AND (v.employee_id IS NULL OR v.result IS NULL)
+        ORDER BY a.employee_id, a.milestone_day, a.submitted_at`),
   ]);
 
   const { today } = plans;
@@ -85,6 +106,44 @@ export default async function Dashboard() {
   const prep = Object.values(todo).sort((a, b) => (a.first < b.first ? -1 : 1));
   const noDept = {};
   for (const e of staff) if (!deptByKey[deptKey(e.department)]) { const n = e.department?.trim() || 'ไม่ได้กรอกแผนก'; noDept[n] = (noDept[n] || 0) + 1; }
+  // ---- first-time setup checklist ----
+  const examSets = banks.filter((b) => b.active && b.mode !== 'hr' && b.milestone_day < 100000);
+  const readySets = examSets.filter((b) => b.mc + b.es > 0);
+  const firstEmpty = examSets.find((b) => b.mc + b.es === 0);
+  const emptyDept = firstEmpty && depts.find((d) => d.name === firstEmpty.department);
+  const defaultPw = process.env.ADMIN_PASSWORD === 'hr12345';
+  const steps = [
+    { done: !!setup.company?.trim(), t: 'ใส่ชื่อบริษัท', d: 'แสดงบนหน้าแรกและหัวแบบประเมิน', href: '/admin/settings', go: 'ตั้งค่า' },
+    { done: lineConfigured(), t: 'เชื่อม LINE Official Account', d: 'ระบบใช้ส่งข้อสอบและเตือนพนักงานอัตโนมัติ', href: '/admin/settings', go: 'เชื่อม LINE' },
+    { done: setup.hr > 0 && setup.exec > 0, t: 'เพิ่มผู้รับแจ้งเตือนทาง LINE', d: `HR ${setup.hr} คน · ผู้บริหาร ${setup.exec} คน (ให้แต่ละคนพิมพ์รหัสลงทะเบียนใน LINE OA)`, href: '/admin/settings', go: 'ดูรหัสลงทะเบียน' },
+    { done: depts.length > 0, t: 'เพิ่มแผนก', d: depts.length ? `มีแล้ว ${depts.length} แผนก` : 'แต่ละแผนกมีคลังข้อสอบของตัวเอง', href: '/admin/exams', go: 'เพิ่มแผนก' },
+    { done: examSets.length > 0 && readySets.length === examSets.length, t: 'ใส่ข้อสอบให้ครบทุกด่าน', d: examSets.length ? `พร้อมแล้ว ${readySets.length}/${examSets.length} ชุด` : 'เพิ่มแผนกก่อน', href: emptyDept ? `/admin/exams/d/${emptyDept.id}` : '/admin/exams', go: 'เพิ่มข้อสอบ' },
+    { done: setup.pending === 0, t: 'กำหนดเฉลยข้อที่นำเข้า', d: setup.pending ? `ยังไม่มีเฉลย ${setup.pending} ข้อ (ข้อเหล่านี้จะยังไม่ถูกใช้)` : 'ทุกข้อมีเฉลยแล้ว', href: setup.pending_exam ? `/admin/exams/${setup.pending_exam}` : '/admin/exams', go: 'ใส่เฉลย' },
+    { done: stats.employees > 0, t: 'นำเข้ารายชื่อพนักงาน', d: stats.employees ? `มีแล้ว ${stats.employees} คน` : 'พิมพ์เพิ่มหรือนำเข้าจาก Excel / CSV', href: '/admin/employees', go: 'เพิ่มพนักงาน' },
+    { done: stats.employees > 0 && stats.unlinked === 0, t: 'ให้พนักงานผูก LINE', d: stats.unlinked ? `ยังไม่ผูก ${stats.unlinked} คน · แจกรหัสผูก LINE ตอนปฐมนิเทศ` : 'ผูกครบทุกคนแล้ว', href: '/admin/employees', go: 'ดูรหัสผูก' },
+    { done: setup.holidays > 0, t: 'ตรวจวันหยุดบริษัท', d: setup.holidays ? `มีวันหยุดข้างหน้า ${setup.holidays} วัน` : 'ยังไม่มีวันหยุดในปีนี้', href: '/admin/holidays', go: 'วันหยุด' },
+    { done: setup.form > 0, optional: true, t: 'อัปโหลดแบบประเมินของบริษัท', d: 'ไม่บังคับ ถ้าไม่อัปโหลดจะใช้แบบฟอร์มของระบบ', href: '/admin/eval-form', go: 'อัปโหลด' },
+    { done: !defaultPw, t: 'เปลี่ยนรหัสผ่าน HR', d: defaultPw ? 'ยังเป็นรหัสเริ่มต้น เปลี่ยนที่ Vercel → Settings → Environment Variables → ADMIN_PASSWORD แล้วกด Redeploy' : 'เปลี่ยนจากรหัสเริ่มต้นแล้ว' },
+  ];
+  const required = steps.filter((x) => !x.optional);
+  const doneCount = required.filter((x) => x.done).length;
+  const setupDone = doneCount === required.length;
+  const showGuide = !setupDone && setup.hidden !== '1';
+
+  // ---- today's HR tasks ----
+  const day1 = plans.rows.filter((r) => !r.a && r.x.auto_send === false && r.plan.send <= today && addDays(r.plan.report, 3) >= today);
+  const noLineSoon = upcoming.filter((u) => !u.line_user_id && !u.manual);
+  const tasks = [
+    stats.to_grade > 0 && { n: stats.to_grade, t: 'ข้อเขียนรอตรวจ', d: 'ตรวจแล้วระบบรวมคะแนนและส่งรายงานให้', href: '/admin/grading', go: 'ตรวจ', tone: 'hot' },
+    needEval.length > 0 && { n: needEval.length, t: 'แบบประเมินทดลองงานที่ต้องกรอก', d: needEval.slice(0, 3).map((x) => `${x.full_name} (${x.milestone_day} วัน)`).join(', ') + (needEval.length > 3 ? ` และอีก ${needEval.length - 3}` : ''), href: `/admin/eval/${needEval[0].employee_id}?stage=${needEval[0].milestone_day}`, go: 'กรอก' },
+    day1.length > 0 && { n: day1.length, t: 'แบบทดสอบวันแรกที่ต้องกดส่ง', d: day1.slice(0, 3).map((r) => r.e.full_name).join(', ') + ' · กดส่งจากหน้าพนักงาน', href: '/admin/employees', go: 'ส่ง' },
+    stats.overdue > 0 && { n: stats.overdue, t: 'เลยกำหนดส่งแล้ว', d: 'พนักงานยังส่งได้ ระบบจะติดป้ายส่งช้า', href: '/admin/assignments?f=overdue', go: 'ดูรายชื่อ', tone: 'bad' },
+    stats.unsent > 0 && { n: stats.unsent, t: 'ส่งทาง LINE ไม่สำเร็จ', d: 'ส่วนมากเพราะพนักงานยังไม่ผูก LINE คัดลอกลิงก์ส่งเองได้', href: '/admin/assignments?f=pending', go: 'ดู', tone: 'bad' },
+    noLineSoon.length > 0 && { n: noLineSoon.length, t: 'ยังไม่ผูก LINE แต่มีข้อสอบใน 7 วัน', d: noLineSoon.slice(0, 3).map((u) => u.full_name).join(', '), href: '/admin/employees', go: 'ดูรหัสผูก' },
+    prep.length > 0 && { n: prep.length, t: 'ชุดข้อสอบที่ต้องเตรียมใน 30 วัน', d: 'ด่านที่ใกล้ถึงแต่คลังยังว่าง หรือยังไม่ได้ตั้งวันสอบ', href: '#prep', go: 'ดู' },
+    Object.keys(noDept).length > 0 && { n: Object.values(noDept).reduce((a, b) => a + b, 0), t: 'พนักงานที่แผนกยังไม่มีในคลัง', d: Object.keys(noDept).join(', ') + ' · จะยังไม่ได้รับข้อสอบ', href: '/admin/exams', go: 'เพิ่มแผนก', tone: 'bad' },
+  ].filter(Boolean);
+
   const passRate = stats.graded30 ? Math.round((stats.passed30 / stats.graded30) * 100) : null;
 
   return (
@@ -96,18 +155,55 @@ export default async function Dashboard() {
         <RunDaily />
       </div>
 
-      {!lineConfigured() && (
-        <div className="alert warn">ยังไม่ได้เชื่อม LINE OA ระบบจะสร้างแบบทดสอบได้ แต่ยังส่งแจ้งเตือนไม่ได้ — ไปที่ <Link href="/admin/settings">ตั้งค่า / LINE</Link></div>
-      )}
-      {Object.keys(noDept).length > 0 && (
-        <div className="alert warn">
-          พนักงานที่ยังไม่ได้รับข้อสอบ เพราะแผนกยังไม่มีในคลัง:{' '}
-          {Object.entries(noDept).map(([n, c], i) => <span key={n}>{i > 0 && ' · '}<b>{n}</b> {c} คน</span>)}
-          {' '}— <Link href="/admin/exams">เพิ่มแผนก</Link> หรือแก้ช่องแผนกในหน้า <Link href="/admin/employees">พนักงาน</Link>
+      {showGuide && (
+        <div className="card sg">
+          <div className="sg-head">
+            <div>
+              <h2>เริ่มต้นใช้งาน</h2>
+              <p className="muted small">ทำครบรายการนี้ ระบบจะส่งข้อสอบ เตือน และรายงานให้เองทั้งหมด</p>
+            </div>
+            <div className="sg-prog" style={{ '--p': `${(doneCount / required.length) * 100}%` }} aria-label={`ทำแล้ว ${doneCount} จาก ${required.length}`}>
+              <b>{doneCount}</b><span>/{required.length}</span>
+            </div>
+          </div>
+          <ol className="sg-list">
+            {steps.map((x, i) => (
+              <li key={i} className={x.done ? 'done' : ''}>
+                <span className="sg-mark" aria-hidden="true">{x.done ? <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg> : i + 1}</span>
+                <div className="sg-txt"><b>{x.t}{x.optional && <em> ไม่บังคับ</em>}</b><small>{x.d}</small></div>
+                {!x.done && x.href && <Link className="btn sm" href={x.href}>{x.go}</Link>}
+              </li>
+            ))}
+          </ol>
+          <div className="sg-foot"><HideGuide /></div>
         </div>
       )}
+
+      <div className="card td">
+        <div className="td-head">
+          <h2>งานของ HR วันนี้</h2>
+          {!setupDone && !showGuide && <HideGuide show />}
+        </div>
+        {tasks.length === 0 ? (
+          <div className="td-clear">
+            <span className="td-ok" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></span>
+            <div><b>ไม่มีงานค้าง</b><div className="muted small">ระบบส่งข้อสอบและเตือนพนักงานให้ตามรอบอยู่แล้ว</div></div>
+          </div>
+        ) : (
+          <div className="td-list">
+            {tasks.map((x, i) => (
+              <Link key={i} href={x.href} className={`td-i ${x.tone || ''}`}>
+                <span className="td-n">{x.n}</span>
+                <span className="td-txt"><b>{x.t}</b><small>{x.d}</small></span>
+                <span className="td-go">{x.go}</span>
+              </Link>
+            ))}
+          </div>
+        )}
+      </div>
+
       {prep.length > 0 && (
-        <div className="card prep">
+        <div className="card prep" id="prep">
           <h2>ต้องเตรียมข้อสอบใน 30 วันนี้</h2>
           <div className="prep-list">
             {prep.map((t, i) => (
