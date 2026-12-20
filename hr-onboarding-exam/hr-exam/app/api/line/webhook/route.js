@@ -177,5 +177,11 @@ async function handle(ev) {
       MENU
     ));
   }
-  return reply(ev.replyToken, text('เลือกเมนูด้านล่างได้เลยครับ/ค่ะ', MENU));
+  // A phone number or other digits: explain that linking uses the 6-digit code from HR.
+  if (/^\+?\d{7,12}$/.test(digits)) {
+    return reply(ev.replyToken, text(emp
+      ? `บัญชีนี้ผูกกับคุณ${emp.full_name} แล้ว ไม่ต้องส่งเบอร์โทร\nกดเมนูด้านล่างเพื่อดูแบบทดสอบ หรือกด "ติดต่อ HR" ถ้ามีคำถาม`
+      : 'ระบบไม่ได้ใช้เบอร์โทรในการผูกบัญชี\nกรุณาพิมพ์ "รหัสผูกบัญชี 6 หลัก" ที่ได้รับจากฝ่าย HR', MENU));
+  }
+  return reply(ev.replyToken, text('ใช้เมนูด้านล่างเพื่อดูกำหนดการ แบบทดสอบ และผลการประเมินได้เลย\nถ้ามีคำถามกด "ติดต่อ HR"', MENU));
 }
