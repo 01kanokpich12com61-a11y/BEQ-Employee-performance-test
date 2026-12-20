@@ -501,3 +501,25 @@ img.side-mark { width: 32px; height: 32px; border-radius: 50%; display: block; b
 .mtop { background: linear-gradient(90deg, #06372a, #042419) !important; color: #fff !important; border-bottom: 1px solid rgba(122,255,207,.14) !important; }
 .mtop button { color: var(--plasma) !important; background: rgba(92,255,196,.1) !important; }
 .mtop .badge { background: var(--plasma) !important; color: #01261b !important; }
+
+/* menu bar: a lighter, mid-tone emerald */
+.side {
+  background:
+    radial-gradient(420px 300px at 0% 0%, rgba(120,255,205,.28), transparent 70%),
+    linear-gradient(180deg, #13916a 0%, #0e7d5b 55%, #0b6c4f 100%) !important;
+  border-right: 1px solid rgba(255,255,255,.18) !important;
+  color: #d6f5e8 !important;
+}
+.side .logo small, .side-who small, .side-pulse, .side-acts a.link, .side-acts button, .side button.link, .side form button { color: #d6f5e8 !important; }
+.side nav a { color: rgba(255,255,255,.9) !important; }
+.side nav a:hover { background: rgba(255,255,255,.12) !important; }
+.side nav a.active { background: rgba(255,255,255,.2) !important; border-color: rgba(255,255,255,.32) !important; box-shadow: 0 8px 22px -12px rgba(2,40,28,.6) !important; }
+.side nav a.active::before { background: #c9ffe9 !important; box-shadow: 0 0 10px rgba(201,255,233,.9) !important; }
+.side nav a.active .nav-ico { color: #c9ffe9 !important; }
+.side-pulse, .side-me { background: rgba(255,255,255,.12) !important; border-color: rgba(255,255,255,.22) !important; }
+.side-pulse i { background: #c9ffe9 !important; }
+.side .badge { background: #fff !important; color: var(--forest) !important; }
+.side-av { background: #fff !important; color: var(--forest) !important; box-shadow: 0 0 0 3px rgba(255,255,255,.25) !important; }
+.mtop { background: linear-gradient(90deg, #13916a, #0e7d5b) !important; border-bottom-color: rgba(255,255,255,.2) !important; }
+.mtop button { color: #fff !important; background: rgba(255,255,255,.16) !important; }
+.mtop .badge { background: #fff !important; color: var(--forest) !important; }
