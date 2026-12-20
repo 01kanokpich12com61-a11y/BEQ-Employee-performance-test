@@ -5,7 +5,7 @@ import { api, ActionButton, CopyButton } from '@/components/ui';
 
 const KIND = { hr_report: 'ส่งรายงานให้ HR', exec_report: 'ส่งรายงานผู้บริหาร', hr_prereport: 'เตือน HR ก่อนรายงาน', exam_link: 'ส่งลิงก์ข้อสอบ', reminder: 'เตือนใกล้ครบกำหนด', hr_alert: 'แจ้ง HR มีข้อสอบรอตรวจ', result: 'แจ้งผลสอบ', cron: 'รอบตรวจประจำวัน' };
 
-export default function SettingsClient({ line, webhookUrl, hr: allRecipients, hrCode, execCode, grace, notifyResult, cronReady, logs, company, formNo }) {
+export default function SettingsClient({ line, webhookUrl, hr: allRecipients, hrCode, execCode, grace, notifyResult, cronReady, logs, company, formNo, announcement, contact, richAt }) {
   const router = useRouter();
   const [wh, setWh] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -14,6 +14,10 @@ export default function SettingsClient({ line, webhookUrl, hr: allRecipients, hr
   const execs = allRecipients.filter((h) => h.role === 'exec');
   const [co, setCo] = useState(company || '');
   const [fn, setFn] = useState(formNo || '');
+  const [ann, setAnn] = useState(announcement || '');
+  const [ct, setCt] = useState(contact || '');
+  const [rm, setRm] = useState(null);
+  const [rmBusy, setRmBusy] = useState(false);
 
   const setKey = async (key, value) => {
     try { await api('/api/admin/settings', 'POST', { action: 'set', key, value }); router.refresh(); } catch (e) { alert(e.message); }
@@ -70,6 +74,45 @@ export default function SettingsClient({ line, webhookUrl, hr: allRecipients, hr
         )}
         <div className="alert info small" style={{ marginTop: 14, marginBottom: 0 }}>
           ใน LINE Official Account Manager → ตั้งค่า → Messaging API / การตอบกลับ: เปิด <b>Webhook</b> และปิด <b>ข้อความตอบกลับอัตโนมัติ</b> กับ <b>ข้อความทักทาย</b> เพื่อให้ระบบตอบพนักงานได้
+        </div>
+      </div>
+
+      <div className="card rm-card">
+        <h2>เมนู LINE OA</h2>
+        <div className="rm-grid">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/line-richmenu.jpg" alt="เมนู 6 ปุ่มใน LINE OA" className="rm-img" />
+          <div>
+            <p className="small" style={{ marginTop: 0 }}>เมนู 6 ปุ่มใต้ช่องแชตของ LINE OA พนักงานกดแล้วระบบตอบให้ทันที</p>
+            <ul className="small rm-list">
+              <li><b>กำหนดการสอบ</b> วันที่ของแต่ละด่าน ด่านที่ส่งแล้วมี ✅</li>
+              <li><b>รายละเอียดการสอบ</b> แบบทดสอบที่ต้องทำ จำนวนข้อ เวลา กำหนดส่ง และลิงก์</li>
+              <li><b>ผลการประเมิน</b> ด่านที่ส่งแล้ว (ไม่แสดงคะแนน เว้นแต่เปิดแจ้งผลไว้ด้านล่าง)</li>
+              <li><b>คู่มือการสอบ</b> วิธีทำแบบทดสอบ</li>
+              <li><b>ประกาศจาก HR</b> และ <b>ติดต่อ HR</b> ข้อความที่ตั้งไว้ด้านล่าง</li>
+            </ul>
+            <div className="row">
+              <button className="btn" disabled={rmBusy || !line.configured} onClick={async () => {
+                setRmBusy(true); setRm(null);
+                try { await api('/api/admin/settings', 'POST', { action: 'richmenu' }); setRm({ ok: true, t: 'ติดตั้งเมนูแล้ว เปิดแชต LINE OA ใหม่เพื่อดูเมนู' }); router.refresh(); }
+                catch (e) { setRm({ ok: false, t: e.message }); }
+                setRmBusy(false);
+              }}>{rmBusy ? 'กำลังติดตั้ง…' : richAt ? 'ติดตั้งเมนูอีกครั้ง' : 'ติดตั้งเมนูใน LINE OA'}</button>
+              {!line.configured && <span className="muted small">เชื่อม LINE OA ก่อน</span>}
+              {richAt && !rm && <span className="pill ok">ติดตั้งแล้ว {richAt}</span>}
+              {rm && <span className={`pill ${rm.ok ? 'ok' : 'bad'}`}>{rm.t}</span>}
+            </div>
+          </div>
+        </div>
+        <div className="grid g2" style={{ marginTop: 16 }}>
+          <label className="f"><span>ประกาศจาก HR (ตอบเมื่อพนักงานกด "ประกาศจาก HR")</span>
+            <textarea rows={5} maxLength={1000} value={ann} onChange={(e) => setAnn(e.target.value)} placeholder="เช่น สัปดาห์นี้มีอบรมความปลอดภัย วันศุกร์ 10:00 ห้องประชุมใหญ่" />
+            <div className="row" style={{ marginTop: 6 }}><button type="button" className="btn ghost sm" disabled={ann === (announcement || '')} onClick={() => setKey('hr_announcement', ann)}>บันทึกประกาศ</button><span className="muted small">{ann.length}/1000 · เว้นว่างได้ถ้าไม่มีประกาศ</span></div>
+          </label>
+          <label className="f"><span>ช่องทางติดต่อ HR (ตอบเมื่อกด "ติดต่อ HR")</span>
+            <textarea rows={5} maxLength={400} value={ct} onChange={(e) => setCt(e.target.value)} placeholder={'เช่น คุณนภา ฝ่ายบุคคล\nโทร 02-xxx-xxxx ต่อ 123\nอีเมล hr@beq.co.th\nจันทร์–ศุกร์ 08:30–17:30'} />
+            <div className="row" style={{ marginTop: 6 }}><button type="button" className="btn ghost sm" disabled={ct === (contact || '')} onClick={() => setKey('hr_contact', ct)}>บันทึกช่องทางติดต่อ</button><span className="muted small">{ct.length}/400</span></div>
+          </label>
         </div>
       </div>
 
