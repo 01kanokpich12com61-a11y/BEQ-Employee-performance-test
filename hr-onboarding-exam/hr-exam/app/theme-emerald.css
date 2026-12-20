@@ -469,3 +469,35 @@ body { font-family: var(--font); background: var(--bg); color: var(--ink); lette
 /* company logo */
 .brand-logo { width: 34px; height: 34px; flex: none; display: block; border-radius: 50%; box-shadow: 0 4px 14px -6px rgba(6,40,20,.45); }
 img.side-mark { width: 32px; height: 32px; border-radius: 50%; display: block; box-shadow: 0 4px 12px -6px rgba(6,40,20,.45); }
+
+/* ---------- dark menu bar (sidebar, its phone drawer and the phone top bar) ---------- */
+.side {
+  background:
+    radial-gradient(420px 300px at 0% 0%, rgba(25,227,160,.22), transparent 70%),
+    radial-gradient(300px 260px at 100% 100%, rgba(63,217,201,.10), transparent 70%),
+    linear-gradient(180deg, #06372a 0%, #042419 55%, #021a12 100%) !important;
+  border-right: 1px solid rgba(122,255,207,.12) !important;
+  color: #a9c9bc !important;
+}
+.side .logo { color: #fff !important; }
+.side .logo small { color: #a9c9bc !important; }
+.side img.side-mark { box-shadow: 0 0 0 2px rgba(255,255,255,.85), 0 0 18px -2px rgba(25,227,160,.6); }
+.side-pulse { background: rgba(255,255,255,.05) !important; border-color: rgba(122,255,207,.16) !important; color: #a9c9bc !important; }
+.side-pulse i { background: var(--plasma) !important; }
+.side nav a { color: rgba(232,255,246,.78) !important; }
+.side nav a .nav-ico { color: inherit !important; opacity: .8; }
+.side nav a:hover { background: rgba(92,255,196,.08) !important; color: #fff !important; }
+.side nav a.active { background: linear-gradient(90deg, rgba(92,255,196,.22), rgba(92,255,196,.05)) !important; color: #fff !important;
+  border-color: rgba(122,255,207,.25) !important; box-shadow: 0 0 24px -10px rgba(25,227,160,.7) !important; }
+.side nav a.active::before { background: var(--plasma) !important; box-shadow: 0 0 12px var(--plasma) !important; }
+.side nav a.active .nav-ico { color: var(--plasma) !important; opacity: 1; }
+.side .badge { background: var(--plasma) !important; color: #01261b !important; }
+.side-me { background: rgba(255,255,255,.06) !important; border-color: rgba(122,255,207,.16) !important; }
+.side-av { background: linear-gradient(160deg, var(--plasma), var(--emerald-d)) !important; color: #01261b !important; box-shadow: 0 0 0 3px rgba(92,255,196,.18) !important; }
+.side-who b { color: #fff !important; }
+.side-who small { color: #a9c9bc !important; }
+.side-acts a.link, .side-acts button, .side button.link, .side form button { color: #a9c9bc !important; }
+.side-acts a.link:hover, .side-acts button:hover, .side button.link:hover { color: #fff !important; }
+.mtop { background: linear-gradient(90deg, #06372a, #042419) !important; color: #fff !important; border-bottom: 1px solid rgba(122,255,207,.14) !important; }
+.mtop button { color: var(--plasma) !important; background: rgba(92,255,196,.1) !important; }
+.mtop .badge { background: var(--plasma) !important; color: #01261b !important; }
