@@ -10,7 +10,7 @@ export async function POST(req) {
   switch (b.action) {
     case 'set': {
       const allowed = { grace_days: /^\d{1,2}$/, notify_result: /^[01]$/, company_name: /^[^<>]{0,60}$/, form_no: /^[^<>]{0,60}$/, setup_hidden: /^[01]$/,
-        hr_announcement: /^[\s\S]{0,1000}$/, hr_contact: /^[\s\S]{0,400}$/ };
+        hr_announcement: /^[\s\S]{0,1000}$/, remind_employee: /^[01]$/, hr_alert_each: /^[01]$/, hr_contact: /^[\s\S]{0,400}$/ };
       if (!allowed[b.key] || !allowed[b.key].test(String(b.value))) return bad('ค่าไม่ถูกต้อง');
       await setSetting(b.key, b.value);
       return ok();

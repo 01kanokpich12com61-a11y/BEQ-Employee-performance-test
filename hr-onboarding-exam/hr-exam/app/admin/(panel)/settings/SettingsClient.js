@@ -18,7 +18,7 @@ function previewReply(i, ann, ct) {
   ][i];
 }
 
-export default function SettingsClient({ line, webhookUrl, hr: allRecipients, hrCode, execCode, grace, notifyResult, cronReady, logs, company, formNo, announcement, contact, richAt }) {
+export default function SettingsClient({ line, webhookUrl, hr: allRecipients, hrCode, execCode, grace, notifyResult, cronReady, logs, company, formNo, announcement, contact, richAt, quota, remindEmp, hrEach, pushes = {} }) {
   const router = useRouter();
   const [wh, setWh] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -88,6 +88,29 @@ export default function SettingsClient({ line, webhookUrl, hr: allRecipients, hr
         )}
         <div className="alert info small" style={{ marginTop: 14, marginBottom: 0 }}>
           ใน LINE Official Account Manager → ตั้งค่า → Messaging API / การตอบกลับ: เปิด <b>Webhook</b> และปิด <b>ข้อความตอบกลับอัตโนมัติ</b> กับ <b>ข้อความทักทาย</b> เพื่อให้ระบบตอบพนักงานได้
+        </div>
+      </div>
+
+      <div className="card qt-card">
+        <h2>การใช้ข้อความ LINE เดือนนี้</h2>
+        {quota ? (
+          <div className="qt-meter">
+            <div className="qt-top"><b>{quota.used.toLocaleString()}</b><span>{quota.limit ? ` / ${quota.limit.toLocaleString()} ข้อความ` : ' ข้อความ (ไม่จำกัด)'}</span></div>
+            {quota.limit ? <div className="qt-bar"><i style={{ width: `${Math.min(100, (quota.used / quota.limit) * 100)}%` }} className={quota.used / quota.limit > 0.8 ? 'hot' : ''} /></div> : null}
+          </div>
+        ) : <p className="muted small">{line.configured ? 'ดึงข้อมูลจาก LINE ไม่ได้ตอนนี้' : 'เชื่อม LINE OA ก่อนจึงจะเห็นยอดการใช้'}</p>}
+        <p className="small muted" style={{ marginTop: 10 }}>นับเฉพาะข้อความที่ระบบส่งเองก่อน (1 ครั้งต่อ 1 คน ไม่ว่ามีกี่การ์ด) · ข้อความที่ตอบเมื่อพนักงานกดเมนูหรือพิมพ์เข้ามา <b>ไม่นับ</b></p>
+        <div className="qt-split small">
+          <span>ส่งแบบทดสอบ <b>{pushes.exam_link || 0}</b></span>
+          <span>เตือนพนักงาน <b>{pushes.reminder || 0}</b></span>
+          <span>แจ้ง HR <b>{(pushes.hr_alert || 0) + (pushes.hr_report || 0) + (pushes.hr_prereport || 0)}</b></span>
+          <span>รายงานผู้บริหาร <b>{pushes.exec_report || 0}</b></span>
+        </div>
+        <div className="qt-opts">
+          <label className="row small"><input type="checkbox" checked={remindEmp !== '0'} onChange={(e) => setKey('remind_employee', e.target.checked ? '1' : '0')} />
+            <span><b>เตือนพนักงานที่ยังไม่ทำ ตอน 16:00</b> · ใช้ 1 ข้อความต่อคนที่ยังไม่ส่ง</span></label>
+          <label className="row small"><input type="checkbox" checked={hrEach === '1'} onChange={(e) => setKey('hr_alert_each', e.target.checked ? '1' : '0')} />
+            <span><b>แจ้ง HR ทุกครั้งที่มีคนส่งข้อสอบ</b> · ปิดไว้ประหยัดกว่า: HR ได้สรุปรวมวันละครั้งตอน 16:00 แทน</span></label>
         </div>
       </div>
 

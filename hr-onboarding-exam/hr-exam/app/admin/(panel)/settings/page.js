@@ -1,5 +1,5 @@
 import { q, getSetting } from '@/lib/db';
-import { lineConfigured, botInfo } from '@/lib/line';
+import { lineConfigured, botInfo, messageQuota } from '@/lib/line';
 import { appUrl, thDateTime } from '@/lib/util';
 import SettingsClient from './SettingsClient';
 
@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function SettingsPage() {
   const configured = lineConfigured();
-  const [info, hr, execCode, hrCode, grace, notifyResult, logs, company, formNo, announcement, contact, richAt] = await Promise.all([
+  const [info, hr, execCode, hrCode, grace, notifyResult, logs, company, formNo, announcement, contact, richAt, quota, remindEmp, hrEach, pushes] = await Promise.all([
     configured ? botInfo() : null,
     q('SELECT id, display_name, created_at, role FROM hr_recipients ORDER BY role, id'),
     getSetting('exec_link_code'),
@@ -20,6 +20,13 @@ export default async function SettingsPage() {
     getSetting('hr_announcement', ''),
     getSetting('hr_contact', ''),
     getSetting('richmenu_at', ''),
+    configured ? messageQuota().catch(() => null) : null,
+    getSetting('remind_employee', '1'),
+    getSetting('hr_alert_each', '0'),
+    // Rough split of this month's pushes by kind, from our own log.
+    q(`SELECT kind, count(*)::int n FROM notification_log
+        WHERE ok AND kind IN ('exam_link','reminder','hr_alert','hr_report','hr_prereport','exec_report','result')
+          AND created_at >= date_trunc('month', now() AT TIME ZONE 'Asia/Bangkok') GROUP BY kind`),
   ]);
   return (
     <SettingsClient
@@ -34,6 +41,10 @@ export default async function SettingsPage() {
       announcement={announcement}
       contact={contact}
       richAt={richAt ? thDateTime(richAt) : ''}
+      quota={quota}
+      remindEmp={remindEmp}
+      hrEach={hrEach}
+      pushes={Object.fromEntries(pushes.map((p) => [p.kind, p.n]))}
       notifyResult={notifyResult}
       cronReady={!!process.env.CRON_SECRET}
       logs={logs.map((l) => ({ id: l.id, kind: l.kind, ok: l.ok, detail: l.detail, name: l.full_name, at: thDateTime(l.created_at) }))}

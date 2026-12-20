@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { verifySignature, reply, text, getProfile, examCard } from '@/lib/line';
 import { card, para, sep, item, fact, step, C } from '@/lib/lineCards';
 import { q, one, getSetting } from '@/lib/db';
-import { sendAssignment } from '@/lib/exam';
+import { waitingCards, examMessage, markSent } from '@/lib/exam';
 import { examLink, thDate, fmtScore, STATUS_TH, appUrl } from '@/lib/util';
 import { loadPlans } from '@/lib/schedule';
 import { stageName } from '@/lib/stage';
@@ -77,13 +77,16 @@ async function handle(ev) {
       emp.id, userId, prof?.displayName || null,
     ]);
     const days = await one(`SELECT ((now() AT TIME ZONE 'Asia/Bangkok')::date - start_date) d FROM employees WHERE id=$1`, [emp.id]);
-    await reply(ev.replyToken, text(
-      `✅ ผูกบัญชีเรียบร้อย\nคุณ${emp.full_name} (${emp.emp_code})\nเริ่มงาน ${thDate(emp.sd)} · อายุงาน ${days.d} วัน\n\nระบบจะส่งแบบทดสอบมาที่ LINE นี้เมื่อครบกำหนด`,
-      MENU
-    ));
-    // Send anything that was waiting for this employee to link LINE.
-    const waiting = await q("SELECT id FROM assignments WHERE employee_id=$1 AND status='pending'", [emp.id]);
-    for (const w of waiting) await sendAssignment(w.id);
+    // Exams already waiting go inside this reply (replies are free), not as a separate push.
+    const waiting = await waitingCards(emp.id);
+    const r = await reply(ev.replyToken, [
+      card({
+        kicker: 'ผูกบัญชีเรียบร้อย', title: `คุณ${emp.full_name}`, sub: `${emp.emp_code} · เริ่มงาน ${thDate(emp.sd)} · อายุงาน ${days.d} วัน`,
+        body: [para(waiting.length ? 'แบบทดสอบที่ต้องทำอยู่ด้านล่างนี้ ครั้งต่อไประบบจะส่งมาที่ LINE นี้เมื่อใกล้ครบแต่ละด่าน' : 'ระบบจะส่งแบบทดสอบมาที่ LINE นี้เมื่อใกล้ครบแต่ละด่าน ดูกำหนดการได้จากเมนูด้านล่าง')],
+      }),
+      ...(waiting.length ? [examMessage(waiting)] : []),
+    ]);
+    if (r.ok && waiting.length) await markSent(waiting.map((w) => w.id));
     return;
   }
 

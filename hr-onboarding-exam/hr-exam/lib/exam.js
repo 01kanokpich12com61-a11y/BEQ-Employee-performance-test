@@ -75,6 +75,83 @@ async function log(kind, ok, detail, assignmentId = null, employeeId = null) {
   ]);
 }
 
+/** Mark exams as delivered after their cards went out (by push or inside a reply). */
+export async function markSent(ids, { reminder = false } = {}) {
+  for (const id of ids) {
+    if (reminder) await q('UPDATE assignments SET reminder_sent_at=now(), notify_error=NULL WHERE id=$1', [id]);
+    else await q(`UPDATE assignments SET sent_at=now(), notify_error=NULL, status = CASE WHEN status='pending' THEN 'sent' ELSE status END WHERE id=$1`, [id]);
+    const a = await one('SELECT employee_id FROM assignments WHERE id=$1', [id]);
+    await log(reminder ? 'reminder' : 'exam_link', true, null, id, a?.employee_id);
+  }
+}
+
+/** Exam cards (Flex bubbles) for these assignments, grouped by the employee's LINE. */
+async function cardsByPerson(ids, { reminder = false } = {}) {
+  if (!ids.length) return [];
+  const rows = await q(
+    `SELECT a.id, a.employee_id, a.token, a.milestone_day, a.layout, a.status, a.due_date::text AS due, e.full_name, e.line_user_id, x.title, x.time_limit_min
+       FROM assignments a JOIN employees e ON e.id=a.employee_id JOIN exams x ON x.id=a.exam_id
+      WHERE a.id = ANY($1::int[]) AND a.status NOT IN ('submitted','graded','expired') ORDER BY a.milestone_day`,
+    [ids]
+  );
+  const groups = new Map();
+  for (const a of rows) {
+    const key = a.line_user_id || `none:${a.id}`;
+    if (!groups.has(key)) groups.set(key, { to: a.line_user_id, employee_id: a.employee_id, items: [] });
+    groups.get(key).items.push({
+      id: a.id,
+      bubble: examCard({ name: a.full_name, title: a.title, milestone: a.milestone_day, qCount: (a.layout || []).length,
+        dueDate: a.due, url: examLink(a.token), reminder, timeLimit: a.time_limit_min }).contents,
+      title: a.title,
+    });
+  }
+  return [...groups.values()];
+}
+
+/** One LINE message (a card, or a swipeable set of cards) for several exams of the same person. */
+export function examMessage(items, reminder = false) {
+  const head = reminder ? 'เตือน: แบบทดสอบครบกำหนดวันนี้' : 'ถึงเวลาทำแบบทดสอบแล้ว';
+  const bubbles = items.slice(0, 12).map((x) => x.bubble);
+  return { type: 'flex', altText: `${head} - ${items.map((x) => x.title).join(', ')}`.slice(0, 390),
+    contents: bubbles.length === 1 ? bubbles[0] : { type: 'carousel', contents: bubbles } };
+}
+
+/**
+ * Send exam cards, one LINE push per person however many exams they have
+ * (LINE counts each push per recipient, not per card).
+ */
+export async function sendBatch(ids, { reminder = false } = {}) {
+  const res = { sent: 0, failed: 0, pushes: 0, errors: [] };
+  for (const g of await cardsByPerson(ids, { reminder })) {
+    let error = null;
+    if (!g.to) error = 'พนักงานยังไม่ได้ผูกบัญชี LINE';
+    else if (!lineConfigured()) error = 'ยังไม่ได้ตั้งค่า LINE OA';
+    if (!error) {
+      const r = await push(g.to, examMessage(g.items, reminder));
+      res.pushes++;
+      if (!r.ok) error = r.error;
+    }
+    if (error) {
+      for (const it of g.items) {
+        await q('UPDATE assignments SET notify_error=$2 WHERE id=$1', [it.id, error]);
+        await log(reminder ? 'reminder' : 'exam_link', false, error, it.id, g.employee_id);
+      }
+      res.failed += g.items.length; res.errors.push(error);
+    } else {
+      await markSent(g.items.map((it) => it.id), { reminder });
+      res.sent += g.items.length;
+    }
+  }
+  return res;
+}
+
+/** Cards for everything waiting for this employee, to put inside a (free) reply instead of a push. */
+export async function waitingCards(employeeId) {
+  const rows = await q("SELECT id FROM assignments WHERE employee_id=$1 AND status IN ('pending','sent','in_progress') ORDER BY milestone_day", [employeeId]);
+  const groups = await cardsByPerson(rows.map((r) => r.id));
+  return groups[0]?.items || [];
+}
+
 /** Push the exam link to the employee's LINE. reminder=true sends the reminder variant. */
 export async function sendAssignment(assignmentId, { reminder = false } = {}) {
   const a = await one(
@@ -294,7 +371,8 @@ export async function gradeAssignment(assignmentId, scores, note, grader) {
 
 /** Tell registered HR LINE accounts that an exam needs grading. */
 export async function notifyHR(assignmentId) {
-  if (!lineConfigured()) return;
+  // Off by default: HR gets one summary a day at 16:00 instead (saves LINE messages).
+  if (!lineConfigured() || (await getSetting('hr_alert_each', '0')) !== '1') return;
   const hr = await q("SELECT line_user_id FROM hr_recipients WHERE role='hr'");
   if (!hr.length) return;
   const a = await one(
@@ -351,31 +429,32 @@ export async function runDaily({ dryRun = false } = {}) {
     .filter((r) => !r.a && r.x.auto_send !== false && r.x.mode !== 'hr' && (r.x.count_mode !== 'work' || cal.isWork(today)))
     .filter((r) => today >= r.plan.send && today <= addDays(r.plan.report, grace))
     .map((r) => ({ employee_id: r.e.id, full_name: r.e.full_name, exam_id: r.x.id, title: r.x.title, due: r.plan.due }));
+  const toSend = [];
   for (const d of due) {
     summary.items.push(`${d.full_name}: ${d.title}`);
     if (dryRun) continue;
     try {
       const { assignment, created } = await createAssignment(d.employee_id, d.exam_id, d.due);
       if (created) summary.created++;
-      const r = await sendAssignment(assignment.id);
-      r.ok ? summary.sent++ : summary.failed++;
+      toSend.push(assignment.id);
     } catch (e) {
       summary.errors.push(`${d.full_name} / ${d.title}: ${e.message}`);
     }
   }
   if (dryRun) return summary;
 
-  // Retry assignments that could not be sent yet (e.g. the employee linked LINE later).
+  // Plus anything that could not be sent before (e.g. the employee linked LINE later).
   const unsent = await q(
     `SELECT a.id FROM assignments a JOIN employees e ON e.id=a.employee_id
       WHERE a.status='pending' AND e.active AND e.line_user_id IS NOT NULL`
   );
-  for (const u of unsent) {
-    try {
-      const r = await sendAssignment(u.id);
-      r.ok ? summary.sent++ : summary.failed++;
-    } catch (e) { summary.failed++; summary.errors.push(`ส่งซ้ำ #${u.id}: ${e.message}`); }
-  }
+  for (const u of unsent) if (!toSend.includes(u.id)) toSend.push(u.id);
+  // One push per person, even when someone has several exams today.
+  try {
+    const r = await sendBatch(toSend);
+    summary.sent += r.sent; summary.failed += r.failed; summary.pushes = r.pushes;
+    summary.errors.push(...r.errors.slice(0, 5));
+  } catch (e) { summary.errors.push(`ส่งแบบทดสอบ: ${e.message}`); }
 
   const { sendDueExecReports } = await import('./report');
   try { summary.reports = await sendDueExecReports(); } catch (e) { summary.errors.push('รายงานผู้บริหาร: ' + e.message); }
@@ -391,11 +470,11 @@ export async function runAfternoon() {
         AND e.line_user_id IS NOT NULL
         AND a.due_date <= (now() AT TIME ZONE 'Asia/Bangkok')::date`
   );
-  for (const r0 of remind) {
+  if ((await getSetting('remind_employee', '1')) !== '0') {
     try {
-      const r = await sendAssignment(r0.id, { reminder: true });
-      if (r.ok) summary.reminders++;
-    } catch (e) { summary.errors.push(`เตือน #${r0.id}: ${e.message}`); }
+      const r = await sendBatch(remind.map((x) => x.id), { reminder: true });
+      summary.reminders = r.sent;
+    } catch (e) { summary.errors.push(`เตือนพนักงาน: ${e.message}`); }
   }
   const { warnHRBeforeReport } = await import('./report');
   try { summary.hrWarned = await warnHRBeforeReport(); } catch (e) { summary.errors.push('แจ้ง HR: ' + e.message); }

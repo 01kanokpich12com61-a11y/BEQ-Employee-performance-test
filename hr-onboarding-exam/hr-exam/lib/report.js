@@ -115,19 +115,24 @@ export async function sendDueExecReports() {
   const plans = await loadPlans({ activeOnly: false });
   const milestones = [...new Set(plans.exams.map((x) => x.milestone_day))];
   const hr = await q("SELECT line_user_id FROM hr_recipients WHERE role='hr'");
-  let n = 0;
+  const msgs = [];
   for (const m of milestones) {
     const x = { milestone_day: m };
     const already = await one("SELECT 1 FROM notification_log WHERE kind='hr_report' AND detail LIKE $1 LIMIT 1", [`${today} ด่าน ${x.milestone_day} %`]);
     if (already) continue;
     const rep = await buildReport(today, x.milestone_day, plans);
     if (!rep || !rep.people.length) continue;
-    const msg = text(`📋 รายงานสำหรับนำเสนอ CEO / COO วันนี้\n\n${reportText(rep)}\n\nส่งให้ผู้บริหารทาง LINE ได้ที่: ${appUrl()}/admin/reports`);
-    for (const h of hr) await push(h.line_user_id, msg);
-    await q("INSERT INTO notification_log(kind, ok, detail) VALUES ('hr_report', $1, $2)", [hr.length > 0, `${today} ด่าน ${x.milestone_day} วัน: ส่งรายงานให้ HR ${hr.length} คน`]);
-    n++;
+    msgs.push({ m, msg: text(`📋 รายงานสำหรับนำเสนอ CEO / COO วันนี้\n\n${reportText(rep)}\n\nส่งให้ผู้บริหารทาง LINE ได้ที่: ${appUrl()}/admin/reports`) });
   }
-  return n;
+  // All of today's reports go to each HR person in one push (up to 5 per push; LINE counts pushes, not messages inside).
+  for (let i = 0; i < msgs.length; i += 5) {
+    const chunk = msgs.slice(i, i + 5);
+    for (const h of hr) await push(h.line_user_id, chunk.map((c) => c.msg));
+  }
+  for (const c of msgs) {
+    await q("INSERT INTO notification_log(kind, ok, detail) VALUES ('hr_report', $1, $2)", [hr.length > 0, `${today} ด่าน ${c.m} วัน: ส่งรายงานให้ HR ${hr.length} คน`]);
+  }
+  return msgs.length;
 }
 
 /** The day before a report: tell HR what still needs grading. Once per report day. */
@@ -148,12 +153,17 @@ export async function warnHRBeforeReport() {
       parts.push(`${stageName(x.milestone_day)} (${t.all} คน): รอตรวจ ${t.grading} · ยังไม่ส่ง ${t.notSubmitted}`);
     }
   }
-  if (!parts.length) return 0;
+  // One summary a day for HR: what tomorrow's report still needs, and everything waiting to be graded.
+  const backlog = await one("SELECT count(*)::int n FROM assignments WHERE status='submitted'");
+  if (!parts.length && !backlog.n) return 0;
   const hr = await q("SELECT line_user_id FROM hr_recipients WHERE role='hr'");
-  const when = 'พรุ่งนี้';
-  const msg = text(`⏰ ${when} (${thDate(target)}) ต้องรายงานผลให้ CEO / COO\n\n${parts.join('\n')}\n\nตรวจข้อเขียนได้ที่: ${appUrl()}/admin/grading`);
+  const lines = ['🗂 สรุปงาน HR วันนี้'];
+  if (parts.length) lines.push('', `⏰ พรุ่งนี้ (${thDate(target)}) ต้องรายงานผลให้ CEO / COO`, ...parts);
+  if (backlog.n) lines.push('', `📥 ข้อเขียนรอตรวจทั้งหมด ${backlog.n} ชุด`);
+  lines.push('', `ตรวจได้ที่: ${appUrl()}/admin/grading`);
+  const msg = text(lines.join('\n'));
   for (const h of hr) await push(h.line_user_id, msg);
-  await q("INSERT INTO notification_log(kind, ok, detail) VALUES ('hr_prereport', true, $1)", [`${target} ${parts.join(' / ')}`]);
+  await q("INSERT INTO notification_log(kind, ok, detail) VALUES ('hr_prereport', true, $1)", [`${target} ${parts.join(' / ') || `รอตรวจ ${backlog.n}`}`]);
   return hr.length;
 }
 

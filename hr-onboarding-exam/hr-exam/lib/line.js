@@ -126,3 +126,10 @@ export async function installRichMenu(jpegBytes) {
   }
   return { ok: true, id };
 }
+
+/** This month's LINE message allowance and how much is used (only pushes count; replies are free). */
+export async function messageQuota() {
+  const [qt, used] = await Promise.all([call('/message/quota', null, 'GET'), call('/message/quota/consumption', null, 'GET')]);
+  if (!qt.ok || !used.ok) return null;
+  return { limit: qt.data?.type === 'limited' ? qt.data.value : null, used: used.data?.totalUsage ?? 0 };
+}
