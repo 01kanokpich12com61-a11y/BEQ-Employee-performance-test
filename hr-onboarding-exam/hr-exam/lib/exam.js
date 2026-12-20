@@ -218,47 +218,44 @@ export async function submitExam(token, answers) {
     }
   }
 
-  // Claim the submission atomically so a double-click can't submit twice.
+  const needsGrading = rows.some((r) => r[2] !== null && r[4] === null);
+  const max = mcMax + esMax;
+  const essayScore = needsGrading ? null : hasEssay ? 0 : null;
+  const total = needsGrading ? null : mcScore + (essayScore || 0);
+  const passed = needsGrading || !(max > 0) ? null : (total / max) * 100 >= a.pass_percent;
+  const answerRows = rows.map((r) => ({
+    question_id: r[0], choice_index: r[1], essay_text: r[2], is_correct: r[3], score: r[4], max_points: r[5], answer_json: r[6] || null,
+  }));
+
+  // One statement does it all: claim the submission (a double-click can't submit twice), save every answer
+  // and the scores. If the connection drops, either everything is saved or nothing is, so the employee can resend.
   const claimed = await one(
-    `UPDATE assignments SET status='submitted', submitted_at=now(), started_at=COALESCE(started_at, now())
-      WHERE id=$1 AND status NOT IN ('submitted','graded','expired') RETURNING id`,
-    [a.id]
+    `WITH c AS (
+       UPDATE assignments SET status=$3, submitted_at=now(), started_at=COALESCE(started_at, now()),
+              graded_at=CASE WHEN $3='graded' THEN now() END, graded_by=CASE WHEN $3='graded' THEN 'ระบบอัตโนมัติ' END,
+              mc_score=$4, mc_max=$5, essay_score=$6, essay_max=$7, total_score=$8, max_score=$9, passed=$10
+        WHERE id=$1 AND status NOT IN ('submitted','graded','expired') RETURNING id
+     ), ins AS (
+       INSERT INTO answers (assignment_id, question_id, choice_index, essay_text, is_correct, score, max_points, answer_json)
+       SELECT c.id, r.question_id, r.choice_index, r.essay_text, r.is_correct, r.score, r.max_points, r.answer_json
+         FROM c, jsonb_to_recordset($2::jsonb) AS r(question_id int, choice_index int, essay_text text, is_correct boolean,
+                                                   score numeric, max_points numeric, answer_json jsonb)
+       ON CONFLICT (assignment_id, question_id) DO NOTHING RETURNING 1
+     )
+     SELECT (SELECT id FROM c) AS id, (SELECT count(*) FROM ins)::int AS n`,
+    [a.id, JSON.stringify(answerRows), needsGrading ? 'submitted' : 'graded', mcScore, mcMax, essayScore,
+      needsGrading ? esMax : hasEssay ? esMax : null, total, max, passed]
   );
-  if (!claimed) return { ok: false, error: 'ส่งคำตอบไปแล้ว' };
+  if (!claimed?.id) return { ok: false, error: 'ส่งคำตอบไปแล้ว' };
 
   // The page submits by itself when time runs out; if answers still arrive well after the limit
   // (page left open offline, timer tampered with), keep them but tell HR.
   if (a.time_limit_min && a.started_at) {
     const over = Math.floor((Date.now() - new Date(a.started_at).getTime()) / 60000) - Number(a.time_limit_min);
-    if (over >= 3) await q('UPDATE assignments SET grader_note=$2 WHERE id=$1', [a.id, `⏱ ส่งเกินเวลาที่กำหนด ${over} นาที`]);
+    if (over >= 3) await q('UPDATE assignments SET grader_note=$2 WHERE id=$1', [a.id, `⏱ ส่งเกินเวลาที่กำหนด ${over} นาที`]).catch(() => {});
   }
-
-  for (const r of rows) {
-    await q(
-      `INSERT INTO answers (assignment_id, question_id, choice_index, essay_text, is_correct, score, max_points, answer_json)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (assignment_id, question_id) DO NOTHING`,
-      [a.id, ...r.slice(0, 6), r[6] ? JSON.stringify(r[6]) : null]
-    );
-  }
-
-  const needsGrading = rows.some((r) => r[2] !== null && r[4] === null);
-  const max = mcMax + esMax;
-  if (!needsGrading) {
-    const essayScore = hasEssay ? 0 : null;
-    const total = mcScore + (essayScore || 0);
-    const passed = max > 0 ? (total / max) * 100 >= a.pass_percent : null;
-    await q(
-      `UPDATE assignments SET status='graded', graded_at=now(), graded_by='ระบบอัตโนมัติ',
-         mc_score=$2, mc_max=$3, essay_score=$4, essay_max=$5, total_score=$6, max_score=$7, passed=$8 WHERE id=$1`,
-      [a.id, mcScore, mcMax, essayScore, hasEssay ? esMax : null, total, max, passed]
-    );
-    await notifyResult(a.id);
-  } else {
-    await q('UPDATE assignments SET mc_score=$2, mc_max=$3, essay_max=$4, max_score=$5 WHERE id=$1', [
-      a.id, mcScore, mcMax, esMax, max,
-    ]);
-    await notifyHR(a.id);
-  }
+  // Notifications must never turn a saved submission into an error for the employee.
+  try { needsGrading ? await notifyHR(a.id) : await notifyResult(a.id); } catch (e) { console.error('notify after submit', e); }
   return { ok: true, mcScore, mcMax, needsGrading, max };
 }
 
@@ -374,8 +371,10 @@ export async function runDaily({ dryRun = false } = {}) {
       WHERE a.status='pending' AND e.active AND e.line_user_id IS NOT NULL`
   );
   for (const u of unsent) {
-    const r = await sendAssignment(u.id);
-    r.ok ? summary.sent++ : summary.failed++;
+    try {
+      const r = await sendAssignment(u.id);
+      r.ok ? summary.sent++ : summary.failed++;
+    } catch (e) { summary.failed++; summary.errors.push(`ส่งซ้ำ #${u.id}: ${e.message}`); }
   }
 
   const { sendDueExecReports } = await import('./report');
@@ -393,8 +392,10 @@ export async function runAfternoon() {
         AND a.due_date <= (now() AT TIME ZONE 'Asia/Bangkok')::date`
   );
   for (const r0 of remind) {
-    const r = await sendAssignment(r0.id, { reminder: true });
-    if (r.ok) summary.reminders++;
+    try {
+      const r = await sendAssignment(r0.id, { reminder: true });
+      if (r.ok) summary.reminders++;
+    } catch (e) { summary.errors.push(`เตือน #${r0.id}: ${e.message}`); }
   }
   const { warnHRBeforeReport } = await import('./report');
   try { summary.hrWarned = await warnHRBeforeReport(); } catch (e) { summary.errors.push('แจ้ง HR: ' + e.message); }

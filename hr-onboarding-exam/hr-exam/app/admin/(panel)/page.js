@@ -108,7 +108,7 @@ export default async function Dashboard() {
       )}
       {prep.length > 0 && (
         <div className="card prep">
-          <h2>📝 ต้องเตรียมข้อสอบใน 30 วันนี้</h2>
+          <h2>ต้องเตรียมข้อสอบใน 30 วันนี้</h2>
           <div className="prep-list">
             {prep.map((t, i) => (
               <div key={i} className="prep-i">
@@ -145,7 +145,7 @@ export default async function Dashboard() {
 
       <div className="grid g2">
         <div className="card">
-          <h2>📅 จะส่งแบบทดสอบใน 7 วันข้างหน้า</h2>
+          <h2>จะส่งแบบทดสอบใน 7 วันข้างหน้า</h2>
           {upcoming.length === 0 ? <div className="empty">ไม่มี</div> : (
             <div className="tw"><table className="t"><thead><tr><th>พนักงาน</th><th>แบบทดสอบ</th><th>วันที่ส่ง</th><th>รายงาน</th></tr></thead><tbody>
               {upcoming.map((u, i) => (
@@ -160,7 +160,7 @@ export default async function Dashboard() {
           )}
         </div>
         <div className="card">
-          <h2>🕘 ส่งคำตอบล่าสุด</h2>
+          <h2>ส่งคำตอบล่าสุด</h2>
           {recent.length === 0 ? <div className="empty">ยังไม่มีผู้ส่งคำตอบ</div> : (
             <div className="tw"><table className="t"><thead><tr><th>พนักงาน</th><th>ชุด</th><th>คะแนน</th><th></th></tr></thead><tbody>
               {recent.map((r) => (
@@ -178,7 +178,7 @@ export default async function Dashboard() {
       </div>
 
       <div className="card">
-        <h2>📚 คลังข้อสอบรายแผนก</h2>
+        <h2>คลังข้อสอบรายแผนก</h2>
         <div className="dept-grid">
           {depts.sort((a, b) => a.name.localeCompare(b.name, 'th')).map((d) => {
             const xs = banks.filter((b) => b.department === d.name && b.active);

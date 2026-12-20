@@ -17,7 +17,11 @@ export default function Shell({ pendingGrading = 0, company = '', children }) {
       </div>
       <div className={`drawer-bg ${open ? 'open' : ''}`} onClick={() => setOpen(false)} />
       <aside className={`side ${open ? 'open' : ''}`}>
-        <div className="logo">แบบทดสอบพนักงาน{company && <small>{company}</small>}</div>
+        <div className="logo">
+          <svg className="side-mark" viewBox="0 0 32 32" aria-hidden><rect width="32" height="32" rx="9" /><path d="M7 21.5c4-7 7.5-7 9-4s5 3 9-4.5" /><circle cx="7" cy="21.5" r="2.2" /><circle cx="16" cy="17.5" r="2.2" /><circle cx="25" cy="13" r="2.6" className="hot" /></svg>
+          <span>แบบทดสอบพนักงาน{company && <small>{company}</small>}</span>
+        </div>
+        <p className="side-pulse" title="ระบบส่งแบบทดสอบให้อัตโนมัติทุกวัน"><i aria-hidden /> ระบบอัตโนมัติ · ส่ง 08:00 · เตือน 16:00</p>
         <Nav pendingGrading={pendingGrading} />
         <div style={{ marginTop: 24, padding: '0 10px' }}><Logout /></div>
       </aside>

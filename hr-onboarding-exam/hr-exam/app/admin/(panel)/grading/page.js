@@ -18,7 +18,7 @@ export default async function GradingPage() {
     <>
       <div className="topbar"><h1>ตรวจข้อสอบอัตนัย</h1><span className="muted small">รอตรวจ {queue.length} ชุด</span></div>
       <div className="card">
-        {queue.length === 0 ? <div className="empty">🎉 ไม่มีข้อสอบรอตรวจ</div> : (
+        {queue.length === 0 ? <div className="empty">ไม่มีข้อสอบรอตรวจ</div> : (
           <div className="tw"><table className="t resp">
             <thead><tr><th>พนักงาน</th><th>ส่งเมื่อ</th><th>ชุด</th><th>ปรนัย (ตรวจแล้ว)</th><th>อัตนัยรอตรวจ</th><th></th></tr></thead>
             <tbody>{queue.map((a) => (

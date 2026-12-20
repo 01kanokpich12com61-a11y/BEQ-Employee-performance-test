@@ -75,3 +75,10 @@
   .ff-page { margin: 0; box-shadow: none; break-after: page; }
   .ff-page:last-child { break-after: auto; }
 }
+
+/* On phones and small tablets the A4 sheet is shown scaled down to fit; printing is unaffected. */
+@media screen and (max-width: 840px) { .pf-page, .ff-page { zoom: .9; } }
+@media screen and (max-width: 720px) { .pf-page, .ff-page { zoom: .75; } }
+@media screen and (max-width: 600px) { .pf-page, .ff-page { zoom: .6; } }
+@media screen and (max-width: 480px) { .pf-page, .ff-page { zoom: .46; } }
+@media screen and (max-width: 380px) { .pf-page, .ff-page { zoom: .42; } }

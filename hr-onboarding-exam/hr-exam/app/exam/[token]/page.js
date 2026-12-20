@@ -12,11 +12,18 @@ const unitLabel = (x) => (x.milestone_day >= 360 ? stageLabel(x.milestone_day) :
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'แบบทดสอบพนักงาน', robots: { index: false, follow: false } };
 
+const sv = (d) => <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">{d}</svg>;
+const ICONS = {
+  search: sv(<><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2" /></>),
+  stop: sv(<><circle cx="12" cy="12" r="8.5" /><path d="M6 6l12 12" /></>),
+  check: sv(<path d="M5 12.5l4.5 4.5L19 7.5" />),
+};
+
 function Card({ icon, title, children }) {
   return (
     <div className="ex-page">
       <div className="ex-sheet center">
-        <div className="ex-emoji">{icon}</div>
+        <div className="ex-emoji" aria-hidden="true">{ICONS[icon] || icon}</div>
         <h1 className="ex-h1">{title}</h1>
         <div className="ex-lead">{children}</div>
       </div>
@@ -27,12 +34,12 @@ function Card({ icon, title, children }) {
 export default async function ExamPage({ params }) {
   const { token } = await params;
   const data = /^[A-Za-z0-9_-]{16,40}$/.test(token) ? await loadByToken(token) : null;
-  if (!data) return <Card icon="🔍" title="ไม่พบแบบทดสอบนี้">ลิงก์อาจพิมพ์ไม่ครบหรือถูกยกเลิกไปแล้ว ขอลิงก์ใหม่ได้ที่ฝ่าย HR</Card>;
+  if (!data) return <Card icon="search" title="ไม่พบแบบทดสอบนี้">ลิงก์อาจพิมพ์ไม่ครบหรือถูกยกเลิกไปแล้ว ขอลิงก์ใหม่ได้ที่ฝ่าย HR</Card>;
   const { a, questions } = data;
-  if (a.status === 'expired') return <Card icon="⛔" title="แบบทดสอบนี้ถูกยกเลิกแล้ว">ถ้ายังต้องทำแบบทดสอบชุดนี้ ติดต่อฝ่าย HR เพื่อขอลิงก์ใหม่</Card>;
+  if (a.status === 'expired') return <Card icon="stop" title="แบบทดสอบนี้ถูกยกเลิกแล้ว">ถ้ายังต้องทำแบบทดสอบชุดนี้ ติดต่อฝ่าย HR เพื่อขอลิงก์ใหม่</Card>;
   if (a.status === 'submitted' || a.status === 'graded') {
     return (
-      <Card icon="✅" title="ส่งคำตอบแล้ว">
+      <Card icon="check" title="ส่งคำตอบแล้ว">
         <p>{a.title}</p>
         <p>ส่งเมื่อ {thDateTime(a.submitted_at)}</p>
         <p>ฝ่าย HR จะตรวจและแจ้งผลให้ทราบภายหลัง</p>

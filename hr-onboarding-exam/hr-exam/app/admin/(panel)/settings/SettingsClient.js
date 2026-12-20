@@ -24,7 +24,7 @@ export default function SettingsClient({ line, webhookUrl, hr: allRecipients, hr
       <div className="topbar"><h1>ตั้งค่า / LINE</h1></div>
 
       <div className="card">
-        <h2>🏢 ชื่อบริษัท</h2>
+        <h2>ชื่อบริษัท</h2>
         <p className="small muted" style={{ marginTop: -6 }}>แสดงบนหน้าทำแบบทดสอบของพนักงานและเมนูหลังบ้าน</p>
         <div className="row" style={{ flexWrap: 'nowrap', maxWidth: 480 }}>
           <input type="text" value={co} maxLength={60} placeholder="เช่น บริษัท บีอีคิว จำกัด" onChange={(e) => setCo(e.target.value)} />
@@ -33,7 +33,7 @@ export default function SettingsClient({ line, webhookUrl, hr: allRecipients, hr
       </div>
 
       <div className="card">
-        <h2>🖨 เลขที่แบบฟอร์ม</h2>
+        <h2>เลขที่แบบฟอร์ม</h2>
         <p className="small muted" style={{ marginTop: -6 }}>พิมพ์ไว้ท้ายแบบประเมินทดลองงานทุกหน้า ชื่อบริษัทด้านบนจะอยู่หัวกระดาษ</p>
         <div className="row" style={{ flexWrap: 'nowrap', maxWidth: 480 }}>
           <input type="text" value={fn} maxLength={60} placeholder="เช่น FM-HR-005 Rev.00" onChange={(e) => setFn(e.target.value)} />
@@ -42,7 +42,7 @@ export default function SettingsClient({ line, webhookUrl, hr: allRecipients, hr
       </div>
 
       <div className="card">
-        <h2>💬 LINE Official Account</h2>
+        <h2>LINE Official Account</h2>
         {!line.configured ? (
           <div className="alert warn">
             ยังไม่ได้เชื่อม LINE OA — ต้องตั้งค่า <span className="mono">LINE_CHANNEL_SECRET</span> และ <span className="mono">LINE_CHANNEL_ACCESS_TOKEN</span> ในระบบ (ผู้ดูแลระบบตั้งที่ Vercel → Settings → Environment Variables แล้ว Redeploy)
@@ -75,7 +75,7 @@ export default function SettingsClient({ line, webhookUrl, hr: allRecipients, hr
 
       <div className="grid g2">
         <div className="card">
-          <h2>✍️ ผู้ตรวจ (HR) ที่รับแจ้งเตือนทาง LINE</h2>
+          <h2>ผู้ตรวจ (HR) ที่รับแจ้งเตือนทาง LINE</h2>
           <p className="small muted">เมื่อมีพนักงานส่งข้อสอบที่มีข้ออัตนัย ระบบจะแจ้ง HR ตามรายชื่อนี้พร้อมลิงก์ไปหน้าตรวจ</p>
           {hrCode ? (
             <div className="alert info">วิธีลงทะเบียน: เพิ่มเพื่อน LINE OA แล้วพิมพ์ <b className="mono">HR {hrCode}</b></div>
@@ -91,7 +91,7 @@ export default function SettingsClient({ line, webhookUrl, hr: allRecipients, hr
         </div>
 
         <div className="card">
-          <h2>📊 ผู้บริหารที่รับรายงานทาง LINE</h2>
+          <h2>ผู้บริหารที่รับรายงานทาง LINE</h2>
           <p className="small muted">เช่น CEO และ COO ใช้รับรายงานเมื่อ HR กด "ส่งให้ผู้บริหาร" ในหน้ารายงานผู้บริหาร (ไม่บังคับ ถ้า HR นำเสนอเองก็ไม่ต้องลงทะเบียน)</p>
           {execCode ? (
             <div className="alert info">วิธีลงทะเบียน: เพิ่มเพื่อน LINE OA แล้วพิมพ์ <b className="mono">ผู้บริหาร {execCode}</b></div>
@@ -127,7 +127,7 @@ export default function SettingsClient({ line, webhookUrl, hr: allRecipients, hr
       </div>
 
       <div className="card">
-        <h2>📜 ประวัติการแจ้งเตือนล่าสุด</h2>
+        <h2>ประวัติการแจ้งเตือนล่าสุด</h2>
         <div className="tw"><table className="t">
           <thead><tr><th>เวลา</th><th>ประเภท</th><th>พนักงาน</th><th>ผล</th></tr></thead>
           <tbody>

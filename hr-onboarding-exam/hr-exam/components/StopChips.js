@@ -13,6 +13,13 @@ export default function StopChips({ stops, today = 0, stamp = false }) {
     <div className="sc-wrap">
       {today < 0 && <p className="sc-today">เริ่มงานในอีก <b>{-today}</b> วัน</p>}
       {today > 0 && <p className="sc-today">วันนี้เป็นวันที่ <b>{today}</b> ของการทดลองงาน</p>}
+      {(() => {
+        // The beam: how far along the path today is (first stop → last stop).
+        const days = stops.map((s) => s.day).filter((d) => d < 100000);
+        const last = Math.max(...days, 1);
+        const p = today > 0 ? Math.min(100, Math.round((today / last) * 100)) : 0;
+        return <div className="sc-beam" style={{ '--p': `${p}%` }} aria-hidden><i /></div>;
+      })()}
       <ul className="sc" aria-label="ด่านแบบทดสอบช่วงทดลองงาน">
         {stops.map((s, i) => {
           const raw = stamp && s.state === 'current' ? 'sent' : s.state;

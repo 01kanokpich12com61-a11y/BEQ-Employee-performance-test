@@ -3,6 +3,14 @@ import { neon } from '@neondatabase/serverless';
 
 let _sql;
 export function sql() {
+  // Local testing only: LOCAL_PG points at a plain Postgres (never set on Vercel).
+  if (!_sql && process.env.LOCAL_PG && process.env.NODE_ENV !== 'production') {
+    const { createRequire } = require('node:module');
+    const mod = 'pg';
+    const { Pool } = createRequire(`${process.cwd()}/package.json`)(mod);
+    const pool = new Pool({ connectionString: process.env.LOCAL_PG });
+    _sql = { query: async (t, p) => (await pool.query(t, p)).rows };
+  }
   if (!_sql) {
     if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is not set');
     _sql = neon(process.env.DATABASE_URL);
