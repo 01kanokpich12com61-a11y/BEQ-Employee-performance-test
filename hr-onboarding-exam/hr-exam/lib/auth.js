@@ -8,6 +8,9 @@ export const SESSION_HOURS = 8;
 export const ROLES = { admin: 'ผู้ดูแลระบบ', hr: 'HR', coo: 'COO', ceo: 'CEO', grader: 'หัวหน้า / ผู้ตรวจ' };
 /** Reserved for the owner account whose password is ADMIN_PASSWORD in Vercel (works even with no accounts, so nobody is locked out). */
 export const OWNER = 'admin';
+/** Roles with full back-office rights, managing user accounts included. Only 'grader' is limited. */
+export const MANAGERS = ['admin', 'hr', 'coo', 'ceo'];
+export const isManager = (role) => MANAGERS.includes(role);
 
 function secret() {
   return crypto.createHash('sha256')
@@ -94,7 +97,7 @@ export async function requireFull() {
 export async function guardAdmin() {
   const me = await getAdmin();
   if (!me) return NextResponse.json({ error: 'กรุณาเข้าสู่ระบบ' }, { status: 401 });
-  if (me.role !== 'admin') return NextResponse.json({ error: 'เฉพาะผู้ดูแลระบบ' }, { status: 403 });
+  if (!isManager(me.role)) return NextResponse.json({ error: 'เฉพาะผู้ดูแลระบบ HR, COO หรือ CEO' }, { status: 403 });
   return null;
 }
 

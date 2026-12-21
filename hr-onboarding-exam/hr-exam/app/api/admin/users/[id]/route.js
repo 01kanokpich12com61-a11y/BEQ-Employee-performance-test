@@ -1,4 +1,4 @@
-import { guardAdmin, getAdmin, hashPassword, ROLES } from '@/lib/auth';
+import { guardAdmin, getAdmin, hashPassword, ROLES, MANAGERS } from '@/lib/auth';
 import { q, one } from '@/lib/db';
 import { ok, bad, body } from '@/lib/http';
 
@@ -15,7 +15,7 @@ export async function PATCH(req, { params }) {
   const active = b.active !== undefined ? !!b.active : u.active;
   if (!name) return bad('ใส่ชื่อที่แสดง');
   if (!ROLES[role]) return bad('เลือกบทบาท');
-  if (u.id === me.id && (!active || role !== 'admin')) return bad('ปิดหรือลดสิทธิ์บัญชีของตัวเองไม่ได้');
+  if (u.id === me.id && (!active || !MANAGERS.includes(role))) return bad('ปิดหรือลดสิทธิ์บัญชีของตัวเองไม่ได้');
   let hash = u.pass_hash, bump = role !== u.role || active !== u.active;
   if (b.password !== undefined) {
     if (String(b.password).length < 8) return bad('รหัสผ่านต้องยาวอย่างน้อย 8 ตัว');

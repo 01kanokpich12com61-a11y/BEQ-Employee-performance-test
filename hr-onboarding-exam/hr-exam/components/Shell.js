@@ -23,7 +23,7 @@ export default function Shell({ pendingGrading = 0, company = '', me, children }
           <span>แบบทดสอบพนักงาน{company && <small>{company}</small>}</span>
         </div>
         {me?.role !== 'grader' && <p className="side-pulse" title="ระบบส่งแบบทดสอบให้อัตโนมัติทุกวัน"><i aria-hidden /><span>ระบบอัตโนมัติ<br />ส่ง 08:00 · เตือน 16:00</span></p>}
-        <Nav pendingGrading={pendingGrading} isAdmin={me?.role === 'admin'} grader={me?.role === 'grader'} />
+        <Nav pendingGrading={pendingGrading} isAdmin={['admin', 'hr', 'coo', 'ceo'].includes(me?.role)} grader={me?.role === 'grader'} />
         {me && (
           <div className="side-me">
             <span className="side-av" aria-hidden="true">{(me.name || '?').trim().slice(0, 1)}</span>

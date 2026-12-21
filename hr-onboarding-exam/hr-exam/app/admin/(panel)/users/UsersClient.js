@@ -49,7 +49,7 @@ export default function UsersClient({ users, roles, meId }) {
       </div>
       {msg && <div className="alert ok">{msg}</div>}
       <div className="alert info">
-        ผู้ดูแลระบบ, HR, COO และ CEO ใช้งานได้ทุกเมนู (ผู้ดูแลระบบเพิ่ม แก้ หรือปิดบัญชีได้คนเดียว) ·
+        ผู้ดูแลระบบ, HR, COO และ CEO มีสิทธิ์เท่ากัน ใช้งานได้ทุกเมนู รวมถึงเพิ่ม แก้ หรือปิดบัญชีผู้ใช้ ·
         <b>หัวหน้า / ผู้ตรวจ</b> เห็นเฉพาะข้อเขียนที่มอบหมายให้ตรวจ กำหนดผู้ตรวจได้ที่ คลังข้อสอบ → แผนก หรือชุดข้อสอบ
         ระบบบันทึกชื่อของคนที่ตรวจข้อสอบและบันทึกแบบประเมิน · ชื่อผู้ใช้ <b>admin</b> คือรหัสหลัก (ADMIN_PASSWORD ใน Vercel) ใช้ได้เสมอเผื่อกรณีฉุกเฉิน
       </div>
@@ -62,7 +62,7 @@ export default function UsersClient({ users, roles, meId }) {
               <tr key={u.id} className={u.active ? '' : 'muted'}>
                 <td className="cell-main">{u.display_name}{u.id === meId && <span className="muted small"> (คุณ)</span>}</td>
                 <td data-label="ชื่อผู้ใช้"><code>{u.username}</code></td>
-                <td data-label="บทบาท"><span className={`pill ${u.role === 'admin' ? 'ok' : ''}`}>{roles[u.role]}</span>{!u.active && <span className="pill bad" style={{ marginLeft: 6 }}>ปิดอยู่</span>}</td>
+                <td data-label="บทบาท"><span className={`pill ${u.role === 'grader' ? '' : 'ok'}`}>{roles[u.role]}</span>{!u.active && <span className="pill bad" style={{ marginLeft: 6 }}>ปิดอยู่</span>}</td>
                 <td data-label="เข้าล่าสุด" className="small">{u.last_login_at ? thDateTime(u.last_login_at) : 'ยังไม่เคยเข้า'}</td>
                 <td><div className="row" style={{ justifyContent: 'flex-end' }}>
                   <button className="btn ghost sm" onClick={() => open(u)}>แก้ / ตั้งรหัสใหม่</button>
