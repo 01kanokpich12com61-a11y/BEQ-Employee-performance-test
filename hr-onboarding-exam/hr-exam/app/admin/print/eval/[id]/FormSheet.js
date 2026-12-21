@@ -3,7 +3,7 @@ import '@fontsource/sarabun/700.css';
 import './print.css';
 import { thDate } from '@/lib/util';
 import { EVAL_STAGES } from '@/lib/evaluation';
-import { formValues } from '@/lib/evalForm';
+import { formValues, roundIndex } from '@/lib/evalForm';
 import FormBox, { boxStyle } from '@/components/FormBox';
 import PrintBar from './PrintBar';
 
@@ -20,7 +20,7 @@ export default function FormSheet({ emp, rows, form, stageParam }) {
         <section key={i} className="ff-page" style={{ width: `${p.w}pt`, height: `${p.h}pt` }}>
           <img src={`/api/admin/eval-form/page/${i}?v=${form.v}`} alt="" />
           {form.fields.filter((f) => f.page === i).map((f) => (
-            <div key={f.key} className="ff-box" style={boxStyle(f)}><FormBox f={f} value={values[f.key]} /></div>
+            <div key={f.key} className="ff-box" style={boxStyle(f.step ? { ...f, y: f.y + f.step * roundIndex(stage) } : f)}><FormBox f={f} value={values[f.key]} /></div>
           ))}
         </section>
       ))}

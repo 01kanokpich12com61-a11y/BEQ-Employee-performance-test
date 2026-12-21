@@ -5,15 +5,32 @@ import '../../print/eval/[id]/print.css';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '@/components/ui';
 import FormBox, { boxStyle } from '@/components/FormBox';
-import { FORM_FIELDS, FORM_GROUPS, FIELD_BY_KEY, SAMPLE_VALUES, defaultBox } from '@/lib/evalForm';
+import { FORM_FIELDS, FORM_GROUPS, FIELD_BY_KEY, SAMPLE_VALUES, STEP_KEYS, defaultBox } from '@/lib/evalForm';
+import { autoPlace } from '@/lib/formAuto';
 
 const MAX_BYTES = 4_000_000; // Vercel accepts request bodies up to ~4.5 MB
 
-/** Turn every page of a PDF into an image in the browser (keeps the server small and the print identical). */
-async function pdfToPages(file) {
+/** The words printed on each page with their positions (pt), for placing boxes automatically. */
+async function pdfText(pdf) {
+  const out = [];
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const page = await pdf.getPage(i);
+    const vp = page.getViewport({ scale: 1 });
+    const tc = await page.getTextContent();
+    out.push({ w: vp.width, h: vp.height, items: tc.items.filter((it) => it.str).map((it) => ({ str: it.str, x: it.transform[4], y: it.transform[5], w: it.width, h: it.height || Math.abs(it.transform[3]) })) });
+  }
+  return out;
+}
+
+async function openPdf(file) {
   const { getDocumentProxy } = await import('unpdf');
   const pdf = await getDocumentProxy(new Uint8Array(await file.arrayBuffer()));
   if (pdf.numPages > 8) throw new Error('ไฟล์มีมากกว่า 8 หน้า');
+  return pdf;
+}
+
+/** Turn every page of a PDF into an image in the browser (keeps the server small and the print identical). */
+async function pdfToPages(pdf) {
   for (const scale of [2.5, 2, 1.6]) {
     const pages = [];
     let bytes = 0;
@@ -47,6 +64,7 @@ export default function FormEditor({ initial }) {
   const [open, setOpen] = useState(FORM_GROUPS[0]);
   const paperRef = useRef(null);
   const fileRef = useRef(null);
+  const autoRef = useRef(null);
 
   const placed = useMemo(() => Object.fromEntries(fields.map((f) => [f.key, f])), [fields]);
   const cur = sel ? placed[sel] : null;
@@ -112,14 +130,49 @@ export default function FormEditor({ initial }) {
     if (form && !confirm('แทนที่แบบฟอร์มเดิมด้วยไฟล์ใหม่? ช่องที่วางไว้จะยังอยู่ตำแหน่งเดิม')) return;
     setBusy('upload'); setMsg(null);
     try {
-      const pages = await pdfToPages(file);
+      const pdf = await openPdf(file);
+      const pages = await pdfToPages(pdf);
+      const text = await pdfText(pdf);
       await api('/api/admin/eval-form', 'POST', { file_name: file.name, pages });
       const r = await api('/api/admin/eval-form', 'GET');
-      setForm(r.form); setFields(r.form.fields); setPage(0); setSel(null); setDirty(false);
-      setMsg({ ok: true, t: `อัปโหลด ${file.name} แล้ว (${pages.length} หน้า) ต่อไปเลือกข้อมูลทางขวาแล้วลากไปวางบนแบบฟอร์ม` });
+      setForm(r.form); setPage(0); setSel(null);
+      const auto = autoPlace(text);
+      if (!auto.scanned && auto.fields.length && (!r.form.fields.length || confirm(`ระบบหาตำแหน่งช่องบนแบบฟอร์มใหม่ได้ ${auto.fields.length} ช่อง ใช้ตำแหน่งใหม่นี้แทนของเดิมไหม?`))) {
+        await applyAuto(auto, `อัปโหลด ${file.name} แล้ว (${pages.length} หน้า)`);
+      } else {
+        setFields(r.form.fields); setDirty(false);
+        setMsg({ ok: true, t: auto.scanned
+          ? `อัปโหลด ${file.name} แล้ว ไฟล์นี้เป็นภาพสแกน ระบบอ่านคำบนฟอร์มไม่ได้ จึงวางช่องให้อัตโนมัติไม่ได้ (ใช้ไฟล์ PDF ที่บันทึกจาก Word หรือ Excel จะวางให้อัตโนมัติ) หรือเลือกข้อมูลทางขวาแล้วลากไปวางเอง`
+          : `อัปโหลด ${file.name} แล้ว (${pages.length} หน้า)` });
+      }
     } catch (e) { setMsg({ ok: false, t: e.message || 'อัปโหลดไม่สำเร็จ' }); }
     setBusy('');
     if (fileRef.current) fileRef.current.value = '';
+  }
+
+  /** Save boxes found automatically and tell HR what still needs a hand. */
+  async function applyAuto(auto, prefix) {
+    const r = await api('/api/admin/eval-form', 'PUT', { fields: auto.fields });
+    setFields(auto.fields); setDirty(false); setSel(null);
+    const missing = FORM_FIELDS.filter((f) => !auto.fields.some((a) => a.key === f.key)).map((f) => f.label);
+    setMsg({ ok: true, t: `${prefix} · ระบบวางช่องให้อัตโนมัติ ${r.count} ช่องและบันทึกแล้ว ลองกด "พิมพ์ตัวอย่าง" ดูได้เลย ถ้าช่องไหนเหลื่อม ลากขยับได้${missing.length ? ` · หาไม่เจอบนฟอร์ม: ${missing.slice(0, 6).join(', ')}${missing.length > 6 ? ` และอีก ${missing.length - 6}` : ''} (ไม่ได้ใช้ก็ข้ามได้ หรือกดวางเองทางขวา)` : ''}` });
+  }
+
+  /** Read the words of the same PDF again and place every box automatically (images stay as they are). */
+  async function autoFromFile(file) {
+    if (!file) return;
+    if (autoRef.current) autoRef.current.value = '';
+    setBusy('auto'); setMsg(null);
+    try {
+      const pdf = await openPdf(file);
+      if (pdf.numPages !== form.pages.length) throw new Error(`ไฟล์นี้มี ${pdf.numPages} หน้า แต่แบบฟอร์มที่อัปโหลดไว้มี ${form.pages.length} หน้า เลือกไฟล์เดียวกับที่อัปโหลด`);
+      const auto = autoPlace(await pdfText(pdf));
+      if (auto.scanned) throw new Error('ไฟล์นี้เป็นภาพสแกน ระบบอ่านคำบนฟอร์มไม่ได้ ใช้ไฟล์ PDF ที่บันทึกจาก Word หรือ Excel แทน');
+      if (!auto.fields.length) throw new Error('ไม่พบคำบนฟอร์มที่ตรงกับช่องข้อมูล วางช่องเองทางขวาได้');
+      if (fields.length && !confirm(`วางช่องใหม่อัตโนมัติ ${auto.fields.length} ช่อง แทนตำแหน่งเดิมทั้งหมด?`)) { setBusy(''); return; }
+      await applyAuto(auto, 'อ่านแบบฟอร์มแล้ว');
+    } catch (e) { setMsg({ ok: false, t: e.message || 'วางอัตโนมัติไม่สำเร็จ' }); }
+    setBusy('');
   }
 
   async function save() {
@@ -140,7 +193,10 @@ export default function FormEditor({ initial }) {
   }
 
   const pick = (
-    <input ref={fileRef} type="file" accept="application/pdf,.pdf" hidden onChange={(e) => upload(e.target.files?.[0])} />
+    <>
+      <input ref={fileRef} type="file" accept="application/pdf,.pdf" hidden onChange={(e) => upload(e.target.files?.[0])} />
+      <input ref={autoRef} type="file" accept="application/pdf,.pdf" hidden onChange={(e) => autoFromFile(e.target.files?.[0])} />
+    </>
   );
 
   if (!form) {
@@ -150,7 +206,7 @@ export default function FormEditor({ initial }) {
         {msg && <div className={`alert ${msg.ok ? 'ok' : 'bad'}`}>{msg.t}</div>}
         <div className="card fe-empty">
           <h2>อัปโหลดแบบประเมินทดลองงานของบริษัท</h2>
-          <p className="muted">ใช้ไฟล์ PDF ฉบับเปล่าที่ยังไม่ได้กรอก แล้ววางช่องข้อมูลลงบนแบบฟอร์ม เวลาพิมพ์ ระบบจะเติมชื่อ คะแนน และความเห็นลงบนแบบฟอร์มของบริษัทให้</p>
+          <p className="muted">ใช้ไฟล์ PDF ฉบับเปล่าที่ยังไม่ได้กรอก ระบบจะอ่านคำบนฟอร์ม (เช่น ชื่อ-นามสกุล ตำแหน่ง ข้อ 1–10 ความเห็นสำหรับพนักงาน) แล้ววางช่องข้อมูลให้อัตโนมัติ เวลาพิมพ์ ระบบจะเติมชื่อ คะแนน และความเห็นลงบนแบบฟอร์มของบริษัทให้ตรงตำแหน่ง</p>
           <button className="btn" disabled={!!busy} onClick={() => fileRef.current?.click()}>{busy === 'upload' ? 'กำลังอ่านไฟล์…' : 'เลือกไฟล์ PDF'}</button>
           {pick}
           <p className="small muted" style={{ marginBottom: 0 }}>ถ้ายังไม่อัปโหลด ระบบจะใช้แบบฟอร์มที่ทำไว้ให้ (หน้าตาเหมือนแบบประเมินกระดาษเดิม)</p>
@@ -168,6 +224,8 @@ export default function FormEditor({ initial }) {
         <h1>แบบฟอร์มประเมิน</h1>
         <span className="muted small">{form.file_name} · {form.pages.length} หน้า</span>
         <div className="spacer" />
+        <button className="btn ghost" disabled={!!busy} onClick={() => autoRef.current?.click()} title="เลือกไฟล์ PDF เดียวกับที่อัปโหลด ระบบจะอ่านคำบนฟอร์มแล้ววางทุกช่องให้">{busy === 'auto' ? 'กำลังวางช่อง…' : 'วางช่องอัตโนมัติ'}</button>
+        <a className="btn ghost" href="/admin/print/eval/sample" target="_blank" rel="noreferrer">พิมพ์ตัวอย่าง</a>
         <button className="btn ghost" disabled={!!busy} onClick={() => fileRef.current?.click()}>{busy === 'upload' ? 'กำลังอ่านไฟล์…' : 'เปลี่ยนไฟล์'}</button>
         <button className="btn ghost danger" disabled={!!busy} onClick={removeForm}>ลบแบบฟอร์ม</button>
         <button className="btn" disabled={!!busy || !dirty} onClick={save}>{busy === 'save' ? 'กำลังบันทึก…' : dirty ? 'บันทึกตำแหน่ง' : 'บันทึกแล้ว'}</button>
@@ -197,6 +255,9 @@ export default function FormEditor({ initial }) {
                   <span className="fe-handle" onPointerDown={(e) => startDrag(e, f.key, 'size')} />
                 </div>
               ))}
+              {onPage.filter((f) => f.step).flatMap((f) => [1, 2, 3, 4].map((k) => (
+                <div key={`${f.key}-g${k}`} className="ff-box fe-ghost" style={boxStyle({ ...f, y: f.y + f.step * k })} aria-hidden="true" />
+              )))}
             </PaperScale>
           </div>
           <p className="small muted">ลากกล่องเพื่อย้าย ลากมุมขวาล่างเพื่อปรับขนาด กดลูกศรบนแป้นพิมพ์เพื่อขยับทีละนิด (กด Shift ค้างไว้ขยับทีละมาก) ข้อความในกล่องเป็นตัวอย่าง ตอนพิมพ์จะเป็นข้อมูลจริง</p>
@@ -225,6 +286,14 @@ export default function FormEditor({ initial }) {
                   ))}
                 </div>
               )}
+              {STEP_KEYS.has(cur.key) && (
+                <div className="fe-row"><span>ระยะห่างแถว (รอบถัดไป)</span>
+                  <button type="button" onClick={() => change(cur.key, { step: Math.max(0, +((cur.step || 0) - 0.001).toFixed(4)) })}>−</button>
+                  <b>{((cur.step || 0) * 1000).toFixed(0)}</b>
+                  <button type="button" onClick={() => change(cur.key, { step: +((cur.step || 0) + 0.001).toFixed(4) })}>+</button>
+                </div>
+              )}
+              {STEP_KEYS.has(cur.key) && <p className="small muted" style={{ margin: 0 }}>วางกล่องที่แถวรอบแรก (7 วัน) กรอบเส้นประคือแถวของรอบ 30, 60, 90, 119 วัน ปรับให้ตรงเส้นตาราง ตอนพิมพ์ระบบจะเลือกแถวตามรอบที่พิมพ์</p>}
               {FIELD_BY_KEY[cur.key]?.kind === 'rating' && <p className="small muted" style={{ margin: 0 }}>วางให้กล่องคลุมช่อง 5 4 3 2 1 ของข้อนี้พอดี ระบบจะติ๊ก ✓ ในช่องคะแนนที่ได้</p>}
               {FIELD_BY_KEY[cur.key]?.kind === 'multi' && <p className="small muted" style={{ margin: 0 }}>ปรับระยะบรรทัดให้ตัวหนังสือวางบนเส้นประของแบบฟอร์มพอดี</p>}
               <button type="button" className="btn ghost danger sm" onClick={() => remove(cur.key)}>นำช่องนี้ออก</button>

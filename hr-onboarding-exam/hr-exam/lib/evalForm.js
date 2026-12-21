@@ -27,6 +27,10 @@ export const FORM_FIELDS = [
 
 export const FIELD_BY_KEY = Object.fromEntries(FORM_FIELDS.map((f) => [f.key, f]));
 
+/** Table cells with one row per evaluation round: `step` (fraction of page height) moves them down a row per round. */
+export const STEP_KEYS = new Set(['round_no', 'round_label', ...ATTEND.map(([k]) => k)]);
+export const roundIndex = (stage) => Math.max(0, EVAL_STAGES.indexOf(Number(stage)));
+
 /** Size of a newly placed box, as fractions of the page. */
 export function defaultBox(f) {
   if (f.kind === 'multi') return { w: 0.21, h: 0.12, size: 10, lh: 1.9, align: 'left' };
@@ -85,6 +89,7 @@ export function cleanFields(list, pageCount) {
       key: f.key, page,
       x: n(f.x, 0, 1, 0), y: n(f.y, 0, 1, 0), w: n(f.w, 0.005, 1, 0.2), h: n(f.h, 0.005, 1, 0.02),
       size: n(f.size, 5, 30, 11), lh: n(f.lh, 0.8, 4, 1.2), align: ['left', 'center', 'right'].includes(f.align) ? f.align : 'left',
+      ...(STEP_KEYS.has(f.key) && Number(f.step) ? { step: n(f.step, -0.3, 0.3, 0) } : {}),
     });
   }
   return out;

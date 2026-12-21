@@ -736,3 +736,4 @@ img.side-mark { width: 32px; height: 32px; border-radius: 50%; display: block; b
 }
 .hp-unit, .hp-lead, .hp-eyebrow { position: relative; z-index: 1; }
 @media (prefers-reduced-motion: reduce) { .hp-numwrap::after { animation: none; } }
+.fe-ghost { border: 1px dashed rgba(46,107,62,.45) !important; background: rgba(46,107,62,.04) !important; pointer-events: none; }
