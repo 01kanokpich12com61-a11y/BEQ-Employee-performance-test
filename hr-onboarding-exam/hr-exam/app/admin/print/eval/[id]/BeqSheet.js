@@ -1,0 +1,280 @@
+import '@fontsource/sarabun/400.css';
+import '@fontsource/sarabun/700.css';
+import './beq.css';
+import { EVAL_STAGES, CRITERIA, COMMENT_ROLES, ATTEND, totalPercent } from '@/lib/evaluation';
+import PrintBar from './PrintBar';
+
+// Copies of the company's own forms (BEQ):
+//   FM-HR-BEQ-6910-001  ใบประเมินพนักงานทดลองงาน ระยะ 7 วัน (1 page)
+//   FM-HR-BEQ-6911-001  ใบประเมินพนักงานทดลองงาน 30 / 60 / 90 / 119 วัน (3 pages, all rounds side by side)
+// Positions follow the original Word/PDF in points (A4 = 595 × 842 pt).
+export const FORMS = {
+  7: { code: 'FM-HR-BEQ-6910-001', rev: 'Rev.02/11/2026' },
+  30: { code: 'FM-HR-BEQ-6911-001', rev: 'Rev.25/11/2026' },
+};
+
+const LATER = EVAL_STAGES.filter((s) => s !== 7); // 30, 60, 90, 119
+const TH_M = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+const shortTh = (iso) => { if (!iso) return ''; const [y, m, d] = iso.split('-').map(Number); return `${d} ${TH_M[m - 1]} ${String(y + 543).slice(-2)}`; };
+const slashTh = (iso) => { if (!iso) return ''; const [y, m, d] = iso.split('-'); return `${d}/${m}/${Number(y) + 543}`; };
+const num = (v) => (v === null || v === undefined || v === '' ? '' : String(Number(v)));
+const avg = (xs) => { const v = xs.filter((x) => x !== null && x !== undefined); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null; };
+
+const Box = ({ on, children }) => (
+  <span className="bq-opt"><span className={`bq-box${on ? ' on' : ''}`}>{on ? '✓' : ''}</span>{children}</span>
+);
+const Dots = ({ text, rows, lh }) => (
+  <div className="bq-dots" style={{ '--lh': `${lh}pt`, height: `${rows * lh}pt` }}>{text}</div>
+);
+const Sign = () => (<div className="bq-sign"><div>ลงชื่อ<i /></div><div>วันที่<i /></div></div>);
+
+function Head() {
+  return <img className="bq-logo" src="/form-header.jpg" alt="BEQ CO.,LTD. บริษัท บีอีคิว จำกัด" />;
+}
+
+function Info({ emp, end, top }) {
+  return (
+    <div className="bq-info" style={{ top: `${top}pt` }}>
+      <div><b>ชื่อ-นามสกุล</b><span className="bq-f" style={{ width: '150pt' }}>{emp.full_name}</span>
+        <b>ชื่อเล่น</b><span className="bq-f" style={{ width: '62pt' }}>{emp.nickname}</span>
+        <b>ตำแหน่ง</b><span className="bq-f" style={{ flex: 1 }}>{emp.position}</span></div>
+      <div><b>ฝ่าย</b><span className="bq-f" style={{ width: '110pt' }}>{emp.department}</span>
+        <b>วันเริ่มงาน</b><span className="bq-f" style={{ width: '112pt' }}>{slashTh(emp.start_date)}</span>
+        <b>วันครบกำหนดทดลองงาน</b><span className="bq-f" style={{ flex: 1 }}>{slashTh(end)}</span></div>
+    </div>
+  );
+}
+
+const Notes7 = () => (
+  <div className="bq-notes">
+    <b>วัตถุประสงค์</b>
+    <ol><li>เพื่อใช้ประกอบการพิจารณาการปฏิบัติงานของพนักงาน</li>
+      <li>เพื่อประโยชน์อย่างอื่นในการบริหารงานบุคคล เช่น ประกอบการพิจารณาการกำหนดตำแหน่งที่สูงขึ้น เป็นต้น</li>
+      <li>เพื่อใช้เป็นแนวทางในการปรับปรุง พัฒนาความรู้ความสามารถ ทักษะ และคุณลักษณะส่วนบุคคลของพนักงานทั่วไป</li></ol>
+    <Method />
+  </div>
+);
+const Method = () => (
+  <>
+    <b>วิธีการประเมิน</b>
+    <ol><li>การประเมินผลให้แยกประเมินตามหัวข้อประเมิน และคิดคะแนนรวม</li>
+      <li>ประเมินผลในแต่ละหัวข้อโดยใส่เครื่องหมายถูกใส่คะแนนที่ประเมินในช่อง</li>
+      <li>รวมคะแนนแต่ละหัวข้อแล้วใส่ในช่องคะแนนรวมในการประเมินแต่ละครั้ง</li>
+      <li>ส่งแบบประเมินคืนให้บุคลากรที่รับผิดชอบด้านบุคคล เมื่อครบกำหนดส่งคืนแบบประเมิน</li></ol>
+    <b>ระดับผลการประเมิน</b>
+    <table className="bq-scale"><tbody>
+      <tr><td>5 คือ ดีมาก</td><td>=</td><td>100 คะแนน</td></tr>
+      <tr><td>4 คือ ดี</td><td>=</td><td>95 คะแนนขึ้นไป</td></tr>
+      <tr><td>3 คือ ปานกลาง</td><td>=</td><td>90 คะแนนขึ้นไป</td></tr>
+      <tr><td>2 คือ ต้องปรับปรุง (ผ่านเกณฑ์)</td><td>=</td><td>80 คะแนนขึ้นไป</td></tr>
+      <tr><td>1 คือ ไม่ผ่านเกณฑ์</td><td>=</td><td>ต่ำกว่า 80 คะแนน</td></tr>
+    </tbody></table>
+  </>
+);
+
+function Foot({ form, page, pages, stacked }) {
+  return stacked
+    ? <footer className="bq-foot"><span>{form.code}<br />{form.rev}</span><span>หน้า{page}/{pages}</span></footer>
+    : <footer className="bq-foot"><span>{form.code} {form.rev}</span><span>หน้า{page}/{pages}</span></footer>;
+}
+
+/* ---------------- ระยะ 7 วัน (FM-HR-BEQ-6910-001) ---------------- */
+function Seven({ emp, end, ev }) {
+  const cur = ev[7] || { ratings: [], comments: {} };
+  const pct = totalPercent(cur.ratings);
+  return (
+    <section className="bq-page">
+      <Head />
+      <h1 className="bq-title" style={{ top: '64pt' }}>ใบประเมินพนักงานทดลองงาน ระยะ 7 วัน</h1>
+      <Info emp={emp} end={end} top={91} />
+      <table className="bq-t" style={{ top: '143pt', left: '21pt', width: '553pt' }}>
+        <colgroup><col style={{ width: '291pt' }} /><col /></colgroup>
+        <tbody><tr>
+          <td className="bq-0">
+            <table className="bq-in">
+              <colgroup>{[34, 49, 42, 35, 37, 32, 62].map((w, i) => <col key={i} style={{ width: `${w}pt` }} />)}</colgroup>
+              <tbody>
+                <tr><th colSpan={7} className="bq-hd" style={{ height: '38pt' }}>สถิติการมาทำงานและความประพฤติ</th></tr>
+                <tr className="bq-c" style={{ height: '24pt' }}><th>ครั้งที่</th><th>ระยะเวลา</th>{ATTEND.map(([k, l]) => <th key={k}>{l}</th>)}</tr>
+                <tr className="bq-c" style={{ height: '24pt' }}><td>1.</td><td>7 วัน</td>{ATTEND.map(([k]) => <td key={k}>{num(cur[k])}</td>)}</tr>
+              </tbody>
+            </table>
+            <Notes7 />
+          </td>
+          <td className="bq-0">
+            <table className="bq-in">
+              <colgroup><col />{[0, 1, 2, 3, 4].map((i) => <col key={i} style={{ width: '14.2pt' }} />)}</colgroup>
+              <tbody>
+                <tr className="bq-hd" style={{ height: '38pt' }}><th className="bq-rh">รายงานประเมิน<div>( ให้คะแนนโดยการเขียนเครื่องหมาย ✓ ลงในช่องระดับคะแนน )</div></th>
+                  {[5, 4, 3, 2, 1].map((x) => <th key={x}>{x}</th>)}</tr>
+                {CRITERIA.map((c, i) => (
+                  <tr key={i} style={{ height: i === 4 ? '27pt' : i === 7 ? '29pt' : i === 8 ? '26pt' : '24pt' }}>
+                    <td className="bq-crit">{i + 1}.{c}</td>
+                    {[5, 4, 3, 2, 1].map((x) => <td key={x} className="bq-mk">{Number(cur.ratings?.[i]) === x ? '✓' : ''}</td>)}
+                  </tr>
+                ))}
+                <tr style={{ height: '24pt' }}><td className="bq-crit">คะแนนรวม (คะแนน 80% ขึ้นไปสามารถประเมินผลต่อได้)</td><td colSpan={5} className="bq-pct">{pct ?? ''} %</td></tr>
+              </tbody>
+            </table>
+          </td>
+        </tr></tbody>
+      </table>
+
+      <table className="bq-t bq-fixed" style={{ top: '457pt', left: '21pt', width: '553pt' }}>
+        <colgroup><col style={{ width: '229pt' }} /><col style={{ width: '97pt' }} /><col style={{ width: '85pt' }} /><col /></colgroup>
+        <tbody>
+          <tr className="bq-hd" style={{ height: '55pt' }}><th>สรุปการประเมิน/ลงชื่อผู้ประเมิน</th><th>ผู้บังคับบัญชาชั้นต้น</th><th>ผู้บังคับบัญชาชั้นสูงสุด</th><th>แผนกบุคคล/ธุรการ/ฝ่ายบริหารสำนักงาน</th></tr>
+          <tr style={{ height: '26pt' }}><td className="bq-res"><Box on={cur.result === 'fail'}>ไม่ผ่าน</Box><Box on={cur.result === 'continue'}>ทดลองงานต่อ</Box></td><td /><td /><td /></tr>
+        </tbody>
+      </table>
+
+      <table className="bq-t bq-fixed bq-com" style={{ top: '538pt', left: '21pt', width: '553pt' }}>
+        <tbody><tr style={{ height: '157pt' }}>
+          {COMMENT_ROLES.map(([k, label]) => (
+            <td key={k}><div className="bq-ch">{label}</div><Dots text={cur.comments?.[k]} rows={5} lh={17.5} /><Sign /></td>
+          ))}
+        </tr>
+          <tr style={{ height: '25pt' }}><td colSpan={4}><div className="bq-ack"><b><u>สำหรับพนักงาน</u></b><span>ลงชื่อรับทราบ</span><span style={{ flex: 3 }}>ลงชื่อ<i /></span><span style={{ flex: 1.3 }}>วันที่<i /></span></div></td></tr>
+        </tbody>
+      </table>
+      <Foot form={FORMS[7]} page={1} pages={1} stacked />
+    </section>
+  );
+}
+
+/* ---------------- 30 / 60 / 90 / 119 วัน (FM-HR-BEQ-6911-001) ---------------- */
+function Later({ emp, end, ev, dates }) {
+  const pcts = LATER.map((s) => totalPercent(ev[s]?.ratings));
+  const res = (s) => ev[s]?.result;
+  return (
+    <>
+      <section className="bq-page">
+        <Head />
+        <h1 className="bq-title" style={{ top: '64pt' }}>ใบประเมินพนักงานทดลองงาน</h1>
+        <Info emp={emp} end={end} top={82} />
+
+        <table className="bq-t" style={{ top: '117pt', left: '21pt', width: '287pt' }}>
+          <colgroup>{[34, 49, 42, 34, 32, 37, 59].map((w, i) => <col key={i} style={{ width: `${w}pt` }} />)}</colgroup>
+          <tbody>
+            <tr><th colSpan={7} className="bq-hd" style={{ height: '37pt' }}>สถิติการมาทำงานและความประพฤติ</th></tr>
+            <tr className="bq-c" style={{ height: '27pt' }}><th>ครั้งที่</th><th>ระยะเวลา</th>{ATTEND.map(([k, l]) => <th key={k}>{l}</th>)}</tr>
+            {LATER.map((s, i) => (
+              <tr key={s} className="bq-c" style={{ height: i === 0 ? '33pt' : i === 1 ? '28pt' : i === 2 ? '33pt' : '34pt' }}>
+                <td>{i + 1}.</td><td>{s} วัน</td>{ATTEND.map(([k]) => <td key={k}>{num(ev[s]?.[k])}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <table className="bq-t" style={{ top: '117pt', left: '308pt', width: '259pt' }}>
+          <tbody>
+            <tr><th className="bq-hd" style={{ height: '37pt' }}>คำชี้แจง</th></tr>
+            <tr style={{ height: '155pt' }}><td className="bq-notes bq-notes-s">
+              <b>วัตถุประสงค์</b>
+              <ol><li>เพื่อใช้ประกอบการพิจารณาปรับเงินเดือนประจำปี การจ่ายเงินค่าตอบแทนพิเศษ การเปลี่ยนสัญญา หรือการต่อสัญญาปฏิบัติงานของพนักงานทั่วไป</li>
+                <li>เพื่อประโยชน์อย่างอื่นในการบริหารงานบุคคล เช่น ประกอบการพิจารณาการกำหนดตำแหน่งที่สูงขึ้น เป็นต้น</li>
+                <li>เพื่อใช้เป็นแนวทางในการปรับปรุง พัฒนาความรู้ความสามารถ ทักษะและคุณลักษณะส่วนบุคคลของพนักงานทั่วไป</li></ol>
+              <Method />
+            </td></tr>
+          </tbody>
+        </table>
+
+        <table className="bq-t bq-fixed bq-rate" style={{ top: '311pt', left: '22pt', width: '545pt' }}>
+          <colgroup><col style={{ width: '30pt' }} /><col style={{ width: '242pt' }} />{Array.from({ length: 20 }, (_, i) => <col key={i} />)}</colgroup>
+          <tbody>
+            <tr className="bq-hd" style={{ height: '19pt' }}>
+              <th rowSpan={3}>ลำดับ</th>
+              <th rowSpan={3} className="bq-rh">รายงานประเมิน<div>( ให้คะแนนโดยการเขียนเครื่องหมาย ✓ ลงในช่องระดับคะแนน )</div></th>
+              {LATER.map((s, i) => <th key={s} colSpan={5}>ครั้งที่ {i + 1} ({s} วัน)</th>)}
+            </tr>
+            <tr className="bq-hd" style={{ height: '20pt' }}>{LATER.map((s) => <th key={s} colSpan={5} className="bq-date">{shortTh(dates[s])}</th>)}</tr>
+            <tr className="bq-hd bq-dig" style={{ height: '19pt' }}>{LATER.flatMap((s) => [5, 4, 3, 2, 1].map((x) => <th key={`${s}${x}`}>{x}</th>))}</tr>
+            {CRITERIA.map((c, i) => (
+              <tr key={i} style={{ height: '18.8pt' }}>
+                <td className="bq-n">{i + 1}</td><td className="bq-crit">{c}</td>
+                {LATER.flatMap((s) => [5, 4, 3, 2, 1].map((x) => <td key={`${s}${x}`} className="bq-mk">{Number(ev[s]?.ratings?.[i]) === x ? '✓' : ''}</td>))}
+              </tr>
+            ))}
+            <tr style={{ height: '18.8pt' }}><td colSpan={2} className="bq-crit bq-mid">คะแนนรวม (คะแนน 80% ขึ้นไปสามารถประเมินผลต่อได้)</td>
+              {pcts.map((p, i) => <td key={i} colSpan={5} className="bq-pct">{p ?? ''} %</td>)}</tr>
+            <tr style={{ height: '18.8pt' }}><td colSpan={2} className="bq-crit bq-mid">คะแนนเฉลี่ย</td>
+              <td colSpan={10} className="bq-pct">{avg(pcts.slice(0, 2)) ?? ''} %</td><td colSpan={10} className="bq-pct">{avg(pcts.slice(2)) ?? ''} %</td></tr>
+          </tbody>
+        </table>
+
+        <table className="bq-t bq-fixed" style={{ top: '594pt', left: '22pt', width: '545pt' }}>
+          <colgroup><col style={{ width: '196pt' }} /><col style={{ width: '115pt' }} /><col style={{ width: '120pt' }} /><col /></colgroup>
+          <tbody>
+            <tr className="bq-hd" style={{ height: '40pt' }}><th>สรุปการประเมิน/ลงชื่อผู้ประเมิน</th>
+              <th>ผู้บังคับบัญชาชั้นต้น<div className="bq-fn">(ลงนาม)</div></th><th>ผู้บังคับบัญชาชั้นสูงสุด<div className="bq-fn">(ลงนาม)</div></th>
+              <th>แผนกบุคคล/ธุรการ/ฝ่ายบริหารสำนักงาน<div className="bq-fn">(ลงนาม)</div></th></tr>
+            {LATER.map((s) => (
+              <tr key={s} style={{ height: '24.4pt' }}>
+                <td className="bq-res bq-left"><span className="bq-rl">ระยะ {s} วัน</span>
+                  {s !== 30 && <Box on={res(s) === 'pass'}>ผ่าน</Box>}
+                  <Box on={res(s) === 'fail'}>ไม่ผ่าน</Box><Box on={res(s) === 'continue'}>ทดลองงานต่อ</Box></td>
+                <td /><td /><td />
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <Foot form={FORMS[30]} page={1} pages={3} />
+      </section>
+
+      <section className="bq-page">
+        <Head />
+        <table className="bq-t bq-fixed bq-com" style={{ top: '65pt', left: '28pt', width: '539pt' }}>
+          <colgroup>{LATER.map((s) => <col key={s} />)}</colgroup>
+          <tbody>
+            <tr className="bq-hd" style={{ height: '34pt' }}>{LATER.map((s, i) => <th key={s}>การประเมินครั้งที่ {i + 1} ( {s} วัน )</th>)}</tr>
+            {COMMENT_ROLES.map(([k, label]) => (
+              <tr key={k} style={{ height: k === 'admin' ? '122pt' : '157pt' }}>
+                {LATER.map((s) => (
+                  <td key={s}><div className="bq-ch">{label}</div><Dots text={ev[s]?.comments?.[k]} rows={k === 'admin' ? 3 : 5} lh={19.5} /><Sign /></td>
+                ))}
+              </tr>
+            ))}
+            <tr style={{ height: '66pt' }}>{LATER.map((s) => <td key={s}><div className="bq-ch">สำหรับพนักงาน ลงนามรับทราบ</div><Sign /></td>)}</tr>
+          </tbody>
+        </table>
+        <Foot form={FORMS[30]} page={2} pages={3} />
+      </section>
+
+      <section className="bq-page">
+        <Head />
+        <div className="bq-hr3" style={{ top: '65pt', left: '28pt', width: '539pt' }}>
+          <div className="bq-p3" style={{ height: '189pt' }}>
+            <b><u>สำหรับแผนกบุคคล/ฝ่ายบริหารสำนักงาน</u></b>
+            <p><Box>บรรจุ ไม่เพิ่มค่าจ้าง</Box> เหตุผล<i style={{ flex: 2 }} />วันที่มีผล<i style={{ flex: 1.4 }} /></p>
+            <p><Box>บรรจุ เพิ่มค่าจ้าง</Box></p>
+            <p>เหตุผล<i style={{ flex: 2 }} />วันที่มีผล<i style={{ flex: 2 }} />จากค่าจ้าง<i style={{ flex: 1 }} />บาท</p>
+            <p>ค่าอื่นๆ<i />จำนวน<i />บาท ค่าอื่นๆ<i />จำนวน<i />บาท</p>
+            <p>เป็นค่าจ้าง<i />บาท ค่าอื่นๆ<i />จำนวน<i />บาท ค่าอื่นๆ<i />จำนวน<i />บาท</p>
+            <p><Box>เลื่อนระยะเวลาทดลองงาน</Box> ครบกำหนดวันที่<i style={{ flex: 1.4 }} />เหตุผล<i style={{ flex: 2 }} /></p>
+            <p><Box>ไม่บรรจุ</Box> เหตุผล<i style={{ flex: 2 }} />วันที่มีผล<i style={{ flex: 1.6 }} /></p>
+            <p>ลงชื่อ<i style={{ flex: 2 }} />ตำแหน่ง<i style={{ flex: 1.4 }} />วันที่<i style={{ flex: 1 }} /></p>
+          </div>
+          <div className="bq-p3" style={{ height: '111pt' }}>
+            <b><u>สำหรับผู้มีอำนาจอนุมัติ</u></b>
+            <p><Box>อนุมัติ</Box> ความคิดเห็นเพิ่มเติม<i /></p>
+            <p><Box>ไม่อนุมัติ</Box></p>
+            <p><i /></p>
+            <p>ลงชื่อ<i style={{ flex: 2 }} />ตำแหน่ง<i style={{ flex: 1.4 }} />วันที่<i style={{ flex: 1 }} /></p>
+          </div>
+        </div>
+        <Foot form={FORMS[30]} page={3} pages={3} />
+      </section>
+    </>
+  );
+}
+
+export default function BeqSheet({ emp, rows, stageParam, dates, end, usingForm = false }) {
+  const ev = Object.fromEntries(rows.map((r) => [r.stage, r]));
+  const latest = rows.at(-1)?.stage || 7;
+  const which = Number(stageParam) === 7 ? 7 : Number(stageParam) >= 30 ? 30 : latest === 7 ? 7 : 30;
+  return (
+    <div className="pf-root bq-root">
+      <PrintBar id={emp.id} which={which} usingForm={usingForm} />
+      {which === 7 ? <Seven emp={emp} end={end} ev={ev} /> : <Later emp={emp} end={end} ev={ev} dates={dates} />}
+    </div>
+  );
+}

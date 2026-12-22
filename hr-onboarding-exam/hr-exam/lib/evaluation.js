@@ -56,7 +56,8 @@ export function cleanEvaluation(b) {
     const n = Number(ratings[i]);
     return n >= 1 && n <= 5 ? Math.round(n) : null;
   });
-  out.result = ['fail', 'continue'].includes(b.result) ? b.result : null;
+  // ผ่าน is on the company form only from 60 days on (7 and 30 days: ไม่ผ่าน / ทดลองงานต่อ)
+  out.result = (stage >= 60 ? ['pass', 'fail', 'continue'] : ['fail', 'continue']).includes(b.result) ? b.result : null;
   const c = b.comments || {};
   out.comments = Object.fromEntries(COMMENT_ROLES.map(([k]) => [k, String(c[k] || '').slice(0, 1500)]));
   return { data: out };

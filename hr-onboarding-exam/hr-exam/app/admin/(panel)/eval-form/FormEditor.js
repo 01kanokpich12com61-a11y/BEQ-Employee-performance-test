@@ -225,7 +225,7 @@ export default function FormEditor({ initial }) {
         <span className="muted small">{form.file_name} · {form.pages.length} หน้า</span>
         <div className="spacer" />
         <button className="btn ghost" disabled={!!busy} onClick={() => autoRef.current?.click()} title="เลือกไฟล์ PDF เดียวกับที่อัปโหลด ระบบจะอ่านคำบนฟอร์มแล้ววางทุกช่องให้">{busy === 'auto' ? 'กำลังวางช่อง…' : 'วางช่องอัตโนมัติ'}</button>
-        <a className="btn ghost" href="/admin/print/eval/sample" target="_blank" rel="noreferrer">พิมพ์ตัวอย่าง</a>
+        <a className="btn ghost" href="/admin/print/eval/sample?form=upload" target="_blank" rel="noreferrer">พิมพ์ตัวอย่าง</a>
         <button className="btn ghost" disabled={!!busy} onClick={() => fileRef.current?.click()}>{busy === 'upload' ? 'กำลังอ่านไฟล์…' : 'เปลี่ยนไฟล์'}</button>
         <button className="btn ghost danger" disabled={!!busy} onClick={removeForm}>ลบแบบฟอร์ม</button>
         <button className="btn" disabled={!!busy || !dirty} onClick={save}>{busy === 'save' ? 'กำลังบันทึก…' : dirty ? 'บันทึกตำแหน่ง' : 'บันทึกแล้ว'}</button>

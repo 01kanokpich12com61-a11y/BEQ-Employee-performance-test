@@ -58,7 +58,7 @@ function ensureSchema() {
       const s = sql();
       const v = await s.query("SELECT value FROM settings WHERE key='schema_v'").catch(() => []);
       const ver = Number(v[0]?.value || 0);
-      if (ver >= 13) return;
+      if (ver >= 14) return;
       if (ver < 3) {
         await s.query('CREATE TABLE IF NOT EXISTS holidays (d DATE PRIMARY KEY, name TEXT NOT NULL)');
         await s.query("ALTER TABLE exams ADD COLUMN IF NOT EXISTS count_mode TEXT NOT NULL DEFAULT 'calendar'");
@@ -153,6 +153,12 @@ function ensureSchema() {
         await s.query(`UPDATE exams SET count_mode='month', send_before_days=2, due_before_days=2
                         WHERE milestone_day IN (30, 60, 90) AND count_mode='calendar'`);
         await s.query("INSERT INTO settings(key,value) VALUES('schema_v','13') ON CONFLICT(key) DO UPDATE SET value='13'");
+      }
+      if (ver < 14) {
+        // v14: the 60/90/119-day form also has ผ่าน
+        await s.query('ALTER TABLE evaluations DROP CONSTRAINT IF EXISTS evaluations_result_check');
+        await s.query("ALTER TABLE evaluations ADD CONSTRAINT evaluations_result_check CHECK (result IN ('pass','fail','continue'))");
+        await s.query("INSERT INTO settings(key,value) VALUES('schema_v','14') ON CONFLICT(key) DO UPDATE SET value='14'");
       }
     })().catch((e) => { _schema = null; throw e; });
   }

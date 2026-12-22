@@ -108,7 +108,7 @@ export default function EvalClient({ emp, evals, exams, initialStage }) {
         </ol>
         <div className="row" style={{ marginTop: 14 }}>
           <span className="small"><b>สรุปผลการประเมิน</b></span>
-          {[['continue', 'ทดลองงานต่อ'], ['fail', 'ไม่ผ่าน']].map(([v, t]) => (
+          {[...(stage >= 60 ? [['pass', 'ผ่าน']] : []), ['continue', 'ทดลองงานต่อ'], ['fail', 'ไม่ผ่าน']].map(([v, t]) => (
             <label key={v} className="row small"><input type="radio" name="result" checked={f.result === v} onChange={() => upd({ result: v })} /> {t}</label>
           ))}
           {f.result && <button type="button" className="btn ghost sm" onClick={() => upd({ result: null })}>ล้าง</button>}
