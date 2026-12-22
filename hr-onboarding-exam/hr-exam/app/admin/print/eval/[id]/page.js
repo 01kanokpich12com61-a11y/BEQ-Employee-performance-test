@@ -34,13 +34,47 @@ export default async function PrintEval({ params, searchParams }) {
   ]);
   // Default: built-in copy of BEQ's forms. ?form=upload prints on the PDF HR uploaded (menu แบบฟอร์มประเมิน), if any.
   if (form && sp?.form === 'upload') return <FormSheet emp={emp} rows={JSON.parse(JSON.stringify(rows))} form={form} stageParam={sp?.stage} />;
-  return <BeqSheet emp={emp} rows={JSON.parse(JSON.stringify(rows))} stageParam={sp?.stage} usingForm={!!form} {...(await roundDates(emp.start_date))} />;
+  const rd = await roundDates(emp.start_date);
+  return <BeqSheet emp={emp} rows={JSON.parse(JSON.stringify(rows))} stageParam={sp?.stage} usingForm={!!form} {...rd} docs={await docNumbers(emp.id, rd.dates, whichForm(sp?.stage, rows))} />;
 }
 
 /** Appraisal date of each round (30/60/90 = whole months stepping back a day, 119 = end of probation). */
 async function roundDates(start) {
   const hol = await q("SELECT d::text d FROM holidays");
   const cal = new WorkCalendar(hol.map((h) => h.d));
-  const dates = Object.fromEntries(EVAL_STAGES.filter((s) => s !== 7).map((s) => [s, cal.reportDate(start, { milestone_day: s, count_mode: s === 119 ? 'calendar' : 'month' })]));
+  const dates = Object.fromEntries(EVAL_STAGES.map((s) => [s, cal.reportDate(start, { milestone_day: s, count_mode: s === 7 || s === 119 ? 'calendar' : 'month' })]));
   return { dates, end: dates[119] };
+}
+
+/**
+ * Document number and Rev. date for each form: FM-HR-BEQ-<พ.ศ. yy><mm>-<001…>, by the month of the appraisal
+ * (7-day form: day 7; 30–119 form: the 30-day appraisal), numbered in issue order within that month.
+ */
+async function docNumbers(empId, dates, which) {
+  const out = {};
+  for (const [form, iso] of [[which, dates[which]]]) {
+    if (!iso) continue;
+    const [y, m, d] = iso.split('-');
+    const yymm = `${String(Number(y) + 543).slice(-2)}${m}`;
+    let row = await one('SELECT yymm, seq FROM eval_docs WHERE employee_id=$1 AND form=$2', [empId, form]);
+    for (let tries = 0; !row && tries < 5; tries++) {
+      try {
+        row = await one(
+          `INSERT INTO eval_docs (employee_id, form, yymm, seq)
+           SELECT $1, $2, $3, COALESCE(MAX(seq), 0) + 1 FROM eval_docs WHERE yymm=$3
+           ON CONFLICT (employee_id, form) DO NOTHING RETURNING yymm, seq`, [empId, form, yymm]);
+        row ||= await one('SELECT yymm, seq FROM eval_docs WHERE employee_id=$1 AND form=$2', [empId, form]);
+      } catch { /* two prints at once took the same number: try again */ }
+    }
+    if (row) out[form] = { code: `FM-HR-BEQ-${row.yymm}-${String(row.seq).padStart(3, '0')}`, rev: `Rev.${d}/${m}/${y}` };
+  }
+  return out;
+}
+
+/** Same choice as BeqSheet: ?stage=7 → 7-day form, 30+ → 30–119 form, otherwise the latest saved round. */
+function whichForm(stage, rows) {
+  const n = Number(stage);
+  if (n === 7) return 7;
+  if (n >= 30) return 30;
+  return (rows.at(-1)?.stage || 7) === 7 ? 7 : 30;
 }

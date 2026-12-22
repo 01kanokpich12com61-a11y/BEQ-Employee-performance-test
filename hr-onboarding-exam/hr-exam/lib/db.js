@@ -58,7 +58,7 @@ function ensureSchema() {
       const s = sql();
       const v = await s.query("SELECT value FROM settings WHERE key='schema_v'").catch(() => []);
       const ver = Number(v[0]?.value || 0);
-      if (ver >= 14) return;
+      if (ver >= 15) return;
       if (ver < 3) {
         await s.query('CREATE TABLE IF NOT EXISTS holidays (d DATE PRIMARY KEY, name TEXT NOT NULL)');
         await s.query("ALTER TABLE exams ADD COLUMN IF NOT EXISTS count_mode TEXT NOT NULL DEFAULT 'calendar'");
@@ -159,6 +159,16 @@ function ensureSchema() {
         await s.query('ALTER TABLE evaluations DROP CONSTRAINT IF EXISTS evaluations_result_check');
         await s.query("ALTER TABLE evaluations ADD CONSTRAINT evaluations_result_check CHECK (result IN ('pass','fail','continue'))");
         await s.query("INSERT INTO settings(key,value) VALUES('schema_v','14') ON CONFLICT(key) DO UPDATE SET value='14'");
+      }
+      if (ver < 15) {
+        // v15: document numbers on printed evaluation forms, FM-HR-BEQ-<พ.ศ. yy><mm>-<running no. in that month>.
+        // Issued once per employee and form (7 = ระยะ 7 วัน, 30 = 30–119 วัน) so a reprint keeps its number.
+        await s.query(`CREATE TABLE IF NOT EXISTS eval_docs (
+          employee_id INT NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+          form SMALLINT NOT NULL CHECK (form IN (7, 30)),
+          yymm TEXT NOT NULL, seq INT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+          PRIMARY KEY (employee_id, form), UNIQUE (yymm, seq))`);
+        await s.query("INSERT INTO settings(key,value) VALUES('schema_v','15') ON CONFLICT(key) DO UPDATE SET value='15'");
       }
     })().catch((e) => { _schema = null; throw e; });
   }

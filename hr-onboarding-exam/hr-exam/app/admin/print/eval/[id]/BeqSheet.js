@@ -8,9 +8,10 @@ import PrintBar from './PrintBar';
 //   FM-HR-BEQ-6910-001  ใบประเมินพนักงานทดลองงาน ระยะ 7 วัน (1 page)
 //   FM-HR-BEQ-6911-001  ใบประเมินพนักงานทดลองงาน 30 / 60 / 90 / 119 วัน (3 pages, all rounds side by side)
 // Positions follow the original Word/PDF in points (A4 = 595 × 842 pt).
+// Shown only on the sample print; real prints get a number issued per employee (see docNumbers in page.js).
 export const FORMS = {
-  7: { code: 'FM-HR-BEQ-6910-001', rev: 'Rev.02/11/2026' },
-  30: { code: 'FM-HR-BEQ-6911-001', rev: 'Rev.25/11/2026' },
+  7: { code: 'FM-HR-BEQ-6912-001', rev: 'Rev.07/12/2026' },
+  30: { code: 'FM-HR-BEQ-7001-001', rev: 'Rev.31/12/2026' },
 };
 
 const LATER = EVAL_STAGES.filter((s) => s !== 7); // 30, 60, 90, 119
@@ -79,7 +80,7 @@ function Foot({ form, page, pages, stacked }) {
 }
 
 /* ---------------- ระยะ 7 วัน (FM-HR-BEQ-6910-001) ---------------- */
-function Seven({ emp, end, ev }) {
+function Seven({ emp, end, ev, form }) {
   const cur = ev[7] || { ratings: [], comments: {} };
   const pct = totalPercent(cur.ratings);
   return (
@@ -137,13 +138,13 @@ function Seven({ emp, end, ev }) {
           <tr style={{ height: '25pt' }}><td colSpan={4}><div className="bq-ack"><b><u>สำหรับพนักงาน</u></b><span>ลงชื่อรับทราบ</span><span style={{ flex: 3 }}>ลงชื่อ<i /></span><span style={{ flex: 1.3 }}>วันที่<i /></span></div></td></tr>
         </tbody>
       </table>
-      <Foot form={FORMS[7]} page={1} pages={1} stacked />
+      <Foot form={form} page={1} pages={1} stacked />
     </section>
   );
 }
 
 /* ---------------- 30 / 60 / 90 / 119 วัน (FM-HR-BEQ-6911-001) ---------------- */
-function Later({ emp, end, ev, dates }) {
+function Later({ emp, end, ev, dates, form }) {
   const pcts = LATER.map((s) => totalPercent(ev[s]?.ratings));
   const res = (s) => ev[s]?.result;
   return (
@@ -217,7 +218,7 @@ function Later({ emp, end, ev, dates }) {
             ))}
           </tbody>
         </table>
-        <Foot form={FORMS[30]} page={1} pages={3} />
+        <Foot form={form} page={1} pages={3} />
       </section>
 
       <section className="bq-page">
@@ -236,7 +237,7 @@ function Later({ emp, end, ev, dates }) {
             <tr style={{ height: '66pt' }}>{LATER.map((s) => <td key={s}><div className="bq-ch">สำหรับพนักงาน ลงนามรับทราบ</div><Sign /></td>)}</tr>
           </tbody>
         </table>
-        <Foot form={FORMS[30]} page={2} pages={3} />
+        <Foot form={form} page={2} pages={3} />
       </section>
 
       <section className="bq-page">
@@ -261,20 +262,20 @@ function Later({ emp, end, ev, dates }) {
             <p>ลงชื่อ<i style={{ flex: 2 }} />ตำแหน่ง<i style={{ flex: 1.4 }} />วันที่<i style={{ flex: 1 }} /></p>
           </div>
         </div>
-        <Foot form={FORMS[30]} page={3} pages={3} />
+        <Foot form={form} page={3} pages={3} />
       </section>
     </>
   );
 }
 
-export default function BeqSheet({ emp, rows, stageParam, dates, end, usingForm = false }) {
+export default function BeqSheet({ emp, rows, stageParam, dates, end, usingForm = false, docs = {} }) {
   const ev = Object.fromEntries(rows.map((r) => [r.stage, r]));
   const latest = rows.at(-1)?.stage || 7;
   const which = Number(stageParam) === 7 ? 7 : Number(stageParam) >= 30 ? 30 : latest === 7 ? 7 : 30;
   return (
     <div className="pf-root bq-root">
       <PrintBar id={emp.id} which={which} usingForm={usingForm} />
-      {which === 7 ? <Seven emp={emp} end={end} ev={ev} /> : <Later emp={emp} end={end} ev={ev} dates={dates} />}
+      {which === 7 ? <Seven emp={emp} end={end} ev={ev} form={docs[7] || FORMS[7]} /> : <Later emp={emp} end={end} ev={ev} dates={dates} form={docs[30] || FORMS[30]} />}
     </div>
   );
 }
