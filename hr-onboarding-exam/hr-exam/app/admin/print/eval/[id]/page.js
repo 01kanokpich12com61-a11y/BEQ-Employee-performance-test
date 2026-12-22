@@ -1,7 +1,7 @@
 import { notFound, redirect } from 'next/navigation';
 import { isAdmin, requireFull } from '@/lib/auth';
 import { q, one, getSetting } from '@/lib/db';
-import BeqSheet from './BeqSheet';
+import BeqSheet, { pickForm } from './BeqSheet';
 import { WorkCalendar } from '@/lib/workcal';
 import FormSheet from './FormSheet';
 import { EVAL_STAGES, COMMENT_ROLES } from '@/lib/evaluation';
@@ -35,7 +35,7 @@ export default async function PrintEval({ params, searchParams }) {
   // Default: built-in copy of BEQ's forms. ?form=upload prints on the PDF HR uploaded (menu แบบฟอร์มประเมิน), if any.
   if (form && sp?.form === 'upload') return <FormSheet emp={emp} rows={JSON.parse(JSON.stringify(rows))} form={form} stageParam={sp?.stage} />;
   const rd = await roundDates(emp.start_date);
-  return <BeqSheet emp={emp} rows={JSON.parse(JSON.stringify(rows))} stageParam={sp?.stage} usingForm={!!form} {...rd} docs={await docNumbers(emp.id, rd.dates, whichForm(sp?.stage, rows))} />;
+  return <BeqSheet emp={emp} rows={JSON.parse(JSON.stringify(rows))} stageParam={sp?.stage} usingForm={!!form} {...rd} docs={await docNumbers(emp.id, rd.dates, pickForm(sp?.stage, rows.at(-1)?.stage || 7))} />;
 }
 
 /** Appraisal date of each round (30/60/90 = whole months stepping back a day, 119 = end of probation). */
@@ -52,8 +52,10 @@ async function roundDates(start) {
  */
 async function docNumbers(empId, dates, which) {
   const out = {};
-  // form 1 = all rounds 7–119 on one sheet: numbered by the 7-day appraisal
-  for (const [form, iso] of [[which, dates[which === 1 ? 7 : which]]]) {
+  // form ids in eval_docs: 7/30/60/90/119 = that round alone, 1 = all rounds 7–119, 2 = 30–119 together.
+  // A combined sheet is numbered by its first round's appraisal.
+  const form = which === 'all' ? 1 : which === 'later' ? 2 : which;
+  for (const [key, iso] of [[which, dates[which === 'all' ? 7 : which === 'later' ? 30 : which]]]) {
     if (!iso) continue;
     const [y, m, d] = iso.split('-');
     const yymm = `${String(Number(y) + 543).slice(-2)}${m}`;
@@ -67,16 +69,8 @@ async function docNumbers(empId, dates, which) {
         row ||= await one('SELECT yymm, seq FROM eval_docs WHERE employee_id=$1 AND form=$2', [empId, form]);
       } catch { /* two prints at once took the same number: try again */ }
     }
-    if (row) out[form] = { code: `FM-HR-BEQ-${row.yymm}-${String(row.seq).padStart(3, '0')}`, rev: `Rev.${d}/${m}/${y}` };
+    if (row) out[key] = { code: `FM-HR-BEQ-${row.yymm}-${String(row.seq).padStart(3, '0')}`, rev: `Rev.${d}/${m}/${y}` };
   }
   return out;
 }
 
-/** Same choice as BeqSheet: ?stage=7 → 7-day form, 30+ → 30–119 form, otherwise the latest saved round. */
-function whichForm(stage, rows) {
-  if (stage === 'all') return 1;
-  const n = Number(stage);
-  if (n === 7) return 7;
-  if (n >= 30) return 30;
-  return (rows.at(-1)?.stage || 7) === 7 ? 7 : 30;
-}

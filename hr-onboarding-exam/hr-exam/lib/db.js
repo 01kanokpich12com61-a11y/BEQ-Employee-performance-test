@@ -58,7 +58,7 @@ function ensureSchema() {
       const s = sql();
       const v = await s.query("SELECT value FROM settings WHERE key='schema_v'").catch(() => []);
       const ver = Number(v[0]?.value || 0);
-      if (ver >= 16) return;
+      if (ver >= 17) return;
       if (ver < 3) {
         await s.query('CREATE TABLE IF NOT EXISTS holidays (d DATE PRIMARY KEY, name TEXT NOT NULL)');
         await s.query("ALTER TABLE exams ADD COLUMN IF NOT EXISTS count_mode TEXT NOT NULL DEFAULT 'calendar'");
@@ -175,6 +175,13 @@ function ensureSchema() {
         await s.query('ALTER TABLE eval_docs DROP CONSTRAINT IF EXISTS eval_docs_form_check');
         await s.query('ALTER TABLE eval_docs ADD CONSTRAINT eval_docs_form_check CHECK (form IN (1, 7, 30))');
         await s.query("INSERT INTO settings(key,value) VALUES('schema_v','16') ON CONFLICT(key) DO UPDATE SET value='16'");
+      }
+      if (ver < 17) {
+        // v17: every round also prints alone (form = its day). The 30–119 sheet, form 30 until now, becomes form 2.
+        await s.query('ALTER TABLE eval_docs DROP CONSTRAINT IF EXISTS eval_docs_form_check');
+        await s.query('UPDATE eval_docs SET form=2 WHERE form=30');
+        await s.query('ALTER TABLE eval_docs ADD CONSTRAINT eval_docs_form_check CHECK (form IN (1, 2, 7, 30, 60, 90, 119))');
+        await s.query("INSERT INTO settings(key,value) VALUES('schema_v','17') ON CONFLICT(key) DO UPDATE SET value='17'");
       }
     })().catch((e) => { _schema = null; throw e; });
   }

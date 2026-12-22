@@ -79,14 +79,14 @@ function Foot({ form, page, pages, stacked }) {
     : <footer className="bq-foot"><span>{form.code} {form.rev}</span><span>หน้า{page}/{pages}</span></footer>;
 }
 
-/* ---------------- ระยะ 7 วัน (FM-HR-BEQ-6910-001) ---------------- */
-function Seven({ emp, end, ev, form }) {
-  const cur = ev[7] || { ratings: [], comments: {} };
+/* ---------- one round on one page, laid out like ระยะ 7 วัน (FM-HR-BEQ-6910-001); used for every round ---------- */
+function Single({ emp, end, ev, form, stage = 7 }) {
+  const cur = ev[stage] || { ratings: [], comments: {} };
   const pct = totalPercent(cur.ratings);
   return (
     <section className="bq-page">
       <Head />
-      <h1 className="bq-title" style={{ top: '64pt' }}>ใบประเมินพนักงานทดลองงาน ระยะ 7 วัน</h1>
+      <h1 className="bq-title" style={{ top: '64pt' }}>ใบประเมินพนักงานทดลองงาน ระยะ {stage} วัน</h1>
       <Info emp={emp} end={end} top={91} />
       <table className="bq-t" style={{ top: '143pt', left: '21pt', width: '553pt' }}>
         <colgroup><col style={{ width: '291pt' }} /><col /></colgroup>
@@ -97,7 +97,7 @@ function Seven({ emp, end, ev, form }) {
               <tbody>
                 <tr><th colSpan={7} className="bq-hd" style={{ height: '38pt' }}>สถิติการมาทำงานและความประพฤติ</th></tr>
                 <tr className="bq-c" style={{ height: '24pt' }}><th>ครั้งที่</th><th>ระยะเวลา</th>{ATTEND.map(([k, l]) => <th key={k}>{l}</th>)}</tr>
-                <tr className="bq-c" style={{ height: '24pt' }}><td>1.</td><td>7 วัน</td>{ATTEND.map(([k]) => <td key={k}>{num(cur[k])}</td>)}</tr>
+                <tr className="bq-c" style={{ height: '24pt' }}><td>{EVAL_STAGES.indexOf(stage) + 1}.</td><td>{stage} วัน</td>{ATTEND.map(([k]) => <td key={k}>{num(cur[k])}</td>)}</tr>
               </tbody>
             </table>
             <Notes7 />
@@ -125,7 +125,7 @@ function Seven({ emp, end, ev, form }) {
         <colgroup><col style={{ width: '229pt' }} /><col style={{ width: '97pt' }} /><col style={{ width: '85pt' }} /><col /></colgroup>
         <tbody>
           <tr className="bq-hd" style={{ height: '55pt' }}><th>สรุปการประเมิน/ลงชื่อผู้ประเมิน</th><th>ผู้บังคับบัญชาชั้นต้น</th><th>ผู้บังคับบัญชาชั้นสูงสุด</th><th>แผนกบุคคล/ธุรการ/ฝ่ายบริหารสำนักงาน</th></tr>
-          <tr style={{ height: '26pt' }}><td className="bq-res"><Box on={cur.result === 'fail'}>ไม่ผ่าน</Box><Box on={cur.result === 'continue'}>ทดลองงานต่อ</Box></td><td /><td /><td /></tr>
+          <tr style={{ height: '26pt' }}><td className="bq-res">{stage >= 60 && <Box on={cur.result === 'pass'}>ผ่าน</Box>}<Box on={cur.result === 'fail'}>ไม่ผ่าน</Box><Box on={cur.result === 'continue'}>ทดลองงานต่อ</Box></td><td /><td /><td /></tr>
         </tbody>
       </table>
 
@@ -273,16 +273,23 @@ function Later({ emp, end, ev, dates, form, stages = LATER }) {
   );
 }
 
+/** ?stage=7 / 30 / 60 / 90 / 119 → that round alone; later → 30–119 on one sheet; all → 7–119 on one sheet. */
+export function pickForm(stageParam, latest = 7) {
+  if (stageParam === 'all' || stageParam === 'later') return stageParam;
+  const n = Number(stageParam);
+  return EVAL_STAGES.includes(n) ? n : latest;
+}
+
 export default function BeqSheet({ emp, rows, stageParam, dates, end, usingForm = false, docs = {} }) {
   const ev = Object.fromEntries(rows.map((r) => [r.stage, r]));
   const latest = rows.at(-1)?.stage || 7;
-  const which = stageParam === 'all' ? 1 : Number(stageParam) === 7 ? 7 : Number(stageParam) >= 30 ? 30 : latest === 7 ? 7 : 30;
+  const which = pickForm(stageParam, latest);
   return (
     <div className="pf-root bq-root">
       <PrintBar id={emp.id} which={which} usingForm={usingForm} />
-      {which === 7 ? <Seven emp={emp} end={end} ev={ev} form={docs[7] || FORMS[7]} />
-        : which === 1 ? <Later emp={emp} end={end} ev={ev} dates={dates} form={docs[1] || FORMS[7]} stages={EVAL_STAGES} />
-          : <Later emp={emp} end={end} ev={ev} dates={dates} form={docs[30] || FORMS[30]} />}
+      {which === 'all' ? <Later emp={emp} end={end} ev={ev} dates={dates} form={docs.all || FORMS[7]} stages={EVAL_STAGES} />
+        : which === 'later' ? <Later emp={emp} end={end} ev={ev} dates={dates} form={docs.later || FORMS[30]} />
+          : <Single emp={emp} end={end} ev={ev} stage={which} form={docs[which] || FORMS[7]} />}
     </div>
   );
 }
