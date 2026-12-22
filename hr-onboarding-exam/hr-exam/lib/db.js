@@ -58,7 +58,7 @@ function ensureSchema() {
       const s = sql();
       const v = await s.query("SELECT value FROM settings WHERE key='schema_v'").catch(() => []);
       const ver = Number(v[0]?.value || 0);
-      if (ver >= 15) return;
+      if (ver >= 16) return;
       if (ver < 3) {
         await s.query('CREATE TABLE IF NOT EXISTS holidays (d DATE PRIMARY KEY, name TEXT NOT NULL)');
         await s.query("ALTER TABLE exams ADD COLUMN IF NOT EXISTS count_mode TEXT NOT NULL DEFAULT 'calendar'");
@@ -169,6 +169,12 @@ function ensureSchema() {
           yymm TEXT NOT NULL, seq INT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
           PRIMARY KEY (employee_id, form), UNIQUE (yymm, seq))`);
         await s.query("INSERT INTO settings(key,value) VALUES('schema_v','15') ON CONFLICT(key) DO UPDATE SET value='15'");
+      }
+      if (ver < 16) {
+        // v16: form 1 = every round (7–119 days) on one sheet
+        await s.query('ALTER TABLE eval_docs DROP CONSTRAINT IF EXISTS eval_docs_form_check');
+        await s.query('ALTER TABLE eval_docs ADD CONSTRAINT eval_docs_form_check CHECK (form IN (1, 7, 30))');
+        await s.query("INSERT INTO settings(key,value) VALUES('schema_v','16') ON CONFLICT(key) DO UPDATE SET value='16'");
       }
     })().catch((e) => { _schema = null; throw e; });
   }

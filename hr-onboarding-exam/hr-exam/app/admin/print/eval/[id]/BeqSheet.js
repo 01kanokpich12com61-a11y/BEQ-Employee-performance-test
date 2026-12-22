@@ -144,14 +144,17 @@ function Seven({ emp, end, ev, form }) {
 }
 
 /* ---------------- 30 / 60 / 90 / 119 วัน (FM-HR-BEQ-6911-001) ---------------- */
-function Later({ emp, end, ev, dates, form }) {
-  const pcts = LATER.map((s) => totalPercent(ev[s]?.ratings));
+function Later({ emp, end, ev, dates, form, stages = LATER }) {
+  const all = stages.length === 5; // รวม 7–119 วันในใบเดียว
+  const pcts = stages.map((s) => totalPercent(ev[s]?.ratings));
+  const labelW = all ? 168 : 242;
+  const attH = all ? [27, 27, 27, 27, 28] : [33, 28, 33, 34];
   const res = (s) => ev[s]?.result;
   return (
     <>
       <section className="bq-page">
         <Head />
-        <h1 className="bq-title" style={{ top: '64pt' }}>ใบประเมินพนักงานทดลองงาน</h1>
+        <h1 className="bq-title" style={{ top: '64pt' }}>ใบประเมินพนักงานทดลองงาน{all ? ' (ระยะ 7 – 119 วัน)' : ''}</h1>
         <Info emp={emp} end={end} top={82} />
 
         <table className="bq-t" style={{ top: '117pt', left: '21pt', width: '287pt' }}>
@@ -159,8 +162,8 @@ function Later({ emp, end, ev, dates, form }) {
           <tbody>
             <tr><th colSpan={7} className="bq-hd" style={{ height: '37pt' }}>สถิติการมาทำงานและความประพฤติ</th></tr>
             <tr className="bq-c" style={{ height: '27pt' }}><th>ครั้งที่</th><th>ระยะเวลา</th>{ATTEND.map(([k, l]) => <th key={k}>{l}</th>)}</tr>
-            {LATER.map((s, i) => (
-              <tr key={s} className="bq-c" style={{ height: i === 0 ? '33pt' : i === 1 ? '28pt' : i === 2 ? '33pt' : '34pt' }}>
+            {stages.map((s, i) => (
+              <tr key={s} className="bq-c" style={{ height: `${attH[i]}pt` }}>
                 <td>{i + 1}.</td><td>{s} วัน</td>{ATTEND.map(([k]) => <td key={k}>{num(ev[s]?.[k])}</td>)}
               </tr>
             ))}
@@ -169,7 +172,7 @@ function Later({ emp, end, ev, dates, form }) {
         <table className="bq-t" style={{ top: '117pt', left: '308pt', width: '259pt' }}>
           <tbody>
             <tr><th className="bq-hd" style={{ height: '37pt' }}>คำชี้แจง</th></tr>
-            <tr style={{ height: '155pt' }}><td className="bq-notes bq-notes-s">
+            <tr style={{ height: all ? '163pt' : '155pt' }}><td className="bq-notes bq-notes-s">
               <b>วัตถุประสงค์</b>
               <ol><li>เพื่อใช้ประกอบการพิจารณาปรับเงินเดือนประจำปี การจ่ายเงินค่าตอบแทนพิเศษ การเปลี่ยนสัญญา หรือการต่อสัญญาปฏิบัติงานของพนักงานทั่วไป</li>
                 <li>เพื่อประโยชน์อย่างอื่นในการบริหารงานบุคคล เช่น ประกอบการพิจารณาการกำหนดตำแหน่งที่สูงขึ้น เป็นต้น</li>
@@ -179,39 +182,41 @@ function Later({ emp, end, ev, dates, form }) {
           </tbody>
         </table>
 
-        <table className="bq-t bq-fixed bq-rate" style={{ top: '311pt', left: '22pt', width: '545pt' }}>
-          <colgroup><col style={{ width: '30pt' }} /><col style={{ width: '242pt' }} />{Array.from({ length: 20 }, (_, i) => <col key={i} />)}</colgroup>
+        <table className="bq-t bq-fixed bq-rate" style={{ top: all ? '319pt' : '311pt', left: '22pt', width: '545pt' }}>
+          <colgroup><col style={{ width: '30pt' }} /><col style={{ width: `${labelW}pt` }} />{Array.from({ length: stages.length * 5 }, (_, i) => <col key={i} />)}</colgroup>
           <tbody>
             <tr className="bq-hd" style={{ height: '19pt' }}>
               <th rowSpan={3}>ลำดับ</th>
               <th rowSpan={3} className="bq-rh">รายงานประเมิน<div>( ให้คะแนนโดยการเขียนเครื่องหมาย ✓ ลงในช่องระดับคะแนน )</div></th>
-              {LATER.map((s, i) => <th key={s} colSpan={5}>ครั้งที่ {i + 1} ({s} วัน)</th>)}
+              {stages.map((s, i) => <th key={s} colSpan={5}>{all ? `ระยะ ${s} วัน` : `ครั้งที่ ${i + 1} (${s} วัน)`}</th>)}
             </tr>
-            <tr className="bq-hd" style={{ height: '20pt' }}>{LATER.map((s) => <th key={s} colSpan={5} className="bq-date">{shortTh(dates[s])}</th>)}</tr>
-            <tr className="bq-hd bq-dig" style={{ height: '19pt' }}>{LATER.flatMap((s) => [5, 4, 3, 2, 1].map((x) => <th key={`${s}${x}`}>{x}</th>))}</tr>
+            <tr className="bq-hd" style={{ height: '20pt' }}>{stages.map((s) => <th key={s} colSpan={5} className="bq-date">{shortTh(dates[s])}</th>)}</tr>
+            <tr className="bq-hd bq-dig" style={{ height: '19pt' }}>{stages.flatMap((s) => [5, 4, 3, 2, 1].map((x) => <th key={`${s}${x}`}>{x}</th>))}</tr>
             {CRITERIA.map((c, i) => (
               <tr key={i} style={{ height: '18.8pt' }}>
                 <td className="bq-n">{i + 1}</td><td className="bq-crit">{c}</td>
-                {LATER.flatMap((s) => [5, 4, 3, 2, 1].map((x) => <td key={`${s}${x}`} className="bq-mk">{Number(ev[s]?.ratings?.[i]) === x ? '✓' : ''}</td>))}
+                {stages.flatMap((s) => [5, 4, 3, 2, 1].map((x) => <td key={`${s}${x}`} className="bq-mk">{Number(ev[s]?.ratings?.[i]) === x ? '✓' : ''}</td>))}
               </tr>
             ))}
             <tr style={{ height: '18.8pt' }}><td colSpan={2} className="bq-crit bq-mid">คะแนนรวม (คะแนน 80% ขึ้นไปสามารถประเมินผลต่อได้)</td>
               {pcts.map((p, i) => <td key={i} colSpan={5} className="bq-pct">{p ?? ''} %</td>)}</tr>
             <tr style={{ height: '18.8pt' }}><td colSpan={2} className="bq-crit bq-mid">คะแนนเฉลี่ย</td>
-              <td colSpan={10} className="bq-pct">{avg(pcts.slice(0, 2)) ?? ''} %</td><td colSpan={10} className="bq-pct">{avg(pcts.slice(2)) ?? ''} %</td></tr>
+              {all
+                ? <td colSpan={25} className="bq-pct">{avg(pcts) ?? ''} %</td>
+                : <><td colSpan={10} className="bq-pct">{avg(pcts.slice(0, 2)) ?? ''} %</td><td colSpan={10} className="bq-pct">{avg(pcts.slice(2)) ?? ''} %</td></>}</tr>
           </tbody>
         </table>
 
-        <table className="bq-t bq-fixed" style={{ top: '594pt', left: '22pt', width: '545pt' }}>
+        <table className="bq-t bq-fixed" style={{ top: all ? '605pt' : '594pt', left: '22pt', width: '545pt' }}>
           <colgroup><col style={{ width: '196pt' }} /><col style={{ width: '115pt' }} /><col style={{ width: '120pt' }} /><col /></colgroup>
           <tbody>
-            <tr className="bq-hd" style={{ height: '40pt' }}><th>สรุปการประเมิน/ลงชื่อผู้ประเมิน</th>
+            <tr className="bq-hd" style={{ height: all ? '34pt' : '40pt' }}><th>สรุปการประเมิน/ลงชื่อผู้ประเมิน</th>
               <th>ผู้บังคับบัญชาชั้นต้น<div className="bq-fn">(ลงนาม)</div></th><th>ผู้บังคับบัญชาชั้นสูงสุด<div className="bq-fn">(ลงนาม)</div></th>
               <th>แผนกบุคคล/ธุรการ/ฝ่ายบริหารสำนักงาน<div className="bq-fn">(ลงนาม)</div></th></tr>
-            {LATER.map((s) => (
-              <tr key={s} style={{ height: '24.4pt' }}>
+            {stages.map((s) => (
+              <tr key={s} style={{ height: all ? '23pt' : '24.4pt' }}>
                 <td className="bq-res bq-left"><span className="bq-rl">ระยะ {s} วัน</span>
-                  {s !== 30 && <Box on={res(s) === 'pass'}>ผ่าน</Box>}
+                  {s >= 60 && <Box on={res(s) === 'pass'}>ผ่าน</Box>}
                   <Box on={res(s) === 'fail'}>ไม่ผ่าน</Box><Box on={res(s) === 'continue'}>ทดลองงานต่อ</Box></td>
                 <td /><td /><td />
               </tr>
@@ -224,17 +229,17 @@ function Later({ emp, end, ev, dates, form }) {
       <section className="bq-page">
         <Head />
         <table className="bq-t bq-fixed bq-com" style={{ top: '65pt', left: '28pt', width: '539pt' }}>
-          <colgroup>{LATER.map((s) => <col key={s} />)}</colgroup>
+          <colgroup>{stages.map((s) => <col key={s} />)}</colgroup>
           <tbody>
-            <tr className="bq-hd" style={{ height: '34pt' }}>{LATER.map((s, i) => <th key={s}>การประเมินครั้งที่ {i + 1} ( {s} วัน )</th>)}</tr>
+            <tr className="bq-hd" style={{ height: '34pt' }}>{stages.map((s, i) => <th key={s}>{all ? `การประเมินระยะ ${s} วัน` : `การประเมินครั้งที่ ${i + 1} ( ${s} วัน )`}</th>)}</tr>
             {COMMENT_ROLES.map(([k, label]) => (
               <tr key={k} style={{ height: k === 'admin' ? '122pt' : '157pt' }}>
-                {LATER.map((s) => (
+                {stages.map((s) => (
                   <td key={s}><div className="bq-ch">{label}</div><Dots text={ev[s]?.comments?.[k]} rows={k === 'admin' ? 3 : 5} lh={19.5} /><Sign /></td>
                 ))}
               </tr>
             ))}
-            <tr style={{ height: '66pt' }}>{LATER.map((s) => <td key={s}><div className="bq-ch">สำหรับพนักงาน ลงนามรับทราบ</div><Sign /></td>)}</tr>
+            <tr style={{ height: '66pt' }}>{stages.map((s) => <td key={s}><div className="bq-ch">สำหรับพนักงาน ลงนามรับทราบ</div><Sign /></td>)}</tr>
           </tbody>
         </table>
         <Foot form={form} page={2} pages={3} />
@@ -271,11 +276,13 @@ function Later({ emp, end, ev, dates, form }) {
 export default function BeqSheet({ emp, rows, stageParam, dates, end, usingForm = false, docs = {} }) {
   const ev = Object.fromEntries(rows.map((r) => [r.stage, r]));
   const latest = rows.at(-1)?.stage || 7;
-  const which = Number(stageParam) === 7 ? 7 : Number(stageParam) >= 30 ? 30 : latest === 7 ? 7 : 30;
+  const which = stageParam === 'all' ? 1 : Number(stageParam) === 7 ? 7 : Number(stageParam) >= 30 ? 30 : latest === 7 ? 7 : 30;
   return (
     <div className="pf-root bq-root">
       <PrintBar id={emp.id} which={which} usingForm={usingForm} />
-      {which === 7 ? <Seven emp={emp} end={end} ev={ev} form={docs[7] || FORMS[7]} /> : <Later emp={emp} end={end} ev={ev} dates={dates} form={docs[30] || FORMS[30]} />}
+      {which === 7 ? <Seven emp={emp} end={end} ev={ev} form={docs[7] || FORMS[7]} />
+        : which === 1 ? <Later emp={emp} end={end} ev={ev} dates={dates} form={docs[1] || FORMS[7]} stages={EVAL_STAGES} />
+          : <Later emp={emp} end={end} ev={ev} dates={dates} form={docs[30] || FORMS[30]} />}
     </div>
   );
 }

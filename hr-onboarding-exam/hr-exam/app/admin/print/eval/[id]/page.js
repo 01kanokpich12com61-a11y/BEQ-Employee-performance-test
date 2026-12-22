@@ -52,7 +52,8 @@ async function roundDates(start) {
  */
 async function docNumbers(empId, dates, which) {
   const out = {};
-  for (const [form, iso] of [[which, dates[which]]]) {
+  // form 1 = all rounds 7–119 on one sheet: numbered by the 7-day appraisal
+  for (const [form, iso] of [[which, dates[which === 1 ? 7 : which]]]) {
     if (!iso) continue;
     const [y, m, d] = iso.split('-');
     const yymm = `${String(Number(y) + 543).slice(-2)}${m}`;
@@ -73,6 +74,7 @@ async function docNumbers(empId, dates, which) {
 
 /** Same choice as BeqSheet: ?stage=7 → 7-day form, 30+ → 30–119 form, otherwise the latest saved round. */
 function whichForm(stage, rows) {
+  if (stage === 'all') return 1;
   const n = Number(stage);
   if (n === 7) return 7;
   if (n >= 30) return 30;
