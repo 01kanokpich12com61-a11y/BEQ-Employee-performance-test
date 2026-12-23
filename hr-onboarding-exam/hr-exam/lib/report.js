@@ -106,7 +106,7 @@ export async function sendReport(date, milestone, { force = false } = {}) {
 }
 
 /**
- * Milestone day, 08:00: HR owns the report to the CEO/COO, so the system hands HR the finished
+ * Milestone day, 09:00: HR owns the report to the CEO/COO, so the system hands HR the finished
  * report (summary + link). HR then presents it, or presses "ส่งให้ผู้บริหาร" in the admin to push it.
  */
 export async function sendDueExecReports() {

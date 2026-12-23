@@ -299,7 +299,7 @@ export default async function Dashboard() {
           {!depts.length && <div className="muted small">ยังไม่มีแผนก · <Link href="/admin/exams">เพิ่มแผนกในคลังข้อสอบ</Link></div>}
         </div>
         <p className="muted small" style={{ marginBottom: 0, marginTop: 12 }}>
-          ทุกวัน 08:00 น. ระบบส่งแบบทดสอบก่อนครบแต่ละด่าน 1 วัน และส่งรายงานให้ HR ในวันที่ครบ · พนักงานประจำสอบเมื่อครบ 1 ปี แล้วทุก 6 เดือน · แบบทดสอบวันแรก HR กดส่งเองจากหน้าพนักงาน
+          ทุกวัน 09:00 น. ระบบส่งแบบทดสอบก่อนครบแต่ละด่าน 1 วัน และส่งรายงานให้ HR ในวันที่ครบ · พนักงานประจำสอบเมื่อครบ 1 ปี แล้วทุก 6 เดือน · แบบทดสอบวันแรก HR กดส่งเองจากหน้าพนักงาน
           {lastCron && <> · รอบล่าสุด {thDateTime(lastCron.created_at)} {lastCron.ok ? '✓' : '⚠️'}</>}
         </p>
       </div>

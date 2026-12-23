@@ -413,7 +413,7 @@ export async function notifyResult(assignmentId) {
 }
 
 /**
- * Daily job (08:00):
+ * Daily job (09:00):
  *  1. on working days, send each exam `send_before_days` working days before its milestone
  *     (default 1: sent on working day 6, done that day, HR reports on working day 7)
  *  2. retry unsent
@@ -474,7 +474,9 @@ export async function runAfternoon() {
     `SELECT a.id FROM assignments a JOIN employees e ON e.id=a.employee_id
       WHERE a.status IN ('sent','in_progress') AND a.reminder_sent_at IS NULL AND e.active
         AND e.line_user_id IS NOT NULL
-        AND a.due_date <= (now() AT TIME ZONE 'Asia/Bangkok')::date`
+        -- only on the due day itself (no reminder once it is overdue), and not for a paper sent within the last hour
+        AND a.due_date = (now() AT TIME ZONE 'Asia/Bangkok')::date
+        AND (a.sent_at IS NULL OR a.sent_at < now() - interval '1 hour')`
   );
   if ((await getSetting('remind_employee', '1')) !== '0') {
     try {
@@ -504,7 +506,7 @@ function urgentIds(rows, today) {
 
 /**
  * LINE summary to each grader with written answers waiting, at most once per run kind a day.
- * 16:00 (default): everyone with work waiting. 08:00 (morning): only graders with papers that must be
+ * 16:00 (default): everyone with work waiting. 09:00 (morning): only graders with papers that must be
  * graded today because the appraisal is tomorrow.
  */
 export async function notifyGraders({ morning = false, rows = null, today = bkkToday() } = {}) {
@@ -544,7 +546,7 @@ export async function notifyGraders({ morning = false, rows = null, today = bkkT
 }
 
 /**
- * 08:00 on the day before the appraisal (month stages): tell each employee the appointment date and time.
+ * 09:00 on the day before the appraisal (month stages): tell each employee the appointment date and time.
  * One push per person; never twice for the same appointment.
  */
 export async function notifyAppointments({ rows, today }) {

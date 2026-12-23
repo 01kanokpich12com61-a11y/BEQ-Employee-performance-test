@@ -22,7 +22,7 @@ export default function Shell({ pendingGrading = 0, company = '', me, children }
           <img className="side-mark" src="/brand-logo.png" alt="" width="30" height="30" />
           <span>แบบทดสอบพนักงาน{company && <small>{company}</small>}</span>
         </div>
-        {me?.role !== 'grader' && <p className="side-pulse" title="ระบบส่งแบบทดสอบให้อัตโนมัติทุกวัน"><i aria-hidden /><span>ระบบอัตโนมัติ<br />ส่ง 08:00 · เตือน 16:00</span></p>}
+        {me?.role !== 'grader' && <p className="side-pulse" title="ระบบส่งแบบทดสอบให้อัตโนมัติทุกวัน"><i aria-hidden /><span>ระบบอัตโนมัติ<br />ส่ง 09:00 · เตือน 16:00</span></p>}
         <Nav pendingGrading={pendingGrading} isAdmin={['admin', 'hr', 'coo', 'ceo'].includes(me?.role)} grader={me?.role === 'grader'} />
         {me && (
           <div className="side-me">

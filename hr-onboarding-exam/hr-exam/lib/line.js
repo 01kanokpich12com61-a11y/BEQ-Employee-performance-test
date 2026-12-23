@@ -59,7 +59,7 @@ export function text(t, quick) {
 
 /** Flex bubble inviting the employee to take an exam */
 export function examCard({ name, title, milestone, qCount, dueDate, url, reminder = false, timeLimit }) {
-  const head = reminder ? '⏰ เตือนความจำ: แบบทดสอบใกล้ครบกำหนด' : '📝 ถึงเวลาทำแบบทดสอบแล้ว';
+  const head = reminder ? '⏰ เตือน: ครบกำหนดทำแบบทดสอบวันนี้' : '📝 ถึงเวลาทำแบบทดสอบแล้ว';
   const rows = [
     ['ผู้ทำ', name],
     ['ด่าน', stageName(milestone)],
