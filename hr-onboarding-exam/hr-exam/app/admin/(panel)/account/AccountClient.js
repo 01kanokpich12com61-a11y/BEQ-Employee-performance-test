@@ -21,10 +21,10 @@ export default function AccountClient({ me, line }) {
         <div className="card" style={{ maxWidth: 560 }}>
           <h2>รับแจ้งเตือนทาง LINE</h2>
           {line.linked ? (
-            <p className="small" style={{ margin: 0 }}><span className="pill ok">ผูก LINE แล้ว</span> จะได้สรุปข้อเขียนที่รอคุณตรวจ วันละครั้งตอน 16:00 (เฉพาะวันที่มีงาน)</p>
+            <p className="small" style={{ margin: 0 }}><span className="pill ok">ผูก LINE แล้ว</span> จะได้สรุปข้อเขียนที่รอคุณตรวจ วันละครั้งตอน 17:00 (เฉพาะวันที่มีงาน)</p>
           ) : (
             <>
-              <p className="small" style={{ marginTop: 0 }}>เพิ่มเพื่อน LINE OA ของบริษัท แล้วพิมพ์ข้อความนี้ในแชต เพื่อรับสรุปข้อเขียนที่รอคุณตรวจวันละครั้งตอน 16:00</p>
+              <p className="small" style={{ marginTop: 0 }}>เพิ่มเพื่อน LINE OA ของบริษัท แล้วพิมพ์ข้อความนี้ในแชต เพื่อรับสรุปข้อเขียนที่รอคุณตรวจวันละครั้งตอน 17:00</p>
               <div className="ac-code">ผู้ตรวจ {line.code}</div>
             </>
           )}

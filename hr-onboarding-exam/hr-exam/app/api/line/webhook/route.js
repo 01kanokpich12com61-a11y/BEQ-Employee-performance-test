@@ -71,7 +71,7 @@ async function handle(ev) {
     await q('UPDATE admin_users SET line_user_id=NULL WHERE line_user_id=$1 AND id<>$2', [userId, u.id]);
     await q('UPDATE admin_users SET line_user_id=$2 WHERE id=$1', [u.id, userId]);
     return reply(ev.replyToken, card({ kicker: 'ผูก LINE ผู้ตรวจเรียบร้อย', title: /^(คุณ|หมอ|นพ|พญ|ดร)/.test(u.display_name) ? u.display_name : `คุณ${u.display_name}`,
-      body: [para('จะได้สรุปข้อเขียนที่รอคุณตรวจ วันละครั้งตอน 16:00 เฉพาะวันที่มีงาน')] }));
+      body: [para('จะได้สรุปข้อเขียนที่รอคุณตรวจ วันละครั้งตอน 17:00 เฉพาะวันที่มีงาน')] }));
   }
 
   // Employee link code: 6 digits

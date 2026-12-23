@@ -374,7 +374,7 @@ export async function gradeAssignment(assignmentId, scores, note, grader) {
 
 /** Tell registered HR LINE accounts that an exam needs grading. */
 export async function notifyHR(assignmentId) {
-  // Off by default: HR gets one summary a day at 16:00 instead (saves LINE messages).
+  // Off by default: HR gets one summary a day at 17:00 instead (saves LINE messages).
   if (!lineConfigured() || (await getSetting('hr_alert_each', '0')) !== '1') return;
   const hr = await q("SELECT line_user_id FROM hr_recipients WHERE role='hr'");
   if (!hr.length) return;
@@ -467,7 +467,7 @@ export async function runDaily({ dryRun = false } = {}) {
   return summary;
 }
 
-/** Afternoon job (16:00): nudge anyone whose exam is due today and not yet submitted, then brief HR. */
+/** Afternoon job (17:00): nudge anyone whose exam is due today and not yet submitted, then brief HR. */
 export async function runAfternoon() {
   const summary = { reminders: 0, errors: [] };
   const remind = await q(
@@ -506,7 +506,7 @@ function urgentIds(rows, today) {
 
 /**
  * LINE summary to each grader with written answers waiting, at most once per run kind a day.
- * 16:00 (default): everyone with work waiting. 09:00 (morning): only graders with papers that must be
+ * 17:00 (default): everyone with work waiting. 09:00 (morning): only graders with papers that must be
  * graded today because the appraisal is tomorrow.
  */
 export async function notifyGraders({ morning = false, rows = null, today = bkkToday() } = {}) {

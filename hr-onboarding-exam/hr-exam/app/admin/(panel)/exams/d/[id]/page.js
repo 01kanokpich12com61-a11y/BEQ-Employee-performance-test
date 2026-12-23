@@ -31,7 +31,7 @@ export default async function DeptPage({ params }) {
       <DeptClient dept={d} exams={exams} staff={staff} />
       <GraderPicker url={`/api/admin/departments/${d.id}`} value={d.graders || []} choices={choices}
         title={`ผู้ตรวจข้อเขียนแผนก ${d.name}`}
-        help="ใช้กับทุกชุดข้อสอบของแผนกนี้ (ตั้งชุดไหนให้คนอื่นตรวจแทนได้ในหน้าชุดข้อสอบ) · ผู้ตรวจเห็นเฉพาะข้อสอบที่มอบหมาย และได้สรุปทาง LINE วันละครั้ง 16:00" />
+        help="ใช้กับทุกชุดข้อสอบของแผนกนี้ (ตั้งชุดไหนให้คนอื่นตรวจแทนได้ในหน้าชุดข้อสอบ) · ผู้ตรวจเห็นเฉพาะข้อสอบที่มอบหมาย และได้สรุปทาง LINE วันละครั้ง 17:00" />
     </>
   );
 }

@@ -20,7 +20,7 @@ function previewReply(i, ann, ct) {
 
 const APPT_TIMES = Array.from({ length: 27 }, (_, i) => `${String(7 + Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
 
-export default function SettingsClient({ line, webhookUrl, hr: allRecipients, hrCode, execCode, grace, notifyResult, cronReady, logs, company, announcement, contact, richAt, quota, remindEmp, hrEach, pushes = {}, appt = { time: '16:00', place: '' }, backupAt = '' }) {
+export default function SettingsClient({ line, webhookUrl, hr: allRecipients, hrCode, execCode, grace, notifyResult, cronReady, logs, company, announcement, contact, richAt, quota, remindEmp, hrEach, pushes = {}, appt = { time: '17:00', place: '' }, backupAt = '' }) {
   const router = useRouter();
   const [wh, setWh] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -103,9 +103,9 @@ export default function SettingsClient({ line, webhookUrl, hr: allRecipients, hr
         </div>
         <div className="qt-opts">
           <label className="row small"><input type="checkbox" checked={remindEmp !== '0'} onChange={(e) => setKey('remind_employee', e.target.checked ? '1' : '0')} />
-            <span><b>เตือนพนักงานที่ยังไม่ทำ ตอน 16:00</b> · เฉพาะวันที่ครบกำหนด (เลยกำหนดแล้วไม่เตือน) ใช้ 1 ข้อความต่อคนที่ยังไม่ส่ง</span></label>
+            <span><b>เตือนพนักงานที่ยังไม่ทำ ตอน 17:00</b> · เฉพาะวันที่ครบกำหนด (เลยกำหนดแล้วไม่เตือน) ใช้ 1 ข้อความต่อคนที่ยังไม่ส่ง</span></label>
           <label className="row small"><input type="checkbox" checked={hrEach === '1'} onChange={(e) => setKey('hr_alert_each', e.target.checked ? '1' : '0')} />
-            <span><b>แจ้ง HR ทุกครั้งที่มีคนส่งข้อสอบ</b> · ปิดไว้ประหยัดกว่า: HR ได้สรุปรวมวันละครั้งตอน 16:00 แทน</span></label>
+            <span><b>แจ้ง HR ทุกครั้งที่มีคนส่งข้อสอบ</b> · ปิดไว้ประหยัดกว่า: HR ได้สรุปรวมวันละครั้งตอน 17:00 แทน</span></label>
         </div>
       </div>
 
@@ -203,7 +203,7 @@ export default function SettingsClient({ line, webhookUrl, hr: allRecipients, hr
       <div className="grid g2">
         <div className="card">
           <h2>⏱ การส่งอัตโนมัติ</h2>
-          <p className="small">นับวันแบบ<b>ทุกวัน</b> รวมเสาร์–อาทิตย์และวันหยุด วันเริ่มงานคือวันที่ 1 (เปลี่ยนเป็นนับเฉพาะวันทำงานได้ทีละชุดในเมนู คลังข้อสอบ)<br /><b>วันแรก</b> HR กดส่งแบบทดสอบวันแรกเองจากหน้า พนักงาน ตอนปฐมนิเทศ<br /><b>09:00 น.</b> ส่งแบบทดสอบทาง LINE ให้พนักงานที่จะครบด่าน<b>พรุ่งนี้</b> (เช่น วันที่ 6 สำหรับด่าน 7 วัน) ให้ทำให้เสร็จภายในวันนั้น และส่งรายงานที่สรุปแล้วให้ <b>HR</b> สำหรับพนักงานที่<b>ครบวันนี้</b> เพื่อนำเสนอ CEO / COO<br /><b>16:00 น.</b> เตือนพนักงานที่ยังไม่ได้ทำ และสรุปให้ HR ว่ามีข้อสอบต้องตรวจก่อนรายงานพรุ่งนี้กี่ชุด (ส่งหลังกำหนดยังทำได้ แต่ระบบจะติดป้าย "ส่งช้า")</p>
+          <p className="small">นับวันแบบ<b>ทุกวัน</b> รวมเสาร์–อาทิตย์และวันหยุด วันเริ่มงานคือวันที่ 1 (เปลี่ยนเป็นนับเฉพาะวันทำงานได้ทีละชุดในเมนู คลังข้อสอบ)<br /><b>วันแรก</b> HR กดส่งแบบทดสอบวันแรกเองจากหน้า พนักงาน ตอนปฐมนิเทศ<br /><b>09:00 น.</b> ส่งแบบทดสอบทาง LINE ให้พนักงานที่จะครบด่าน<b>พรุ่งนี้</b> (เช่น วันที่ 6 สำหรับด่าน 7 วัน) ให้ทำให้เสร็จภายในวันนั้น และส่งรายงานที่สรุปแล้วให้ <b>HR</b> สำหรับพนักงานที่<b>ครบวันนี้</b> เพื่อนำเสนอ CEO / COO<br /><b>17:00 น.</b> เตือนพนักงานที่ยังไม่ได้ทำ และสรุปให้ HR ว่ามีข้อสอบต้องตรวจก่อนรายงานพรุ่งนี้กี่ชุด (ส่งหลังกำหนดยังทำได้ แต่ระบบจะติดป้าย "ส่งช้า")</p>
           {!cronReady && <div className="alert warn small">ยังไม่ได้ตั้งค่า CRON_SECRET — รอบอัตโนมัติจะไม่ทำงาน</div>}
           <label className="f"><span>ถ้าเพิ่มพนักงานช้า ยังส่งให้อัตโนมัติได้ถึง (วัน หลังวันที่ครบ)</span>
             <div className="row" style={{ flexWrap: 'nowrap' }}>
