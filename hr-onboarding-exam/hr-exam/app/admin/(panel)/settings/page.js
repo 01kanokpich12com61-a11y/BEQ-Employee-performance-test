@@ -31,6 +31,7 @@ export default async function SettingsPage() {
     getSetting('appt_time', '16:00'),
     getSetting('appt_place', ''),
   ]);
+  const backupAt = await getSetting('backup_at', '');
   return (
     <SettingsClient
       line={{ configured, bot: info?.ok ? { name: info.data.displayName, basicId: info.data.basicId, pic: info.data.pictureUrl } : null, error: info && !info.ok ? info.error : null }}
@@ -49,6 +50,7 @@ export default async function SettingsPage() {
       pushes={Object.fromEntries(pushes.map((p) => [p.kind, p.n]))}
       notifyResult={notifyResult}
       appt={{ time: apptTime || '16:00', place: apptPlace || '' }}
+      backupAt={backupAt}
       cronReady={!!process.env.CRON_SECRET}
       logs={logs.map((l) => ({ id: l.id, kind: l.kind, ok: l.ok, detail: l.detail, name: l.full_name, at: thDateTime(l.created_at) }))}
     />

@@ -20,7 +20,7 @@ function previewReply(i, ann, ct) {
 
 const APPT_TIMES = Array.from({ length: 27 }, (_, i) => `${String(7 + Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
 
-export default function SettingsClient({ line, webhookUrl, hr: allRecipients, hrCode, execCode, grace, notifyResult, cronReady, logs, company, announcement, contact, richAt, quota, remindEmp, hrEach, pushes = {}, appt = { time: '16:00', place: '' } }) {
+export default function SettingsClient({ line, webhookUrl, hr: allRecipients, hrCode, execCode, grace, notifyResult, cronReady, logs, company, announcement, contact, richAt, quota, remindEmp, hrEach, pushes = {}, appt = { time: '16:00', place: '' }, backupAt = '' }) {
   const router = useRouter();
   const [wh, setWh] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -216,6 +216,15 @@ export default function SettingsClient({ line, webhookUrl, hr: allRecipients, hr
             <input type="checkbox" checked={notifyResult === '1'} onChange={(e) => setKey('notify_result', e.target.checked ? '1' : '0')} />
             แจ้งคะแนนและผลผ่าน/ไม่ผ่านให้พนักงานทาง LINE หลังตรวจเสร็จ
           </label>
+        </div>
+
+        <div className="card" id="backup">
+          <h2>สำรองข้อมูล</h2>
+          <p className="small">ดาวน์โหลดข้อมูลทั้งหมดในระบบเป็นไฟล์ Excel ไฟล์เดียว แยกแผ่นงานตามหมวด ได้แก่ พนักงาน แผนก ชุดข้อสอบ คำถาม การสอบ คำตอบ แบบประเมิน เลขเอกสาร วันหยุด ผู้ใช้หลังบ้าน ประวัติการแจ้งเตือน และการตั้งค่า แนะนำให้ดาวน์โหลดเก็บไว้<b>เดือนละครั้ง</b> (ในไฟล์ไม่มีรหัสผ่าน)</p>
+          <div className="row">
+            <a className="btn" href="/api/admin/backup" download onClick={() => setTimeout(() => window.location.reload(), 4000)}>ดาวน์โหลดข้อมูลทั้งหมด (Excel)</a>
+            <span className="small muted">{backupAt ? `ครั้งล่าสุด ${new Date(backupAt).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', dateStyle: 'medium', timeStyle: 'short' })}` : 'ยังไม่เคยสำรองข้อมูล'}</span>
+          </div>
         </div>
 
         <div className="card">

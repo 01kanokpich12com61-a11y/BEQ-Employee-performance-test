@@ -41,6 +41,7 @@ export default async function Dashboard() {
     one(`SELECT
         (SELECT value FROM settings WHERE key='company_name') company,
         (SELECT value FROM settings WHERE key='setup_hidden') hidden,
+        (SELECT value FROM settings WHERE key='backup_at') backup_at,
         (SELECT count(*)::int FROM admin_users WHERE active) users,
         (SELECT count(*)::int FROM hr_recipients WHERE role='hr') hr,
         (SELECT count(*)::int FROM hr_recipients WHERE role='exec') exec,
@@ -146,6 +147,9 @@ export default async function Dashboard() {
     stats.unsent > 0 && { n: stats.unsent, t: 'ส่งทาง LINE ไม่สำเร็จ', d: 'ส่วนมากเพราะพนักงานยังไม่ผูก LINE คัดลอกลิงก์ส่งเองได้', href: '/admin/assignments?f=pending', go: 'ดู', tone: 'bad' },
     noLineSoon.length > 0 && { n: noLineSoon.length, t: 'ยังไม่ผูก LINE แต่มีข้อสอบใน 7 วัน', d: noLineSoon.slice(0, 3).map((u) => u.full_name).join(', '), href: '/admin/employees', go: 'ดูรหัสผูก' },
     prep.length > 0 && { n: prep.length, t: 'ชุดข้อสอบที่ต้องเตรียมใน 30 วัน', d: 'ด่านที่ใกล้ถึงแต่คลังยังว่าง หรือยังไม่ได้ตั้งวันสอบ', href: '#prep', go: 'ดู' },
+    // monthly Excel backup (Neon's free plan keeps only a short restore window)
+    (!setup.backup_at || new Date(setup.backup_at).toLocaleDateString('sv-SE', { timeZone: 'Asia/Bangkok' }).slice(0, 7) !== bkkToday().slice(0, 7)) &&
+      { n: '↓', t: 'สำรองข้อมูลประจำเดือน', d: setup.backup_at ? `ครั้งล่าสุด ${thDate(new Date(setup.backup_at).toLocaleDateString('sv-SE', { timeZone: 'Asia/Bangkok' }))} · ดาวน์โหลดไฟล์ Excel เก็บไว้เดือนละครั้ง` : 'ยังไม่เคยสำรอง · ดาวน์โหลดไฟล์ Excel เก็บไว้เดือนละครั้ง', href: '/admin/settings#backup', go: 'สำรองข้อมูล' },
     Object.keys(noDept).length > 0 && { n: Object.values(noDept).reduce((a, b) => a + b, 0), t: 'พนักงานที่แผนกยังไม่มีในคลัง', d: Object.keys(noDept).join(', ') + ' · จะยังไม่ได้รับข้อสอบ', href: '/admin/exams', go: 'เพิ่มแผนก', tone: 'bad' },
   ].filter(Boolean);
 
