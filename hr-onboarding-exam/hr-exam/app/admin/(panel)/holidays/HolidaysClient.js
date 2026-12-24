@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { api, ActionButton } from '@/components/ui';
 import { thDate } from '@/lib/util';
+import DateInput from '@/components/DateInput';
 
 const TH_D = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
 const dow = (iso) => new Date(iso + 'T00:00:00Z').getUTCDay();
@@ -36,7 +37,7 @@ export default function HolidaysClient({ holidays, today }) {
       <div className="card">
         <h2>เพิ่มวันหยุด</h2>
         <form className="row" style={{ gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }} onSubmit={add}>
-          <label className="f" style={{ marginBottom: 0 }}><span>วันที่</span><input type="date" value={d} onChange={(e) => setD(e.target.value)} required /></label>
+          <label className="f" style={{ marginBottom: 0 }}><span>วันที่</span><DateInput value={d} onChange={(e) => setD(e.target.value)} required /></label>
           <label className="f" style={{ marginBottom: 0, flex: 1, minWidth: 220 }}><span>ชื่อวันหยุด</span><input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="เช่น วันหยุดบริษัท" required /></label>
           <button className="btn" disabled={busy}>{busy ? 'กำลังบันทึก…' : 'เพิ่มวันหยุด'}</button>
         </form>

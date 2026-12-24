@@ -100,3 +100,17 @@ export const STATUS_TH = {
   graded: 'ตรวจแล้ว',
   expired: 'ยกเลิก',
 };
+
+/** 'YYYY-MM-DD' (or a Date) → 'วว/ดด/ปปปป' with the Buddhist-era year, day first. */
+export function dmy(v) {
+  if (!v) return '';
+  const s = v instanceof Date ? v.toISOString() : String(v);
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? `${m[3]}/${m[2]}/${+m[1] + 543}` : '';
+}
+/** A timestamp → 'วว/ดด/ปปปป ชช:นน' in Bangkok time. */
+export function dmyTime(v) {
+  if (!v) return '';
+  const t = new Date(new Date(v).getTime() + 7 * 3600e3).toISOString();
+  return `${dmy(t)} ${t.slice(11, 16)}`;
+}

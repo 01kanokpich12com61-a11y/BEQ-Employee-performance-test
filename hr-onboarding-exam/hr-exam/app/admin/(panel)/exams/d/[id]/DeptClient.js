@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { api, Modal } from '@/components/ui';
 import { stageLabel, isPeriodic, isQuarter } from '@/lib/stage';
 import PdfImport from '../../[id]/PdfImport';
+import DateInput from '@/components/DateInput';
 
 function StageCard({ x }) {
   const total = x.mc + x.es;
@@ -165,7 +166,7 @@ function QuarterForm({ dept, quarters, onClose, onSaved }) {
             <select value={f.year} onChange={set('year')}>{[0, 1, 2].map((k) => <option key={k} value={now.getFullYear() + k}>{now.getFullYear() + k + 543}</option>)}</select></label>
           <label className="f"><span>ไตรมาส</span>
             <select value={f.quarter} onChange={set('quarter')}>{[1, 2, 3, 4].map((k) => <option key={k} value={k}>ไตรมาส {k} ({['ม.ค.–มี.ค.', 'เม.ย.–มิ.ย.', 'ก.ค.–ก.ย.', 'ต.ค.–ธ.ค.'][k - 1]})</option>)}</select></label>
-          <label className="f"><span>วันสอบ (ทั้งแผนก)</span><input type="date" value={f.date} onChange={set('date')} /></label>
+          <label className="f"><span>วันสอบ (ทั้งแผนก)</span><DateInput value={f.date} onChange={set('date')} /></label>
           <label className="f"><span>รูปแบบการประเมิน</span>
             <select value={f.mode} onChange={set('mode')}>
               <option value="online">ข้อสอบออนไลน์</option>

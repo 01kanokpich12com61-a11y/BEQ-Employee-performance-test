@@ -807,3 +807,9 @@ img.side-mark { width: 32px; height: 32px; border-radius: 50%; display: block; b
 .ib-up { color: #8a6a12; }
 .ib-del { border: 0; background: none; color: #9aa59f; cursor: pointer; font-size: 15px; padding: 4px 8px; border-radius: 6px; }
 .ib-del:hover { color: #b42318; background: #fdeaea; }
+/* date box วว/ดด/ปปปป */
+.di { position: relative; display: block; }
+.di > input[type=text] { width: 100%; padding-right: 44px; }
+.di-cal { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: 0; background: none; color: #3d6b52; padding: 6px; border-radius: 8px; cursor: pointer; display: grid; place-items: center; }
+.di-cal:hover { background: #edf5f0; }
+.di-native { position: absolute; right: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }

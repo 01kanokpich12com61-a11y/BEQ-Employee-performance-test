@@ -92,14 +92,14 @@ export async function downloadTemplate(filename, rows) {
   XLSX.writeFile(wb, filename);
 }
 
-/** Excel date serials (e.g. 46000) in date columns shown as วว/ดด/ปปปป (ค.ศ.), which the import also accepts. */
+/** Excel date serials (e.g. 46000) in date columns shown as วว/ดด/ปปปป (พ.ศ.), which the import also accepts. */
 function tidyRows(rows) {
   return rows.map((r) => {
     const o = {};
     for (const [k, v] of Object.entries(r)) {
       if (/วัน|date/i.test(k) && typeof v === 'number' && v > 20000 && v < 80000) {
         const d = new Date(Date.UTC(1899, 11, 30) + Math.round(v) * 86400000);
-        o[k] = `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`;
+        o[k] = `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear() + 543}`;
       } else o[k] = v === null || v === undefined ? '' : String(v);
     }
     return o;

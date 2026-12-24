@@ -3,14 +3,15 @@ import { q, setSetting } from '@/lib/db';
 import { guardAdmin } from '@/lib/auth';
 import { CRITERIA, COMMENT_ROLES } from '@/lib/evaluation';
 import { bkkToday } from '@/lib/util';
+import { dmy, dmyTime } from '@/lib/util';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
 // Every record HR keeps, one sheet per kind, Thai headings, as an Excel file to keep each month.
 // Left out on purpose: password hashes, login/link codes, LINE codes and the uploaded form's page images.
-const d = (v) => (v ? new Date(v).toLocaleString('sv-SE', { timeZone: 'Asia/Bangkok' }).slice(0, 16) : '');
-const day = (v) => (v ? String(v instanceof Date ? v.toISOString() : v).slice(0, 10) : '');
+const d = (v) => dmyTime(v);
+const day = (v) => dmy(v);
 const n = (v) => (v === null || v === undefined || v === '' ? '' : Number(v));
 const yes = (v) => (v ? 'ใช่' : 'ไม่');
 const STATUS = { pending: 'ยังไม่ส่ง', sent: 'ส่งแล้ว รอทำ', started: 'กำลังทำ', submitted: 'ส่งคำตอบแล้ว รอตรวจ', graded: 'ตรวจแล้ว', expired: 'เลยกำหนด' };

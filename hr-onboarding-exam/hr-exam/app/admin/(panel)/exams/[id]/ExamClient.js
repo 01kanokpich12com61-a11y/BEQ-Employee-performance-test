@@ -10,6 +10,7 @@ import { Item } from '@/components/QTypes';
 import { parseSelect } from '@/lib/qselect';
 import { QTYPES } from '@/lib/stage';
 import { stageName, stageLabel, isPeriodic } from '@/lib/stage';
+import DateInput from '@/components/DateInput';
 
 const TH = ['ก', 'ข', 'ค', 'ง', 'จ', 'ฉ'];
 
@@ -195,7 +196,7 @@ function SettingsForm({ exam, holidays, onClose, onSaved }) {
               <option value="hr">HR บันทึกผลเอง (เช่น Q&A, Present, Role Play)</option>
             </select></label>
           <label className="f"><span>ชื่อรูปแบบ (ไม่บังคับ)</span><input type="text" value={f.format || ''} onChange={set('format')} placeholder="เช่น ทฤษฎี, Present, Role Play, Q&A" /></label>
-          {exam.milestone_day >= 100000 && <label className="f"><span>วันสอบ (ทั้งแผนก)</span><input type="date" value={f.exam_date || ''} onChange={set('exam_date')} /></label>}
+          {exam.milestone_day >= 100000 && <label className="f"><span>วันสอบ (ทั้งแผนก)</span><DateInput value={f.exam_date || ''} onChange={set('exam_date')} /></label>}
           {(f.mode || 'online') === 'hr' && <label className="f"><span>คะแนนเต็ม</span><input type="number" min="1" value={f.full_score ?? 100} onChange={set('full_score')} /></label>}
         </div>
         <label className="f"><span>คำอธิบาย (แสดงให้พนักงานเห็นก่อนเริ่มทำ)</span><textarea value={f.description || ''} onChange={set('description')} /></label>

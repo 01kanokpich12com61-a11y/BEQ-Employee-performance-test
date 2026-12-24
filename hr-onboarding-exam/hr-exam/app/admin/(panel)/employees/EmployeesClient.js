@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { api, Modal, ImportBox, ActionButton } from '@/components/ui';
 import { thDate } from '@/lib/util';
 import Journey from '@/components/Journey';
+import DateInput from '@/components/DateInput';
 
 const EMPTY = { emp_code: '', full_name: '', department: '', position: '', phone: '', email: '', start_date: '' };
 
@@ -96,9 +97,9 @@ export default function EmployeesClient({ employees, exams, departments = [] }) 
             templateName="แบบฟอร์มนำเข้าพนักงาน.xlsx"
             templateRows={[
               { 'รหัสพนักงาน': 'EMP001', 'ชื่อ-นามสกุล': 'สมชาย ใจดี', 'แผนก': 'ฝ่ายผลิต', 'ตำแหน่ง': 'พนักงานฝ่ายผลิต', 'เบอร์โทร': '0812345678', 'อีเมล': '', 'วันเริ่มงาน': '01/12/2569' },
-              { 'รหัสพนักงาน': 'EMP002', 'ชื่อ-นามสกุล': 'สมหญิง รักงาน', 'แผนก': 'ฝ่ายขาย', 'ตำแหน่ง': 'พนักงานขาย', 'เบอร์โทร': '0898765432', 'อีเมล': 'somying@example.com', 'วันเริ่มงาน': '2026-12-08' },
+              { 'รหัสพนักงาน': 'EMP002', 'ชื่อ-นามสกุล': 'สมหญิง รักงาน', 'แผนก': 'ฝ่ายขาย', 'ตำแหน่ง': 'พนักงานขาย', 'เบอร์โทร': '0898765432', 'อีเมล': 'somying@example.com', 'วันเริ่มงาน': '08/12/2569' },
             ]}
-            help={<>คอลัมน์ที่ต้องมี: <b>รหัสพนักงาน, ชื่อ-นามสกุล, วันเริ่มงาน</b> (ไม่บังคับ: แผนก, ตำแหน่ง, เบอร์โทร, อีเมล) · วันที่ใช้ได้ทั้ง วว/ดด/ปปปป (พ.ศ. หรือ ค.ศ.) และ ปปปป-ดด-วว · ถ้ารหัสพนักงานซ้ำกับที่มีอยู่ ระบบจะอัปเดตข้อมูลให้</>}
+            help={<>คอลัมน์ที่ต้องมี: <b>รหัสพนักงาน, ชื่อ-นามสกุล, วันเริ่มงาน</b> (ไม่บังคับ: แผนก, ตำแหน่ง, เบอร์โทร, อีเมล) · วันที่ใช้ วว/ดด/ปปปป (พ.ศ. หรือ ค.ศ.) เช่น 26/10/2569 · ถ้ารหัสพนักงานซ้ำกับที่มีอยู่ ระบบจะอัปเดตข้อมูลให้</>}
           />
           <div className="actions"><button className="btn ghost" onClick={() => setImporting(false)}>ปิด</button></div>
         </Modal>
@@ -138,7 +139,7 @@ function EmployeeForm({ emp, departments = [], onClose, onSaved }) {
       }}>
         <div className="grid g2">
           <label className="f"><span>รหัสพนักงาน *</span><input type="text" value={f.emp_code} onChange={set('emp_code')} required /></label>
-          <label className="f"><span>วันเริ่มงาน *</span><input type="date" value={f.start_date || ''} onChange={set('start_date')} required /></label>
+          <label className="f"><span>วันเริ่มงาน *</span><DateInput value={f.start_date || ''} onChange={set('start_date')} required /></label>
         </div>
         <label className="f"><span>ชื่อ-นามสกุล *</span><input type="text" value={f.full_name} onChange={set('full_name')} required /></label>
         <div className="grid g2">
