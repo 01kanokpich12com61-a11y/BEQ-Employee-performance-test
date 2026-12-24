@@ -1,6 +1,7 @@
 import { ok, bad, body } from '@/lib/http';
 import { one } from '@/lib/db';
 import { EVAL_STAGES } from '@/lib/evaluation';
+import { entries, LEVEL_TH } from '@/lib/evalEntries';
 import { FLOW_LABEL, flowPos, startFlow, loadEval, completeStep, deptOf, nextStep } from '@/lib/evalFlow';
 
 export const dynamic = 'force-dynamic';
@@ -23,11 +24,12 @@ export async function GET(_req, { params }) {
   if (v?.scores?.employee) out.mine = { ratings: v.scores.employee, comment: v.comments?.employee || '' };
   if (['ack', 'ack1', 'ack2', 'done'].includes(flow)) {
     // everyone's part, for the employee to read before signing (and to look back on afterwards)
-    const part = (k, who) => (v.signs?.[k] || v.scores?.[k]) && {
-      who, by: v.signs?.[k]?.name || '', ratings: v.scores?.[k] || null, result: v.results?.[k] || null, comment: v.comments?.[k] || '' };
-    const keys = flow === 'ack1' ? [['supervisor', 'หัวหน้าชั้นต้น']] : flow === 'ack2' ? [['top', 'หัวหน้าชั้นสูงสุด']]
-      : [['supervisor', 'หัวหน้าชั้นต้น'], ['top', 'หัวหน้าชั้นสูงสุด'], ['coo', 'COO (ผู้มีอำนาจอนุมัติ)']];
-    out.reviews = keys.map(([k, w]) => part(k, w)).filter(Boolean);
+    const levels = flow === 'ack1' ? ['supervisor'] : flow === 'ack2' ? ['top'] : ['supervisor', 'top'];
+    out.reviews = levels.flatMap((lv) => entries(v, lv).map((x) => ({
+      who: LEVEL_TH[lv], by: x.sign?.name || '', ratings: x.ratings, result: x.result, comment: x.comment })));
+    if (!['ack1', 'ack2'].includes(flow) && v.signs?.coo) {
+      out.reviews.push({ who: 'COO (ผู้มีอำนาจอนุมัติ)', by: v.signs.coo.name || '', ratings: null, result: v.results?.coo || null, comment: v.comments?.coo || '' });
+    }
     out.final = flow === 'ack1' || flow === 'ack2' ? null : v.results?.coo || v.result || null;
   }
   // the steps still ahead, for a small progress line

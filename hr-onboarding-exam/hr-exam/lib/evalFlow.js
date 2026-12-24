@@ -6,12 +6,14 @@
 //   hr    HR ตรวจทานและเซ็น (วันขาด/ลา ความเห็นฝ่ายบริหาร ใส่หรือไม่ก็ได้)
 //   coo   COO เลือกผลการประเมิน (ผ่าน / ไม่ผ่าน / ทดลองงานต่อ) และเซ็น
 //   ack   พนักงานเซ็นรับทราบผล ครั้งเดียวตอนท้าย → done; HR เก็บเอกสาร
+// A level may have several heads: every one of them evaluates before it moves on (an HR/COO/CEO standing in moves it on).
 // A step with nobody assigned in the department (no หัวหน้าชั้นต้น, say) is skipped.
 // ack1/ack2 are the old per-supervisor acknowledgements, kept only for evaluations already sitting there.
 // The printed form uses the หัวหน้าชั้นสูงสุด's scores and result (or the ชั้นต้น's while there is none).
 import { q, one } from './db';
 import { CRITERIA, ATTEND } from './evaluation';
 import { isManager } from './auth';
+import { entries, combine, LEVEL_OF } from './evalEntries';
 
 export const FLOW = ['self', 'sup1', 'sup2', 'hr', 'coo', 'ack', 'done'];
 const LEGACY = { ack1: 'sup1', ack2: 'sup2' };
@@ -103,22 +105,7 @@ export async function completeStep({ employeeId, stage, step, who, input }) {
     if (!text(input.comment)) return { error: 'กรุณาเขียนความเห็นก่อนส่ง' };
     add(`comments = COALESCE(comments, '{}'::jsonb) || jsonb_build_object('employee', $X::text)`, text(input.comment));
   }
-  if (step === 'sup1' || step === 'sup2') {
-    const who2 = { sup1: 'supervisor', sup2: 'top' }[step];
-    add(`comments = COALESCE(comments, '{}'::jsonb) || jsonb_build_object('${who2}', $X::text)`, text(input.comment));
-    if (ratesAt(step, dept)) {
-      const ratings = cleanRatings(input.ratings);
-      if (!ratings) return { error: 'ให้คะแนนให้ครบทั้ง 10 ข้อ' };
-      const result = resultChoices(stage).includes(input.result) ? input.result : null;
-      if (!result) return { error: 'เลือกผลการประเมินก่อนส่ง' };
-      add(`scores = scores || jsonb_build_object('${who2}', $X::jsonb)`, JSON.stringify(ratings));
-      add(`results = results || jsonb_build_object('${who2}', $X::text)`, result);
-      add('ratings = $X::jsonb', JSON.stringify(ratings));
-      add('result = $X', result);
-    } else if (!text(input.comment)) {
-      return { error: 'กรุณาเขียนความเห็นก่อนส่ง' };
-    }
-  }
+  if (step === 'sup1' || step === 'sup2') return rateStep({ employeeId, stage, step, who, input, dept, signed, next });
   if (step === 'coo') {
     const result = resultChoices(stage).includes(input.result) ? input.result : null;
     if (!result) return { error: 'เลือกผลการประเมินก่อนเซ็น' };
@@ -139,6 +126,43 @@ export async function completeStep({ employeeId, stage, step, who, input }) {
   if (!r) return { error: 'ขั้นตอนนี้มีคนทำไปแล้ว กรุณาเปิดหน้านี้ใหม่' };
   if (next === 'ack') await askEmployeeToSign(employeeId, stage).catch(() => {});
   return { ok: true, next };
+}
+
+/** One head's evaluation at sup1/sup2; the level moves on once every head of it has signed. */
+async function rateStep({ employeeId, stage, step, who, input, dept, signed, next }) {
+  const ratings = cleanRatings(input.ratings);
+  if (!ratings) return { error: 'ให้คะแนนให้ครบทั้ง 10 ข้อ' };
+  const result = resultChoices(stage).includes(input.result) ? input.result : null;
+  if (!result) return { error: 'เลือกผลการประเมินก่อนส่ง' };
+  const level = LEVEL_OF[step];
+  const key = `${level}#${who.id ?? 0}`;
+  const saved = await one(
+    `UPDATE evaluations SET signs = signs || jsonb_build_object($4::text, $5::jsonb), scores = scores || jsonb_build_object($4::text, $6::jsonb),
+            results = results || jsonb_build_object($4::text, $7::text), comments = COALESCE(comments, '{}'::jsonb) || jsonb_build_object($4::text, $8::text),
+            updated_at = now(), updated_by = $9
+      WHERE employee_id=$1 AND stage=$2 AND flow=$3 AND NOT (signs ? $4) RETURNING flow`,
+    [employeeId, stage, step, key, signed, JSON.stringify(ratings), result, text(input.comment), who.name || null]);
+  if (!saved) return { error: 'คุณประเมินขั้นนี้ไปแล้ว หรือขั้นนี้เปลี่ยนไปแล้ว กรุณาเปิดหน้านี้ใหม่' };
+  // combine everyone's part so far; move on when the whole level has signed (or someone not on the list stood in)
+  const v = await loadEval(employeeId, stage);
+  const list = entries(v, level);
+  const c = combine(list);
+  const heads = (step === 'sup1' ? dept?.sup1 : dept?.sup2) || [];
+  const all = !heads.includes(who.id) || heads.every((id) => v.signs?.[`${level}#${id}`]);
+  const r = await one(
+    `UPDATE evaluations SET scores = scores || jsonb_build_object($4::text, $5::jsonb), results = results || jsonb_build_object($4::text, $6::text),
+            comments = COALESCE(comments, '{}'::jsonb) || jsonb_build_object($4::text, $7::text), signs = signs || jsonb_build_object($4::text, $8::jsonb),
+            ratings = $5::jsonb, result = $6, flow = CASE WHEN $9 THEN $10 ELSE flow END, flow_at = CASE WHEN $9 THEN now() ELSE flow_at END
+      WHERE employee_id=$1 AND stage=$2 AND flow=$3 RETURNING flow`,
+    [employeeId, stage, step, level, JSON.stringify(c.ratings), c.result, c.comment, JSON.stringify(c.sign), all, next]);
+  return { ok: true, next: r?.flow || next, waiting: all ? 0 : heads.filter((id) => !v.signs?.[`${level}#${id}`]).length };
+}
+
+/** Heads of this level who have not evaluated yet. */
+export function pendingHeads(v, step, dept) {
+  const level = LEVEL_OF[step];
+  if (!level) return [];
+  return ((step === 'sup1' ? dept?.sup1 : dept?.sup2) || []).filter((id) => !v?.signs?.[`${level}#${id}`]);
 }
 
 /** HR/COO/CEO moves a stuck evaluation on (someone is away); recorded as skipped, nothing is signed. */
@@ -190,8 +214,8 @@ export async function waitingFor(me, { mine = true } = {}) {
        FROM evaluations v JOIN employees e ON e.id=v.employee_id LEFT JOIN departments d ON d.name=e.department
       WHERE e.active AND v.flow IS NOT NULL AND v.flow <> 'done' AND (
         ($3 AND NOT $4)
-        OR (v.flow='sup1' AND $1::int = ANY(COALESCE(d.sup1, '{}')))
-        OR (v.flow='sup2' AND $1::int = ANY(COALESCE(d.sup2, '{}')))
+        OR (v.flow='sup1' AND $1::int = ANY(COALESCE(d.sup1, '{}')) AND NOT (v.signs ? ('supervisor#' || $1::text)))
+        OR (v.flow='sup2' AND $1::int = ANY(COALESCE(d.sup2, '{}')) AND NOT (v.signs ? ('top#' || $1::text)))
         OR (v.flow='hr' AND $2)
         OR (v.flow='coo' AND $5))
       ORDER BY v.flow_at NULLS LAST, e.full_name`,
@@ -204,7 +228,8 @@ export async function evalCountsByUser() {
   const rows = await q(
     `SELECT u.id, count(*)::int n FROM evaluations v JOIN employees e ON e.id=v.employee_id
        LEFT JOIN departments d ON d.name=e.department
-       JOIN admin_users u ON (v.flow='sup1' AND u.id = ANY(d.sup1)) OR (v.flow='sup2' AND u.id = ANY(d.sup2)) OR (v.flow='coo' AND u.role='coo')
+       JOIN admin_users u ON (v.flow='sup1' AND u.id = ANY(d.sup1) AND NOT (v.signs ? ('supervisor#' || u.id::text)))
+         OR (v.flow='sup2' AND u.id = ANY(d.sup2) AND NOT (v.signs ? ('top#' || u.id::text))) OR (v.flow='coo' AND u.role='coo')
       WHERE e.active AND u.active GROUP BY u.id`);
   return Object.fromEntries(rows.map((r) => [r.id, r.n]));
 }

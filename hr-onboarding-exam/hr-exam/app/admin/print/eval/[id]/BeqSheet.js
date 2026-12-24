@@ -3,6 +3,7 @@ import '@fontsource/sarabun/700.css';
 import './beq.css';
 import { EVAL_STAGES, CRITERIA, COMMENT_ROLES, ATTEND, totalPercent } from '@/lib/evaluation';
 import PrintBar from './PrintBar';
+import { entries, LEVEL_TH } from '@/lib/evalEntries';
 
 // Copies of the company's own forms (BEQ):
 //   FM-HR-BEQ-6910-001  ใบประเมินพนักงานทดลองงาน ระยะ 7 วัน (1 page)
@@ -90,7 +91,9 @@ function Single({ emp, end, ev, form, stage = 7 }) {
   const cur = ev[stage] || { ratings: [], comments: {} };
   const pct = totalPercent(cur.ratings);
   // หัวหน้าชั้นต้น and ชั้นสูงสุด both scored: compared on an attached page
-  const sets = [['supervisor', 'หัวหน้าชั้นต้น'], ['top', 'หัวหน้าชั้นสูงสุด']].filter(([k]) => Array.isArray(cur.scores?.[k]));
+  // each head's own scores (several heads at a level each get a column)
+  const sets = ['supervisor', 'top'].flatMap((lv) => entries(cur, lv).filter((x) => Array.isArray(x.ratings)).map((x) => [x.key, LEVEL_TH[lv], x]));
+  const colW = sets.length > 4 ? Math.floor(330 / sets.length) : 82;
   const coo = cur.signs?.coo;
   const pages = sets.length >= 2 || coo ? 2 : 1;
   return (
@@ -158,19 +161,19 @@ function Single({ emp, end, ev, form, stage = 7 }) {
         <h1 className="bq-title" style={{ top: '64pt' }}>เอกสารแนบ: {sets.length >= 2 ? 'คะแนนจากผู้ประเมินแต่ละคน และ' : ''}ผลการพิจารณา ระยะ {stage} วัน</h1>
         <Info emp={emp} end={end} top={91} />
         {sets.length >= 2 && <table className="bq-t bq-fixed bq-cmp" style={{ top: '143pt', left: '21pt', width: '553pt' }}>
-          <colgroup><col style={{ width: '30pt' }} /><col />{sets.map(([k]) => <col key={k} style={{ width: '82pt' }} />)}</colgroup>
+          <colgroup><col style={{ width: '30pt' }} /><col />{sets.map(([k]) => <col key={k} style={{ width: `${colW}pt` }} />)}</colgroup>
           <tbody>
-            <tr className="bq-hd" style={{ height: '30pt' }}><th>ลำดับ</th><th>รายงานประเมิน</th>{sets.map(([k, l]) => <th key={k}>{l}</th>)}</tr>
+            <tr className="bq-hd" style={{ height: '30pt' }}><th>ลำดับ</th><th>รายงานประเมิน</th>{sets.map(([k, l, x]) => <th key={k}>{l}{sets.filter((y) => y[1] === l).length > 1 && x.sign?.name ? <><br /><small>{x.sign.name}</small></> : null}</th>)}</tr>
             {CRITERIA.map((c, i) => (
               <tr key={i} style={{ height: '24pt' }}><td className="bq-n">{i + 1}</td><td className="bq-crit">{c}</td>
-                {sets.map(([k]) => <td key={k} className="bq-mk">{cur.scores[k][i]}</td>)}</tr>
+                {sets.map(([k, , x]) => <td key={k} className="bq-mk">{x.ratings[i]}</td>)}</tr>
             ))}
-            <tr style={{ height: '24pt' }}><td colSpan={2} className="bq-crit bq-mid"><b>คะแนนรวม</b></td>{sets.map(([k]) => <td key={k} className="bq-pct" style={{ textAlign: 'center' }}>{totalPercent(cur.scores[k])} %</td>)}</tr>
-            <tr style={{ height: '24pt' }}><td colSpan={2} className="bq-crit bq-mid">ผลการประเมิน</td>{sets.map(([k]) => <td key={k} className="bq-mid">{k === 'employee' ? '-' : RESULT_TH[cur.results?.[k]] || ''}</td>)}</tr>
-            <tr style={{ height: '46pt' }}><td colSpan={2} className="bq-crit bq-mid">ลงชื่อ</td>{sets.map(([k]) => <td key={k} className="bq-sc"><SigImg sig={cur.signs?.[k]} h={22} /><div className="bq-cmpname">{cur.signs?.[k]?.name || ''}<br />{sigDate(cur.signs?.[k]?.at)}</div></td>)}</tr>
+            <tr style={{ height: '24pt' }}><td colSpan={2} className="bq-crit bq-mid"><b>คะแนนรวม</b></td>{sets.map(([k, , x]) => <td key={k} className="bq-pct" style={{ textAlign: 'center' }}>{totalPercent(x.ratings)} %</td>)}</tr>
+            <tr style={{ height: '24pt' }}><td colSpan={2} className="bq-crit bq-mid">ผลการประเมิน</td>{sets.map(([k, , x]) => <td key={k} className="bq-mid">{RESULT_TH[x.result] || ''}</td>)}</tr>
+            <tr style={{ height: '46pt' }}><td colSpan={2} className="bq-crit bq-mid">ลงชื่อ</td>{sets.map(([k, , x]) => <td key={k} className="bq-sc"><SigImg sig={x.sign} h={22} /><div className="bq-cmpname">{x.sign?.name || ''}<br />{sigDate(x.sign?.at)}</div></td>)}</tr>
           </tbody>
         </table>}
-        {sets.length >= 2 && <p className="bq-cmpnote" style={{ top: '560pt' }}>คะแนนที่พิมพ์ในแบบประเมินหน้า 1 คือคะแนนของหัวหน้าชั้นสูงสุด (หรือหัวหน้าชั้นต้น ถ้าไม่มีหัวหน้าชั้นสูงสุด)</p>}
+        {sets.length >= 2 && <p className="bq-cmpnote" style={{ top: '560pt' }}>คะแนนที่พิมพ์ในแบบประเมินหน้า 1 คือคะแนนของหัวหน้าชั้นสูงสุด (หรือหัวหน้าชั้นต้น ถ้าไม่มีหัวหน้าชั้นสูงสุด) · ถ้ามีหลายคน ใช้ค่าเฉลี่ยของแต่ละข้อ ปัดเป็นจำนวนเต็ม</p>}
         <Decision top={sets.length >= 2 ? 590 : 143} stage={stage} ev={cur} />
         <Foot form={form} page={2} pages={2} stacked />
       </section>

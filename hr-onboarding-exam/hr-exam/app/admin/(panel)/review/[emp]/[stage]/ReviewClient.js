@@ -10,7 +10,7 @@ const RESULTS = { pass: 'ผ่าน', continue: 'ทดลองงานต�
 const choices = (stage) => (stage >= 60 ? ['pass', 'fail', 'continue'] : ['fail', 'continue']);
 const when = (iso) => (iso ? new Date(iso).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', dateStyle: 'medium', timeStyle: 'short' }) : '');
 
-export default function ReviewClient({ emp, stage, flow, flowLabel, steps, parts, mayAct, rates = true, canSkip, manager, exam, attend, adminComment, suggested }) {
+export default function ReviewClient({ emp, stage, flow, flowLabel, steps, parts, mayAct, rates = true, canSkip, manager, exam, attend, adminComment, suggested, doneMine }) {
   const router = useRouter();
   const [ratings, setRatings] = useState(CRITERIA.map(() => null));
   const [result, setResult] = useState(flow === 'coo' ? suggested : null);
@@ -28,7 +28,7 @@ export default function ReviewClient({ emp, stage, flow, flowLabel, steps, parts
     setBusy(true); setMsg(null);
     const r = await api(`/api/admin/review/${emp.id}/${stage}`, 'POST', { action, step: flow, ratings, result, comment, sign, ...att });
     setBusy(false);
-    if (r.ok) { setMsg({ ok: true, t: action === 'skip' ? 'ข้ามขั้นแล้ว' : 'ส่งแล้ว ระบบส่งต่อขั้นถัดไปให้' }); router.refresh(); }
+    if (r.ok) { setMsg({ ok: true, t: action === 'skip' ? 'ข้ามขั้นแล้ว' : r.waiting ? `ส่งแล้ว รอหัวหน้าในชั้นเดียวกันอีก ${r.waiting} คน ระบบจึงส่งต่อขั้นถัดไป` : 'ส่งแล้ว ระบบส่งต่อขั้นถัดไปให้' }); router.refresh(); }
     else setMsg({ ok: false, t: r.error || 'ส่งไม่สำเร็จ' });
   }
 
@@ -55,6 +55,7 @@ export default function ReviewClient({ emp, stage, flow, flowLabel, steps, parts
       </div>
 
       {msg && <div className={`alert ${msg.ok ? 'ok' : 'bad'}`}>{msg.t}</div>}
+      {doneMine && !msg && <div className="alert ok">คุณประเมินขั้นนี้แล้ว รอหัวหน้าคนอื่นในชั้นเดียวกัน</div>}
 
       {parts.map((p) => (
         <div className="card rv-part" key={p.who}>
