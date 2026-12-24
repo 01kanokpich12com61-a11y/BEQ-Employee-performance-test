@@ -12,15 +12,22 @@ export async function uniqueLinkCode() {
 
 /** Normalise + validate one employee record. Returns {data} or {error}. */
 export function cleanEmployee(src) {
+  // Headers are matched loosely: spaces, dashes, "ที่", case and anything in brackets are ignored,
+  // so "วันที่เริ่มงาน", "วันเริ่มงาน *" and "Start date" all mean the same column.
+  const norm = (k) => String(k).toLowerCase().replace(/\(.*?\)|\[.*?\]/g, '').replace(/ที่/g, '').replace(/[\s\-_./*:]+/g, '').replace(/์/g, '');
+  const by = new Map();
+  for (const [k, v] of Object.entries(src)) if (v !== undefined && v !== null && String(v).trim() !== '' && !by.has(norm(k))) by.set(norm(k), v);
   const pick = (...keys) => {
-    for (const k of keys) {
-      if (src[k] !== undefined && src[k] !== null && String(src[k]).trim() !== '') return src[k];
-    }
+    for (const k of keys) { const v = by.get(norm(k)); if (v !== undefined) return v; }
     return null;
   };
-  const emp_code = pick('emp_code', 'รหัสพนักงาน', 'code', 'Employee ID');
-  const full_name = pick('full_name', 'ชื่อ-นามสกุล', 'ชื่อ', 'name', 'Name');
-  const startRaw = pick('start_date', 'วันเริ่มงาน', 'Start Date');
+  const emp_code = pick('emp_code', 'รหัสพนักงาน', 'รหัส', 'code', 'Employee ID', 'Employee Code', 'Emp ID', 'ID');
+  let full_name = pick('full_name', 'ชื่อ-นามสกุล', 'ชื่อสกุล', 'ชื่อพนักงาน', 'name', 'full name', 'employee name');
+  if (!full_name) {
+    const first = pick('ชื่อ', 'first name', 'firstname'), last = pick('นามสกุล', 'สกุล', 'last name', 'lastname', 'surname');
+    full_name = [first, last].filter(Boolean).map((x) => String(x).trim()).join(' ') || null;
+  }
+  const startRaw = pick('start_date', 'วันเริ่มงาน', 'วันเข้างาน', 'วันเริ่มทำงาน', 'วันบรรจุ', 'Start Date', 'Hire Date', 'Join Date', 'Joining Date', 'Date Joined');
   const start_date = parseDateInput(startRaw);
   if (!emp_code) return { error: 'ไม่มีรหัสพนักงาน' };
   if (!full_name) return { error: 'ไม่มีชื่อพนักงาน' };
@@ -30,10 +37,10 @@ export function cleanEmployee(src) {
     data: {
       emp_code: String(emp_code).trim(),
       full_name: String(full_name).trim(),
-      department: s(pick('department', 'แผนก', 'ฝ่าย', 'Department')),
-      position: s(pick('position', 'ตำแหน่ง', 'Position')),
-      phone: s(pick('phone', 'เบอร์โทร', 'โทรศัพท์', 'Phone')),
-      email: s(pick('email', 'อีเมล', 'Email')),
+      department: s(pick('department', 'แผนก', 'ฝ่าย', 'หน่วยงาน', 'ฝ่าย/แผนก', 'Department', 'Dept')),
+      position: s(pick('position', 'ตำแหน่ง', 'ตำแหน่งงาน', 'Position', 'Job Title', 'Title')),
+      phone: s(pick('phone', 'เบอร์โทร', 'เบอร์โทรศัพท์', 'โทรศัพท์', 'มือถือ', 'เบอร์', 'Phone', 'Tel', 'Mobile')),
+      email: s(pick('email', 'อีเมล', 'อีเมล์', 'Email', 'E-mail')),
       start_date,
     },
   };
