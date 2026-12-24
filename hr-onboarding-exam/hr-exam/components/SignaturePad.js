@@ -10,18 +10,28 @@ export default function SignaturePad({ onChange, label = 'ลายเซ็น'
 
   useEffect(() => {
     const c = ref.current;
+    let lastW = 0;
+    const setup = (ctx) => { ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = 2.4; ctx.strokeStyle = '#0d1b4a'; };
+    // Size the canvas to its box. A phone keyboard opening/closing also fires "resize": keep what was drawn.
     const fit = () => {
       const r = c.getBoundingClientRect();
+      if (Math.round(r.width) === lastW && c.width) return;
       const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const had = lastW ? c.toDataURL('image/png') : null;
+      const oldW = lastW;
+      lastW = Math.round(r.width);
       c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr);
       const ctx = c.getContext('2d');
-      ctx.scale(dpr, dpr); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = 2.4; ctx.strokeStyle = '#0d1b4a';
-      setEmpty(true); onChange?.('');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); setup(ctx);
+      if (had && oldW) {
+        const img = new Image();
+        img.onload = () => { ctx.drawImage(img, 0, 0, r.width, r.height); };
+        img.src = had;
+      }
     };
     fit();
     window.addEventListener('resize', fit);
     return () => window.removeEventListener('resize', fit);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const pos = (e) => { const r = ref.current.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };

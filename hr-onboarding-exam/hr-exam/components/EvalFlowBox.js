@@ -69,7 +69,7 @@ export default function EvalFlowBox({ token }) {
           <p className="ec-hint">{st.review.who}{st.review.by ? ` (${st.review.by})` : ''} ประเมินคุณแล้ว อ่านแล้วกรุณาเซ็นรับทราบ</p>
           {st.review.ratings && (
             <ol className="ef-crit ef-read">
-              {CRITERIA.map((c, i) => <li key={i}><span>{c}</span><b>{st.review.ratings[i]} <small>{SCALE[st.review.ratings[i]]}</small></b></li>)}
+              {CRITERIA.map((c, i) => <li key={i}><span>{c}</span><span className="ef-score"><b>{st.review.ratings[i]}</b> <span className="ef-scale">{SCALE[st.review.ratings[i]]}</span></span></li>)}
             </ol>
           )}
           {st.review.result && <p className="ef-res">ผลการประเมิน: <b>{RESULTS[st.review.result]}</b></p>}
