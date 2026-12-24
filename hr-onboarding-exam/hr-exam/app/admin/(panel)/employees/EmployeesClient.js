@@ -1,5 +1,5 @@
 'use client';
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { api, Modal, ImportBox, ActionButton } from '@/components/ui';
@@ -19,6 +19,8 @@ export default function EmployeesClient({ employees, exams, departments = [] }) 
   const [importing, setImporting] = useState(false);
   const [codeFor, setCodeFor] = useState(null);
   const [assignFor, setAssignFor] = useState(null);
+  const [dept, setDept] = useState('');
+  const depts = useMemo(() => [...new Set(employees.map((e) => e.department).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'th')), [employees]);
 
   const list = useMemo(() => {
     const s = search.trim().toLowerCase();
@@ -27,10 +29,12 @@ export default function EmployeesClient({ employees, exams, departments = [] }) 
       if (filter === 'inactive' && e.active) return false;
       if (filter === 'unlinked' && (e.linked || !e.active)) return false;
       if (filter === 'probation' && (!e.active || e.days > 119)) return false;
+      if (dept && (e.department || '') !== dept) return false;
       if (!s) return true;
       return [e.emp_code, e.full_name, e.department, e.position, e.phone].some((v) => (v || '').toLowerCase().includes(s));
-    });
-  }, [employees, search, filter]);
+    }).sort((a, b) => (!a.department) - (!b.department) || (a.department || '').localeCompare(b.department || '', 'th')
+      || String(a.emp_code).localeCompare(String(b.emp_code), 'th', { numeric: true }));
+  }, [employees, search, filter, dept]);
 
   return (
     <>
@@ -53,16 +57,24 @@ export default function EmployeesClient({ employees, exams, departments = [] }) 
             <option value="inactive">ปิดใช้งาน</option>
             <option value="all">ทั้งหมด</option>
           </select>
+          <select className="inline" value={dept} onChange={(e) => setDept(e.target.value)} aria-label="แผนก">
+            <option value="">ทุกแผนก</option>
+            {depts.map((d) => <option key={d} value={d}>{d}</option>)}
+          </select>
           <span className="muted small">{list.length} รายการ</span>
         </div>
         <div className="tw">
           <table className="t resp">
-            <thead><tr><th>ชื่อ-นามสกุล / รหัส</th><th>แผนก / ตำแหน่ง</th><th>เริ่มงาน</th><th>LINE</th><th>เส้นทาง 119 วัน</th><th></th></tr></thead>
+            <thead><tr><th>รหัส</th><th>ชื่อ-นามสกุล</th><th>แผนก / ตำแหน่ง</th><th>เริ่มงาน</th><th>LINE</th><th>เส้นทาง 119 วัน</th><th></th></tr></thead>
             <tbody>
-              {list.length === 0 && <tr><td colSpan={6} className="empty">ไม่พบพนักงาน</td></tr>}
-              {list.map((e) => (
-                <tr key={e.id} style={e.active ? undefined : { opacity: 0.55 }}>
-                  <td className="cell-main">{e.full_name} <span className="muted mono" style={{ fontWeight: 400 }}>{e.emp_code}</span>{!e.active && <> <span className="pill">ปิดใช้งาน</span></>}</td>
+              {list.length === 0 && <tr><td colSpan={7} className="empty">ไม่พบพนักงาน</td></tr>}
+              {list.map((e, i) => (<Fragment key={e.id}>
+                {(i === 0 || (list[i - 1].department || '') !== (e.department || '')) && (
+                  <tr className="emp-group"><td colSpan={7}>{e.department || 'ไม่ระบุแผนก'} <span className="muted">· {list.filter((x) => (x.department || '') === (e.department || '')).length} คน</span></td></tr>
+                )}
+                <tr style={e.active ? undefined : { opacity: 0.55 }}>
+                  <td data-label="รหัส" className="mono nowrap">{e.emp_code}</td>
+                  <td className="cell-main">{e.full_name}{!e.active && <> <span className="pill">ปิดใช้งาน</span></>}</td>
                   <td data-label="แผนก" className="small">{e.department || '-'}<div className="muted">{e.position}</div></td>
                   <td data-label="เริ่มงาน" className="nowrap small">{thDate(e.start_date)}<div className="muted">อายุงาน {e.days} วัน</div></td>
                   <td data-label="LINE">
@@ -79,7 +91,7 @@ export default function EmployeesClient({ employees, exams, departments = [] }) 
                     <Link className="btn ghost sm" href={`/admin/eval/${e.id}`}>แบบประเมิน</Link>
                   </td>
                 </tr>
-              ))}
+              </Fragment>))}
             </tbody>
           </table>
         </div>

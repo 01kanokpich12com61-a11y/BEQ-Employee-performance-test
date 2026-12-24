@@ -813,3 +813,8 @@ img.side-mark { width: 32px; height: 32px; border-radius: 50%; display: block; b
 .di-cal { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: 0; background: none; color: #3d6b52; padding: 6px; border-radius: 8px; cursor: pointer; display: grid; place-items: center; }
 .di-cal:hover { background: #edf5f0; }
 .di-native { position: absolute; right: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }
+/* employees grouped by department */
+table.t tr.emp-group td { background: #f3f7f4; font-weight: 600; color: #1f3a2e; padding: 8px 12px; font-size: 13.5px; border-bottom: 1px solid #e3ebe5; }
+table.t tr.emp-group:hover td { background: #f3f7f4; }
+table.resp tr.emp-group { border: 0; background: none; padding: 12px 2px 4px; margin: 0; }
+table.resp tr.emp-group td { text-align: left; }
