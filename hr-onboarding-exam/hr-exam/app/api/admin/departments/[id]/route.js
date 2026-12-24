@@ -15,6 +15,7 @@ export async function PUT(req, { params }) {
     if (b.action === 'add_quarter') return ok(await addQuarter(Number(id), b));
     if (b.action === 'add_stage') return ok(await addStage(Number(id), b.day));
     if (b.action === 'graders') { await q('UPDATE departments SET graders=$2 WHERE id=$1', [Number(id), cleanIds(b.graders)]); return ok(); }
+    if (b.action === 'sup1' || b.action === 'sup2') { await q(`UPDATE departments SET ${b.action}=$2 WHERE id=$1`, [Number(id), cleanIds(b.graders)]); return ok(); }
     return bad('ไม่รู้จักคำสั่งนี้');
   } catch (e) { return bad(e.message); }
 }

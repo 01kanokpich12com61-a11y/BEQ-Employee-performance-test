@@ -58,7 +58,7 @@ function ensureSchema() {
       const s = sql();
       const v = await s.query("SELECT value FROM settings WHERE key='schema_v'").catch(() => []);
       const ver = Number(v[0]?.value || 0);
-      if (ver >= 17) return;
+      if (ver >= 18) return;
       if (ver < 3) {
         await s.query('CREATE TABLE IF NOT EXISTS holidays (d DATE PRIMARY KEY, name TEXT NOT NULL)');
         await s.query("ALTER TABLE exams ADD COLUMN IF NOT EXISTS count_mode TEXT NOT NULL DEFAULT 'calendar'");
@@ -182,6 +182,18 @@ function ensureSchema() {
         await s.query('UPDATE eval_docs SET form=2 WHERE form=30');
         await s.query('ALTER TABLE eval_docs ADD CONSTRAINT eval_docs_form_check CHECK (form IN (1, 2, 7, 30, 60, 90, 119))');
         await s.query("INSERT INTO settings(key,value) VALUES('schema_v','17') ON CONFLICT(key) DO UPDATE SET value='17'");
+      }
+      if (ver < 18) {
+        // v18: evaluation passes from person to person (employee → หัวหน้าชั้นต้น → employee signs → หัวหน้าชั้นสูงสุด
+        // → employee signs → HR). Each person's scores, result and drawn signature are kept separately.
+        await s.query("ALTER TABLE departments ADD COLUMN IF NOT EXISTS sup1 INT[] NOT NULL DEFAULT '{}'");
+        await s.query("ALTER TABLE departments ADD COLUMN IF NOT EXISTS sup2 INT[] NOT NULL DEFAULT '{}'");
+        await s.query('ALTER TABLE evaluations ADD COLUMN IF NOT EXISTS flow TEXT');
+        await s.query('ALTER TABLE evaluations ADD COLUMN IF NOT EXISTS flow_at TIMESTAMPTZ');
+        await s.query("ALTER TABLE evaluations ADD COLUMN IF NOT EXISTS scores JSONB NOT NULL DEFAULT '{}'");
+        await s.query("ALTER TABLE evaluations ADD COLUMN IF NOT EXISTS results JSONB NOT NULL DEFAULT '{}'");
+        await s.query("ALTER TABLE evaluations ADD COLUMN IF NOT EXISTS signs JSONB NOT NULL DEFAULT '{}'");
+        await s.query("INSERT INTO settings(key,value) VALUES('schema_v','18') ON CONFLICT(key) DO UPDATE SET value='18'");
       }
     })().catch((e) => { _schema = null; throw e; });
   }

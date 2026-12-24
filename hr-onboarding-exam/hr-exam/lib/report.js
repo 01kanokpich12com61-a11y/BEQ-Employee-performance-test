@@ -157,7 +157,10 @@ export async function warnHRBeforeReport() {
   const backlog = await one("SELECT count(*)::int n FROM assignments WHERE status='submitted'");
   // Appraisal appointments tomorrow (30/60/90-day stages counted in whole months).
   const appts = plans.rows.filter((r) => r.plan.appt && r.plan.grade === today && r.e.active);
-  if (!parts.length && !backlog.n && !appts.length) return 0;
+  const ev = await one(`SELECT count(*) FILTER (WHERE v.flow='hr')::int hr, count(*) FILTER (WHERE v.flow IN ('sup1','sup2'))::int sup,
+      count(*) FILTER (WHERE v.flow IN ('self','ack1','ack2'))::int emp
+    FROM evaluations v JOIN employees e ON e.id=v.employee_id WHERE e.active AND v.flow IS NOT NULL AND v.flow <> 'done'`);
+  if (!parts.length && !backlog.n && !appts.length && !ev.hr) return 0;
   const hr = await q("SELECT line_user_id FROM hr_recipients WHERE role='hr'");
   const lines = ['🗂 สรุปงาน HR วันนี้'];
   if (parts.length) lines.push('', `⏰ พรุ่งนี้ (${thDate(target)}) ต้องรายงานผลให้ CEO / COO`, ...parts);
@@ -167,6 +170,13 @@ export async function warnHRBeforeReport() {
       ...appts.slice(0, 15).map((r) => `• ${r.e.full_name}${r.e.department ? ` (${r.e.department})` : ''} · ${stageName(r.x.milestone_day).replace(/^แบบทดสอบ\s*/, '')}${r.a?.status === 'submitted' ? ' · ข้อเขียนยังไม่ได้ตรวจ' : !r.a || !['submitted', 'graded'].includes(r.a.status) ? ' · ยังไม่ได้ทำแบบทดสอบ' : ''}`));
   }
   if (backlog.n) lines.push('', `📥 ข้อเขียนรอตรวจทั้งหมด ${backlog.n} ชุด`);
+  if (ev.hr || ev.sup || ev.emp) {
+    lines.push('', '📝 แบบประเมินทดลองงาน');
+    if (ev.hr) lines.push(`• รอ HR เซ็นปิดงาน ${ev.hr} คน`);
+    if (ev.sup) lines.push(`• รอหัวหน้าประเมิน ${ev.sup} คน`);
+    if (ev.emp) lines.push(`• รอพนักงานประเมินตนเอง/เซ็นรับทราบ ${ev.emp} คน`);
+    lines.push(`เปิดดู: ${appUrl()}/admin/review`);
+  }
   lines.push('', `ตรวจได้ที่: ${appUrl()}/admin/grading`);
   const msg = text(lines.join('\n'));
   for (const h of hr) await push(h.line_user_id, msg);

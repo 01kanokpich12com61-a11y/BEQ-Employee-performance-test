@@ -8,7 +8,7 @@ const ROLE = { grader: 'หัวหน้า', ceo: 'CEO', coo: 'COO', hr: 'HR'
  * Choose who grades written answers. `inherit` (exam sets only) shows the department's graders
  * that apply when nobody is chosen here.
  */
-export default function GraderPicker({ url, action = 'graders', value = [], choices = [], inherit = null, title = 'ผู้ตรวจข้อเขียน', help }) {
+export default function GraderPicker({ url, action = 'graders', value = [], choices = [], inherit = null, title = 'ผู้ตรวจข้อเขียน', help, who = 'ผู้ตรวจ', emptyText = 'ไม่ได้เลือก HR จะเป็นผู้ตรวจ' }) {
   const [sel, setSel] = useState(value);
   const [saved, setSaved] = useState(value);
   const [busy, setBusy] = useState(false);
@@ -42,14 +42,14 @@ export default function GraderPicker({ url, action = 'graders', value = [], choi
       <div className="row gp-foot">
         <span className="small muted">
           {sel.length
-            ? `ผู้ตรวจ: ${choices.filter((c) => sel.includes(c.id)).map((c) => c.display_name).join(', ')} · ใครในรายชื่อตรวจก็ได้`
+            ? `${who}: ${choices.filter((c) => sel.includes(c.id)).map((c) => c.display_name).join(', ')} · ใครในรายชื่อทำก็ได้`
             : inherit !== null
               ? (inherit.length ? `ไม่ได้เลือก จะใช้ผู้ตรวจของแผนก: ${inherit.join(', ')}` : 'ไม่ได้เลือก และแผนกยังไม่มีผู้ตรวจ HR จะเป็นผู้ตรวจ')
-              : 'ไม่ได้เลือก HR จะเป็นผู้ตรวจ'}
+              : emptyText}
         </span>
         <span className="spacer" />
         {msg && <span className={`pill ${msg.ok ? 'ok' : 'bad'}`}>{msg.t}</span>}
-        <button type="button" className="btn sm" disabled={busy || !dirty} onClick={save}>{busy ? 'กำลังบันทึก…' : 'บันทึกผู้ตรวจ'}</button>
+        <button type="button" className="btn sm" disabled={busy || !dirty} onClick={save}>{busy ? 'กำลังบันทึก…' : `บันทึก${who}`}</button>
       </div>
     </div>
   );

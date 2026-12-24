@@ -526,20 +526,34 @@ export async function notifyGraders({ morning = false, rows = null, today = bkkT
     [urgent]
   );
   const kind = morning ? 'grader_urgent' : 'grader_digest';
+  // 17:00 also counts evaluations waiting for this person's signature (หัวหน้าชั้นต้น / ชั้นสูงสุด), in the same message
+  const evals = morning ? {} : await (await import('./evalFlow')).evalCountsByUser().catch(() => ({}));
+  const extra = Object.keys(evals).map(Number).filter((id) => !people.some((p) => p.id === id));
+  if (extra.length) {
+    people.push(...(await q(`SELECT id, display_name, line_user_id, 0 n, 0 urgent, '' depts FROM admin_users WHERE id = ANY($1::int[]) AND active AND line_user_id IS NOT NULL`, [extra])));
+  }
   const { card, para, fact } = await import('./lineCards');
   let n = 0;
   for (const u of people) {
+    const ev = evals[u.id] || 0;
     if (morning && !u.urgent) continue;
+    if (!u.n && !ev) continue;
     if (await one('SELECT 1 FROM notification_log WHERE kind=$1 AND detail LIKE $2 LIMIT 1', [kind, `${today} #${u.id} %`])) continue;
-    const body = [fact('รอตรวจ', `${u.n} ชุด`)];
+    const body = [];
+    if (u.n) body.push(fact('ข้อเขียนรอตรวจ', `${u.n} ชุด`));
     if (u.urgent) body.push(fact('ต้องเสร็จวันนี้', `${u.urgent} ชุด (ก่อนวันนัดประเมิน)`, { color: '#B4402F' }));
-    body.push(fact('แผนก', u.depts), para('ตรวจแล้วระบบรวมคะแนนและส่งรายงานให้ HR อัตโนมัติ', { color: '#7A7A62', size: 'xs' }));
+    if (ev) body.push(fact('แบบประเมินรอคุณเซ็น', `${ev} คน`));
+    if (u.n && u.depts) body.push(fact('แผนก', u.depts));
+    body.push(para(ev && !u.n ? 'เปิดดู ให้คะแนน เขียนความเห็น แล้วเซ็นบนจอได้เลย' : 'ตรวจแล้วระบบรวมคะแนนและส่งรายงานให้ HR อัตโนมัติ', { color: '#7A7A62', size: 'xs' }));
+    const buttons = [];
+    if (u.n) buttons.push({ label: 'เปิดหน้าตรวจข้อสอบ', uri: `${appUrl()}/admin/grading` });
+    if (ev) buttons.push({ label: 'เปิดแบบประเมิน', uri: `${appUrl()}/admin/review` });
     const r = await push(u.line_user_id, card({
-      kicker: u.urgent ? 'ข้อเขียนต้องตรวจให้เสร็จวันนี้' : 'ข้อเขียนรอตรวจ', title: honorific(u.display_name),
-      body, buttons: [{ label: 'เปิดหน้าตรวจข้อสอบ', uri: `${appUrl()}/admin/grading` }],
-      altText: u.urgent ? `ข้อเขียน ${u.urgent} ชุดต้องตรวจให้เสร็จวันนี้` : `ข้อเขียนรอตรวจ ${u.n} ชุด`,
+      kicker: u.urgent ? 'ข้อเขียนต้องตรวจให้เสร็จวันนี้' : u.n ? 'ข้อเขียนรอตรวจ' : 'แบบประเมินรอคุณ', title: honorific(u.display_name),
+      body, buttons,
+      altText: u.urgent ? `ข้อเขียน ${u.urgent} ชุดต้องตรวจให้เสร็จวันนี้` : [u.n && `ข้อเขียนรอตรวจ ${u.n} ชุด`, ev && `แบบประเมินรอคุณ ${ev} คน`].filter(Boolean).join(' · '),
     }));
-    await log(kind, r.ok, `${today} #${u.id} ${u.display_name}: ${u.n} ชุด${u.urgent ? ` (ด่วน ${u.urgent})` : ''}${r.ok ? '' : ' · ' + r.error}`);
+    await log(kind, r.ok, `${today} #${u.id} ${u.display_name}: ${u.n} ชุด${u.urgent ? ` (ด่วน ${u.urgent})` : ''}${ev ? ` · ประเมิน ${ev}` : ''}${r.ok ? '' : ' · ' + r.error}`);
     if (r.ok) n++;
   }
   return n;

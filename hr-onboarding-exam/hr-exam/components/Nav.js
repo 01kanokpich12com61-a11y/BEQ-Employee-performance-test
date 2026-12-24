@@ -11,6 +11,7 @@ const I = {
   chart: <><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></>,
   cal: <><rect x="3.5" y="5" width="17" height="15.5" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4" /></>,
   key: <><circle cx="8" cy="15" r="4" /><path d="M10.8 12.2 20 3M16 7l3 3M14 9l2 2" /></>,
+  sign: <><path d="M4 19c3-1 4.5-7 7-7s1 5 3.5 5S19 13 21 12" /><path d="M3 21.5h18" /></>,
   doc: <><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5M9 13h6M9 17h4" /></>,
   gear: <><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></>,
 };
@@ -21,23 +22,25 @@ const ITEMS = [
   ['/admin/exams', 'คลังข้อสอบ', 'book'],
   ['/admin/assignments', 'การส่งแบบทดสอบ', 'send'],
   ['/admin/grading', 'ตรวจข้อสอบ', 'check'],
+  ['/admin/review', 'ประเมินพนักงาน', 'sign'],
   ['/admin/reports', 'รายงานผู้บริหาร', 'chart'],
   ['/admin/eval-form', 'แบบฟอร์มประเมิน', 'doc'],
   ['/admin/holidays', 'วันหยุด', 'cal'],
   ['/admin/settings', 'ตั้งค่า / LINE', 'gear'],
 ];
 
-export default function Nav({ pendingGrading = 0, isAdmin = false, grader = false }) {
+export default function Nav({ pendingGrading = 0, pendingEval = 0, isAdmin = false, grader = false }) {
   const path = usePathname();
   return (
     <nav>
-      {(grader ? ITEMS.filter(([h]) => h === '/admin/grading') : [...ITEMS, ...(isAdmin ? [['/admin/users', 'ผู้ใช้หลังบ้าน', 'key']] : [])]).map(([href, label, icon]) => {
+      {(grader ? ITEMS.filter(([h]) => h === '/admin/grading' || h === '/admin/review') : [...ITEMS, ...(isAdmin ? [['/admin/users', 'ผู้ใช้หลังบ้าน', 'key']] : [])]).map(([href, label, icon]) => {
         const on = href === '/admin' ? path === '/admin' : path.startsWith(href);
         return (
           <Link key={href} href={href} className={on ? 'active' : ''}>
             <svg className="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{I[icon]}</svg>
             {label}
             {href === '/admin/grading' && pendingGrading > 0 && <span className="badge">{pendingGrading}</span>}
+            {href === '/admin/review' && pendingEval > 0 && <span className="badge">{pendingEval}</span>}
           </Link>
         );
       })}

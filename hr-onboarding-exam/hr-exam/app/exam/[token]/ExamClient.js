@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MatchQ, SelectQ, DrawQ, Item } from '@/components/QTypes';
 import StopChips from '@/components/StopChips';
 import Brand from '@/components/Brand';
-import EmployeeComment from '@/components/EmployeeComment';
+import EvalFlowBox from '@/components/EvalFlowBox';
 import { stageLabel, stageName, isPeriodic } from '@/lib/stage';
 
 const TH = ['ก', 'ข', 'ค', 'ง', 'จ', 'ฉ'];
@@ -143,7 +143,7 @@ export default function ExamClient({ token, info, questions, journey }) {
                 </div>
                 <p className="hp-h2" style={{ margin: '14px 0 6px' }}>ได้รับคำตอบแล้ว</p>
                 <p className="hp-muted">ฝ่าย HR จะตรวจและแจ้งผลให้ทราบภายหลัง</p>
-                {info.evalStage && <EmployeeComment token={token} />}
+                {info.evalStage && <EvalFlowBox token={token} />}
                 <a className="xbtn ghost wide" href="/" style={{ marginTop: 18 }}>กลับหน้าแรก</a>
               </div>
             ) : (

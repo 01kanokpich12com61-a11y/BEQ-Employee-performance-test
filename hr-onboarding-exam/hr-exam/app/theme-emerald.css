@@ -737,3 +737,51 @@ img.side-mark { width: 32px; height: 32px; border-radius: 50%; display: block; b
 .hp-unit, .hp-lead, .hp-eyebrow { position: relative; z-index: 1; }
 @media (prefers-reduced-motion: reduce) { .hp-numwrap::after { animation: none; } }
 .fe-ghost { border: 1px dashed rgba(46,107,62,.45) !important; background: rgba(46,107,62,.04) !important; pointer-events: none; }
+
+/* ---------- employee evaluation steps + signature pad ---------- */
+.ef-box { text-align: left; margin-top: 22px; padding-top: 20px; border-top: 1px solid rgba(29,74,43,.14); display: flex; flex-direction: column; gap: 10px; }
+.ef-head b { font-size: 16.5px; color: var(--ink); }
+.ef-steps { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.ef-steps li { font-size: 11.5px; padding: 3px 9px; border-radius: 999px; background: #efeee0; color: #6f705c; }
+.ef-steps li.done { background: #e3ecd9; color: #1d4a2b; }
+.ef-steps li.done::before { content: '✓ '; }
+.ef-steps li.cur { background: #1d4a2b; color: #fbf6e4; }
+.ef-ok { margin: 0; padding: 10px 12px; border-radius: 12px; background: #e9f2e2; color: #1d4a2b; font-size: 14px; font-weight: 500; }
+.ef-wait { margin: 0; padding: 12px 14px; border-radius: 12px; background: #f6f2e3; color: #5d5b45; font-size: 14px; }
+.ef-crit { margin: 0; padding: 0 0 0 26px; display: grid; gap: 10px; }
+.ef-crit li { font-size: 14px; line-height: 1.45; color: var(--ink); }
+.ef-crit li > span { display: block; margin-bottom: 6px; }
+.ef-rate { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; max-width: 320px; }
+.ef-rate button { font: 600 15px/1 'Sora', var(--font); height: 38px; border-radius: 10px; border: 1.5px solid #d9d4b8; background: #fffdf6; color: var(--ink); cursor: pointer; }
+.ef-rate button.on { background: linear-gradient(160deg, #2e6b3e, #0f2d18); color: #fbf6e4; border-color: #c9a44c; }
+.ef-read li { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.ef-read li > span { margin: 0; }
+.ef-read b { font: 600 15px 'Sora', var(--font); white-space: nowrap; }
+.ef-read small { font: 400 12px var(--font); color: var(--muted); }
+.ef-res { margin: 0; font-size: 14.5px; }
+.ef-quote { margin: 0; padding: 10px 14px; border-left: 3px solid #c9a44c; background: #fbf8ec; border-radius: 0 10px 10px 0; white-space: pre-wrap; font-size: 14px; }
+.ef-box textarea { font: inherit; font-size: 15px; width: 100%; padding: 12px 14px; border-radius: 12px; border: 1.5px solid rgba(29,74,43,.2); background: #fff; resize: vertical; min-height: 100px; }
+.ef-box .xbtn:disabled { opacity: .55; cursor: default; }
+.sig { display: grid; gap: 6px; }
+.sig-head { display: flex; justify-content: space-between; align-items: center; font-size: 13.5px; font-weight: 600; color: var(--ink); }
+.sig-clear { font: inherit; font-size: 12.5px; font-weight: 500; border: 0; background: none; color: #2e6b3e; cursor: pointer; padding: 4px 6px; }
+.sig-clear:disabled { color: #b5b39c; cursor: default; }
+.sig-box { position: relative; height: 150px; border-radius: 14px; border: 1.5px dashed #c9bf95; background: #fffefa; overflow: hidden; }
+.sig-box canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+.sig-ph { position: absolute; left: 0; right: 0; top: 50%; translate: 0 -50%; text-align: center; color: #b9b49a; font-size: 14px; pointer-events: none; }
+.sig-line { position: absolute; left: 18px; right: 18px; bottom: 34px; border-bottom: 1px solid #ddd6b8; pointer-events: none; }
+/* review (supervisors / HR) */
+.rv-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.rv-steps li { font-size: 12.5px; padding: 4px 10px; border-radius: 999px; background: #efeee0; color: #6f705c; }
+.rv-steps li.done { background: #e3ecd9; color: #1d4a2b; }
+.rv-steps li.done::before { content: '✓ '; }
+.rv-steps li.cur { background: #1d4a2b; color: #fbf6e4; }
+.rv-read { margin: 0 0 10px; padding-left: 20px; display: grid; gap: 4px; font-size: 13.5px; }
+.rv-read li { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px dotted #e2ddc6; padding-bottom: 3px; }
+.rv-read b { font-family: 'Sora', var(--font); }
+.rv-read .rv-sum { list-style: none; margin-left: -20px; border: 0; font-weight: 600; }
+.rv-signs { display: flex; flex-wrap: wrap; gap: 16px; }
+.rv-signs figure { margin: 0; }
+.rv-signs img { height: 64px; max-width: 220px; object-fit: contain; border-bottom: 1px solid #d9d4b8; display: block; }
+.rv-signs figcaption { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+.rv-prev { display: block; color: #8b8a72; font-size: 11.5px; }

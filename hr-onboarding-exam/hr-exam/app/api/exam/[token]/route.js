@@ -3,6 +3,7 @@ import { startExam, submitExam } from '@/lib/exam';
 import { one } from '@/lib/db';
 import { EVAL_STAGES } from '@/lib/evaluation';
 import { saveEmployeeComment } from '@/lib/evalStore';
+import { startFlow } from '@/lib/evalFlow';
 
 export async function POST(req, { params }) {
   const { token } = await params;
@@ -14,6 +15,11 @@ export async function POST(req, { params }) {
   }
   if (b.action === 'submit') {
     const r = await submitExam(token, b.answers || {});
+    if (r.ok) {
+      // probation rounds: the evaluation starts with the employee's own part
+      const a = await one('SELECT employee_id, milestone_day FROM assignments WHERE token=$1', [token]);
+      if (a && EVAL_STAGES.includes(a.milestone_day)) await startFlow(a.employee_id, a.milestone_day).catch(() => {});
+    }
     // Employees are not shown their score: only that the answers were received.
     return r.ok ? ok({ submitted: true }) : bad(r.error);
   }

@@ -3,9 +3,8 @@ import { getSetting, q } from '@/lib/db';
 import { thDate, thDateTime, bkkToday } from '@/lib/util';
 import { getCalendar, stopStateByDate, daysBetween, examsForEmployee, ACTIVE_EXAMS_SQL, forEmployee } from '@/lib/schedule';
 import ExamClient from './ExamClient';
-import EmployeeComment from '@/components/EmployeeComment';
+import EvalFlowBox from '@/components/EvalFlowBox';
 import { EVAL_STAGES } from '@/lib/evaluation';
-import { getEmployeeComment } from '@/lib/evalStore';
 import { stageLabel, isPeriodic } from '@/lib/stage';
 const unitLabel = (x) => (x.milestone_day >= 360 ? stageLabel(x.milestone_day) : `${x.milestone_day} ${x.count_mode === 'work' ? 'วันทำงาน' : 'วัน'}`);
 
@@ -43,7 +42,7 @@ export default async function ExamPage({ params }) {
         <p>{a.title}</p>
         <p>ส่งเมื่อ {thDateTime(a.submitted_at)}</p>
         <p>ฝ่าย HR จะตรวจและแจ้งผลให้ทราบภายหลัง</p>
-        {EVAL_STAGES.includes(a.milestone_day) && <EmployeeComment token={token} initial={await getEmployeeComment(a.employee_id, a.milestone_day)} />}
+        {EVAL_STAGES.includes(a.milestone_day) && <EvalFlowBox token={token} />}
       </Card>
     );
   }

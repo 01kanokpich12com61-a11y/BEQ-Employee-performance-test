@@ -6,6 +6,8 @@ import { api } from '@/components/ui';
 import { thDate, fmtScore } from '@/lib/util';
 import { EVAL_STAGES, CRITERIA, COMMENT_ROLES, ATTEND, totalPercent } from '@/lib/evaluation';
 
+const FLOW_TH = { self: 'รอพนักงานประเมินตนเอง', sup1: 'รอหัวหน้าชั้นต้นประเมิน', ack1: 'รอพนักงานเซ็นรับทราบ (ชั้นต้น)', sup2: 'รอหัวหน้าชั้นสูงสุดประเมิน', ack2: 'รอพนักงานเซ็นรับทราบ (ชั้นสูงสุด)', hr: 'รอ HR เซ็นปิดงาน', done: 'ประเมินครบทุกขั้นแล้ว' };
+
 const blank = (stage) => ({ stage, absent: '', personal: '', sick: '', other: '', warnings: '', ratings: CRITERIA.map(() => null), result: null, comments: {} });
 const fromSaved = (stage, e) => e ? {
   ...blank(stage), ...Object.fromEntries(ATTEND.map(([k]) => [k, e[k] === null ? '' : String(Number(e[k]))])),
@@ -64,6 +66,13 @@ export default function EvalClient({ emp, evals, exams, initialStage }) {
       </div>
 
       {msg && <div className={`alert ${msg.ok ? 'ok' : 'bad'}`}>{msg.t}</div>}
+
+      {evals[stage]?.flow && (
+        <div className={`alert ${evals[stage].flow === 'done' ? 'ok' : 'info'}`} style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+          <span>ลำดับการประเมิน: <b>{FLOW_TH[evals[stage].flow]}</b> · ลายเซ็นของแต่ละคนจะพิมพ์ลงแบบฟอร์มให้</span>
+          <Link className="btn sm" href={`/admin/review/${emp.id}/${stage}`}>{evals[stage].flow === 'hr' ? 'เซ็นปิดงาน' : 'ดูขั้นตอน / ลายเซ็น'}</Link>
+        </div>
+      )}
 
       <div className="card">
         <div className="row" style={{ justifyContent: 'space-between' }}>

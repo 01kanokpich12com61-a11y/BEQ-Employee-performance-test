@@ -12,7 +12,7 @@ export default async function DeptPage({ params }) {
   await requireFull();
   const { id } = await params;
   if (!/^\d+$/.test(id)) notFound();
-  const d = await one('SELECT id, name, cycle, graders FROM departments WHERE id=$1', [id]);
+  const d = await one('SELECT id, name, cycle, graders, sup1, sup2 FROM departments WHERE id=$1', [id]);
   if (!d) notFound();
   const [exams, emps] = await Promise.all([
     q(`SELECT x.id, x.title, x.milestone_day, x.active, x.auto_send, x.mc_count, x.essay_count, x.pass_percent, x.mode, x.draw_all, x.time_limit_min, x.format, x.exam_date::text exam_on,
@@ -32,6 +32,12 @@ export default async function DeptPage({ params }) {
       <GraderPicker url={`/api/admin/departments/${d.id}`} value={d.graders || []} choices={choices}
         title={`ผู้ตรวจข้อเขียนแผนก ${d.name}`}
         help="ใช้กับทุกชุดข้อสอบของแผนกนี้ (ตั้งชุดไหนให้คนอื่นตรวจแทนได้ในหน้าชุดข้อสอบ) · ผู้ตรวจเห็นเฉพาะข้อสอบที่มอบหมาย และได้สรุปทาง LINE วันละครั้ง 17:00" />
+      <GraderPicker url={`/api/admin/departments/${d.id}`} action="sup1" value={d.sup1 || []} choices={choices}
+        title="หัวหน้าชั้นต้น (ประเมินพนักงาน)" who="หัวหน้าชั้นต้น" emptyText="ไม่ได้เลือก ข้ามขั้นหัวหน้าชั้นต้น"
+        help="ประเมินต่อหลังพนักงานประเมินตนเอง: ให้คะแนน เลือกผล เขียนความเห็น และเซ็น · มีหลายคน ใครทำก็ได้ · ไม่เลือก = ข้ามขั้นนี้" />
+      <GraderPicker url={`/api/admin/departments/${d.id}`} action="sup2" value={d.sup2 || []} choices={choices}
+        title="หัวหน้าชั้นสูงสุด (ประเมินพนักงาน)" who="หัวหน้าชั้นสูงสุด" emptyText="ไม่ได้เลือก ข้ามขั้นหัวหน้าชั้นสูงสุด"
+        help="ประเมินต่อหลังพนักงานเซ็นรับทราบผลจากหัวหน้าชั้นต้น · คะแนนของหัวหน้าชั้นสูงสุดคือคะแนนที่พิมพ์ในแบบฟอร์ม · ไม่เลือก = ข้ามขั้นนี้" />
     </>
   );
 }

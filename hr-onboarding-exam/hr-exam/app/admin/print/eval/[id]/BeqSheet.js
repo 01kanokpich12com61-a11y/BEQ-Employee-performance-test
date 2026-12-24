@@ -27,7 +27,13 @@ const Box = ({ on, children }) => (
 const Dots = ({ text, rows, lh }) => (
   <div className="bq-dots" style={{ '--lh': `${lh}pt`, height: `${rows * lh}pt` }}>{text}</div>
 );
-const Sign = () => (<div className="bq-sign"><div>ลงชื่อ<i /></div><div>วันที่<i /></div></div>);
+const sigDate = (iso) => (iso ? new Date(iso).toLocaleDateString('th-TH', { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', year: '2-digit' }) : '');
+/** Drawn signature (from the evaluation steps) sitting on the dotted line, with its date. */
+const SigImg = ({ sig, h = 20 }) => (sig?.img ? <img className="bq-sigimg" src={sig.img} alt="" style={{ height: `${h}pt` }} /> : null);
+const Sign = ({ sig, h = 20 }) => (
+  <div className="bq-sign"><div>ลงชื่อ<i><SigImg sig={sig} h={h} /></i></div><div>วันที่<i>{sigDate(sig?.at)}</i></div></div>
+);
+const ROLE_SIGN = { employee: 'employee', supervisor: 'supervisor', top: 'top', admin: 'admin' };
 
 function Head() {
   return <img className="bq-logo" src="/form-header.jpg" alt="BEQ CO.,LTD. บริษัท บีอีคิว จำกัด" />;
@@ -83,7 +89,11 @@ function Foot({ form, page, pages, stacked }) {
 function Single({ emp, end, ev, form, stage = 7 }) {
   const cur = ev[stage] || { ratings: [], comments: {} };
   const pct = totalPercent(cur.ratings);
+  // everyone who scored this round (employee, หัวหน้าชั้นต้น, ชั้นสูงสุด): compared on an attached page
+  const sets = [['employee', 'พนักงานประเมินตนเอง'], ['supervisor', 'หัวหน้าชั้นต้น'], ['top', 'หัวหน้าชั้นสูงสุด']].filter(([k]) => Array.isArray(cur.scores?.[k]));
+  const pages = sets.length >= 2 ? 2 : 1;
   return (
+    <>
     <section className="bq-page">
       <Head />
       <h1 className="bq-title" style={{ top: '64pt' }}>ใบประเมินพนักงานทดลองงาน ระยะ {stage} วัน</h1>
@@ -125,23 +135,48 @@ function Single({ emp, end, ev, form, stage = 7 }) {
         <colgroup><col style={{ width: '229pt' }} /><col style={{ width: '97pt' }} /><col style={{ width: '85pt' }} /><col /></colgroup>
         <tbody>
           <tr className="bq-hd" style={{ height: '55pt' }}><th>สรุปการประเมิน/ลงชื่อผู้ประเมิน</th><th>ผู้บังคับบัญชาชั้นต้น</th><th>ผู้บังคับบัญชาชั้นสูงสุด</th><th>แผนกบุคคล/ธุรการ/ฝ่ายบริหารสำนักงาน</th></tr>
-          <tr style={{ height: '26pt' }}><td className="bq-res">{stage >= 60 && <Box on={cur.result === 'pass'}>ผ่าน</Box>}<Box on={cur.result === 'fail'}>ไม่ผ่าน</Box><Box on={cur.result === 'continue'}>ทดลองงานต่อ</Box></td><td /><td /><td /></tr>
+          <tr style={{ height: '26pt' }}><td className="bq-res">{stage >= 60 && <Box on={cur.result === 'pass'}>ผ่าน</Box>}<Box on={cur.result === 'fail'}>ไม่ผ่าน</Box><Box on={cur.result === 'continue'}>ทดลองงานต่อ</Box></td>
+            {['supervisor', 'top', 'admin'].map((k) => <td key={k} className="bq-sc"><SigImg sig={cur.signs?.[k]} h={18} /></td>)}</tr>
         </tbody>
       </table>
 
       <table className="bq-t bq-fixed bq-com" style={{ top: '538pt', left: '21pt', width: '553pt' }}>
         <tbody><tr style={{ height: '157pt' }}>
           {COMMENT_ROLES.map(([k, label]) => (
-            <td key={k}><div className="bq-ch">{label}</div><Dots text={cur.comments?.[k]} rows={5} lh={17.5} /><Sign /></td>
+            <td key={k}><div className="bq-ch">{label}</div><Dots text={cur.comments?.[k]} rows={5} lh={17.5} /><Sign sig={cur.signs?.[ROLE_SIGN[k]]} /></td>
           ))}
         </tr>
-          <tr style={{ height: '25pt' }}><td colSpan={4}><div className="bq-ack"><b><u>สำหรับพนักงาน</u></b><span>ลงชื่อรับทราบ</span><span style={{ flex: 3 }}>ลงชื่อ<i /></span><span style={{ flex: 1.3 }}>วันที่<i /></span></div></td></tr>
+          <tr style={{ height: '25pt' }}><td colSpan={4}><div className="bq-ack"><b><u>สำหรับพนักงาน</u></b><span>ลงชื่อรับทราบ</span><span style={{ flex: 3 }}>ลงชื่อ<i><SigImg sig={cur.signs?.ack2 || cur.signs?.ack1} h={16} /></i></span><span style={{ flex: 1.3 }}>วันที่<i>{sigDate((cur.signs?.ack2 || cur.signs?.ack1)?.at)}</i></span></div></td></tr>
         </tbody>
       </table>
-      <Foot form={form} page={1} pages={1} stacked />
+      <Foot form={form} page={1} pages={pages} stacked />
     </section>
+    {pages === 2 && (
+      <section className="bq-page">
+        <Head />
+        <h1 className="bq-title" style={{ top: '64pt' }}>เอกสารแนบ: คะแนนจากผู้ประเมินแต่ละคน ระยะ {stage} วัน</h1>
+        <Info emp={emp} end={end} top={91} />
+        <table className="bq-t bq-fixed bq-cmp" style={{ top: '143pt', left: '21pt', width: '553pt' }}>
+          <colgroup><col style={{ width: '30pt' }} /><col />{sets.map(([k]) => <col key={k} style={{ width: '82pt' }} />)}</colgroup>
+          <tbody>
+            <tr className="bq-hd" style={{ height: '30pt' }}><th>ลำดับ</th><th>รายงานประเมิน</th>{sets.map(([k, l]) => <th key={k}>{l}</th>)}</tr>
+            {CRITERIA.map((c, i) => (
+              <tr key={i} style={{ height: '24pt' }}><td className="bq-n">{i + 1}</td><td className="bq-crit">{c}</td>
+                {sets.map(([k]) => <td key={k} className="bq-mk">{cur.scores[k][i]}</td>)}</tr>
+            ))}
+            <tr style={{ height: '24pt' }}><td colSpan={2} className="bq-crit bq-mid"><b>คะแนนรวม</b></td>{sets.map(([k]) => <td key={k} className="bq-pct" style={{ textAlign: 'center' }}>{totalPercent(cur.scores[k])} %</td>)}</tr>
+            <tr style={{ height: '24pt' }}><td colSpan={2} className="bq-crit bq-mid">ผลการประเมิน</td>{sets.map(([k]) => <td key={k} className="bq-mid">{k === 'employee' ? '-' : RESULT_TH[cur.results?.[k]] || ''}</td>)}</tr>
+            <tr style={{ height: '46pt' }}><td colSpan={2} className="bq-crit bq-mid">ลงชื่อ</td>{sets.map(([k]) => <td key={k} className="bq-sc"><SigImg sig={cur.signs?.[k]} h={22} /><div className="bq-cmpname">{cur.signs?.[k]?.name || ''}<br />{sigDate(cur.signs?.[k]?.at)}</div></td>)}</tr>
+          </tbody>
+        </table>
+        <p className="bq-cmpnote" style={{ top: '560pt' }}>คะแนนที่พิมพ์ในแบบประเมินหน้า 1 คือคะแนนของหัวหน้าชั้นสูงสุด (หรือหัวหน้าชั้นต้น ถ้าไม่มีหัวหน้าชั้นสูงสุด)</p>
+        <Foot form={form} page={2} pages={2} stacked />
+      </section>
+    )}
+    </>
   );
 }
+const RESULT_TH = { pass: 'ผ่าน', continue: 'ทดลองงานต่อ', fail: 'ไม่ผ่าน' };
 
 /* ---------------- 30 / 60 / 90 / 119 วัน (FM-HR-BEQ-6911-001) ---------------- */
 function Later({ emp, end, ev, dates, form, stages = LATER }) {
@@ -218,7 +253,7 @@ function Later({ emp, end, ev, dates, form, stages = LATER }) {
                 <td className="bq-res bq-left"><span className="bq-rl">ระยะ {s} วัน</span>
                   {s >= 60 && <Box on={res(s) === 'pass'}>ผ่าน</Box>}
                   <Box on={res(s) === 'fail'}>ไม่ผ่าน</Box><Box on={res(s) === 'continue'}>ทดลองงานต่อ</Box></td>
-                <td /><td /><td />
+                {['supervisor', 'top', 'admin'].map((k) => <td key={k} className="bq-sc"><SigImg sig={ev[s]?.signs?.[k]} h={16} /></td>)}
               </tr>
             ))}
           </tbody>
@@ -235,11 +270,11 @@ function Later({ emp, end, ev, dates, form, stages = LATER }) {
             {COMMENT_ROLES.map(([k, label]) => (
               <tr key={k} style={{ height: k === 'admin' ? '122pt' : '157pt' }}>
                 {stages.map((s) => (
-                  <td key={s}><div className="bq-ch">{label}</div><Dots text={ev[s]?.comments?.[k]} rows={k === 'admin' ? 3 : 5} lh={19.5} /><Sign /></td>
+                  <td key={s}><div className="bq-ch">{label}</div><Dots text={ev[s]?.comments?.[k]} rows={k === 'admin' ? 3 : 5} lh={19.5} /><Sign sig={ev[s]?.signs?.[ROLE_SIGN[k]]} /></td>
                 ))}
               </tr>
             ))}
-            <tr style={{ height: '66pt' }}>{stages.map((s) => <td key={s}><div className="bq-ch">สำหรับพนักงาน ลงนามรับทราบ</div><Sign /></td>)}</tr>
+            <tr style={{ height: '66pt' }}>{stages.map((s) => <td key={s}><div className="bq-ch">สำหรับพนักงาน ลงนามรับทราบ</div><Sign sig={ev[s]?.signs?.ack2 || ev[s]?.signs?.ack1} h={12} /></td>)}</tr>
           </tbody>
         </table>
         <Foot form={form} page={2} pages={3} />

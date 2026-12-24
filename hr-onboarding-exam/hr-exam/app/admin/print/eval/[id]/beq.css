@@ -47,7 +47,10 @@
   background-size: 2.2pt var(--lh); background-position: 0 calc(var(--lh) - 3pt); background-repeat: repeat; }
 .bq-sign { display: grid; gap: 6pt; margin-top: 5pt; font-size: 7.2pt; }
 .bq-sign > div, .bq-ack, .bq-p3 p { display: flex; align-items: baseline; gap: 2pt; }
-.bq-sign i, .bq-ack i, .bq-p3 i { flex: 1; border-bottom: 1px dotted #000; height: 1px; }
+.bq-sign i, .bq-ack i, .bq-p3 i { flex: 1; border-bottom: 1px dotted #000; min-height: 1px; position: relative; font-style: normal; text-align: center; line-height: 1.1; }
+.bq-sigimg { position: absolute; left: 50%; bottom: 0; translate: -50% 0; max-width: 100%; object-fit: contain; }
+.bq-sc { position: relative; padding: 0 !important; }
+.bq-sc .bq-sigimg { bottom: 2pt; }
 .bq-ack { gap: 6pt; font-size: 7.4pt; }
 .bq-ack span { display: inline-flex; align-items: baseline; gap: 2pt; white-space: nowrap; }
 .bq-ack span i { flex: 1; }
@@ -65,3 +68,7 @@
 @media screen and (max-width: 600px) { .bq-page { zoom: .6; } }
 @media screen and (max-width: 480px) { .bq-page { zoom: .46; } }
 @media screen and (max-width: 380px) { .bq-page { zoom: .42; } }
+.bq-cmp .bq-sc { vertical-align: bottom; }
+.bq-cmp .bq-sc .bq-sigimg { bottom: 16pt; }
+.bq-cmpname { font-size: 6.4pt; text-align: center; line-height: 1.2; padding-top: 26pt; }
+.bq-cmpnote { position: absolute; left: 21pt; right: 21pt; margin: 0; font-size: 7pt; }

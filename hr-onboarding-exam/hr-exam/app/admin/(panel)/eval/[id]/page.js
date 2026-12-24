@@ -17,7 +17,7 @@ export default async function EvalPage({ params, searchParams }) {
        FROM employees WHERE id=$1`, [id]);
   if (!emp) notFound();
   const [evals, asg] = await Promise.all([
-    q(`SELECT stage, absent, personal, sick, other, warnings, ratings, result, comments, updated_at FROM evaluations WHERE employee_id=$1`, [id]),
+    q(`SELECT stage, absent, personal, sick, other, warnings, ratings, result, comments, updated_at, flow FROM evaluations WHERE employee_id=$1`, [id]),
     q(`SELECT id, milestone_day, status, total_score, max_score, passed FROM assignments
         WHERE employee_id=$1 AND milestone_day = ANY($2::int[]) ORDER BY id`, [id, EVAL_STAGES]),
   ]);

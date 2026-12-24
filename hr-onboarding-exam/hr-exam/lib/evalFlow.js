@@ -1,0 +1,184 @@
+// Probation evaluation passed from person to person, per department:
+//   self  พนักงานประเมินตนเอง (คะแนน + ความเห็น + ลายเซ็น)
+//   sup1  หัวหน้าชั้นต้นประเมิน            → ack1 พนักงานเซ็นรับทราบ
+//   sup2  หัวหน้าชั้นสูงสุดประเมิน          → ack2 พนักงานเซ็นรับทราบ
+//   hr    HR ใส่วันขาด/ลา ความเห็นฝ่ายบริหาร และเซ็นปิดงาน → done
+// A step with nobody assigned in the department (no หัวหน้าชั้นต้น, say) is skipped with its acknowledgement.
+// The printed form uses the หัวหน้าชั้นสูงสุด's scores and result (or the ชั้นต้น's while there is none).
+import { q, one } from './db';
+import { CRITERIA, ATTEND } from './evaluation';
+import { isManager } from './auth';
+
+export const FLOW = ['self', 'sup1', 'ack1', 'sup2', 'ack2', 'hr', 'done'];
+export const FLOW_LABEL = {
+  self: 'พนักงานประเมินตนเอง', sup1: 'หัวหน้าชั้นต้นประเมิน', ack1: 'พนักงานเซ็นรับทราบผลจากหัวหน้าชั้นต้น',
+  sup2: 'หัวหน้าชั้นสูงสุดประเมิน', ack2: 'พนักงานเซ็นรับทราบผลจากหัวหน้าชั้นสูงสุด', hr: 'HR ตรวจและเซ็นปิดงาน', done: 'ประเมินครบแล้ว',
+};
+/** Who signs at each step, and where the signature goes on the form. */
+export const SIGN_KEY = { self: 'employee', sup1: 'supervisor', ack1: 'ack1', sup2: 'top', ack2: 'ack2', hr: 'admin' };
+export const RESULTS = { pass: 'ผ่าน', continue: 'ทดลองงานต่อ', fail: 'ไม่ผ่าน' };
+export const resultChoices = (stage) => (Number(stage) >= 60 ? ['pass', 'fail', 'continue'] : ['fail', 'continue']);
+
+export async function deptOf(employeeId) {
+  return one(`SELECT d.id, d.name, d.sup1, d.sup2 FROM employees e LEFT JOIN departments d ON d.name = e.department WHERE e.id=$1`, [employeeId]);
+}
+
+/** The step after `step`, skipping steps nobody is assigned to. */
+export function nextStep(step, dept) {
+  for (let i = FLOW.indexOf(step) + 1; i < FLOW.length; i++) {
+    const s = FLOW[i];
+    if ((s === 'sup1' || s === 'ack1') && !dept?.sup1?.length) continue;
+    if ((s === 'sup2' || s === 'ack2') && !dept?.sup2?.length) continue;
+    return s;
+  }
+  return 'done';
+}
+
+/** May this back-office user act on this step? HR/COO/CEO/admin may always act (to step in for someone away). */
+export function canAct(me, flow, dept) {
+  if (!me) return false;
+  if (isManager(me.role)) return true;
+  if (flow === 'sup1') return (dept?.sup1 || []).includes(me.id);
+  if (flow === 'sup2') return (dept?.sup2 || []).includes(me.id);
+  return false;
+}
+
+export function cleanRatings(v) {
+  if (!Array.isArray(v) || v.length !== CRITERIA.length) return null;
+  const r = v.map((x) => Number(x));
+  return r.every((x) => Number.isInteger(x) && x >= 1 && x <= 5) ? r : null;
+}
+export function cleanSign(v) {
+  const s = String(v || '');
+  return /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(s) && s.length > 300 && s.length < 250000 ? s : null;
+}
+const text = (v, n = 1500) => String(v || '').trim().slice(0, n);
+
+/** Start (or keep) the evaluation for this round once the employee has handed in the exam. */
+export async function startFlow(employeeId, stage) {
+  await q(
+    `INSERT INTO evaluations (employee_id, stage, flow, flow_at, updated_at) VALUES ($1, $2, 'self', now(), now())
+     ON CONFLICT (employee_id, stage) DO UPDATE SET flow = COALESCE(evaluations.flow, 'self'),
+       flow_at = CASE WHEN evaluations.flow IS NULL THEN now() ELSE evaluations.flow_at END`,
+    [employeeId, stage]
+  );
+}
+
+export async function loadEval(employeeId, stage) {
+  return one('SELECT * FROM evaluations WHERE employee_id=$1 AND stage=$2', [employeeId, stage]);
+}
+
+/**
+ * Complete `step` and move on. `who` = { name, id? }. Only succeeds while the evaluation is still at that step,
+ * so two people pressing at once cannot both sign. Returns { ok, next } or { error }.
+ */
+export async function completeStep({ employeeId, stage, step, who, input }) {
+  const dept = await deptOf(employeeId);
+  const sign = cleanSign(input.sign);
+  if (!sign) return { error: 'กรุณาเซ็นชื่อในช่องลายเซ็นก่อนส่ง' };
+  const signed = JSON.stringify({ img: sign, at: new Date().toISOString(), name: who.name || '', by: who.id ?? null });
+  const key = SIGN_KEY[step];
+  const next = nextStep(step, dept);
+  const sets = ['signs = signs || jsonb_build_object($4::text, $5::jsonb)', 'flow = $6', 'flow_at = now()', 'updated_at = now()', 'updated_by = $7'];
+  const args = [employeeId, stage, step, key, signed, next, who.name || null];
+  const add = (sql, v) => { args.push(v); sets.push(sql.replaceAll('$X', `$${args.length}`)); };
+
+  if (step === 'self' || step === 'sup1' || step === 'sup2') {
+    const ratings = cleanRatings(input.ratings);
+    if (!ratings) return { error: 'ให้คะแนนให้ครบทั้ง 10 ข้อ' };
+    const who2 = { self: 'employee', sup1: 'supervisor', sup2: 'top' }[step];
+    add(`scores = scores || jsonb_build_object('${who2}', $X::jsonb)`, JSON.stringify(ratings));
+    add(`comments = COALESCE(comments, '{}'::jsonb) || jsonb_build_object('${who2}', $X::text)`, text(input.comment));
+    if (step !== 'self') {
+      const result = resultChoices(stage).includes(input.result) ? input.result : null;
+      if (!result) return { error: 'เลือกผลการประเมินก่อนส่ง' };
+      add(`results = results || jsonb_build_object('${who2}', $X::text)`, result);
+      // the printed form shows the หัวหน้าชั้นสูงสุด's scores; the ชั้นต้น's until then
+      if (step === 'sup2' || !(await one(`SELECT 1 FROM evaluations WHERE employee_id=$1 AND stage=$2 AND scores ? 'top'`, [employeeId, stage]))) {
+        add('ratings = $X::jsonb', JSON.stringify(ratings));
+        add('result = $X', result);
+      }
+    }
+  }
+  if (step === 'hr') {
+    for (const [k] of ATTEND) {
+      const v = input[k] === '' || input[k] === null || input[k] === undefined ? null : Number(input[k]);
+      if (v !== null && (!Number.isFinite(v) || v < 0 || v > 365)) return { error: 'จำนวนวันขาด/ลาไม่ถูกต้อง' };
+      add(`${k} = $X`, k === 'warnings' && v !== null ? Math.round(v) : v);
+    }
+    add(`comments = COALESCE(comments, '{}'::jsonb) || jsonb_build_object('admin', $X::text)`, text(input.comment));
+  }
+
+  const r = await one(`UPDATE evaluations SET ${sets.join(', ')} WHERE employee_id=$1 AND stage=$2 AND flow=$3 RETURNING flow`, args);
+  if (!r) return { error: 'ขั้นตอนนี้มีคนทำไปแล้ว กรุณาเปิดหน้านี้ใหม่' };
+  if (next === 'ack1' || next === 'ack2') await askEmployeeToSign(employeeId, stage, next).catch(() => {});
+  return { ok: true, next };
+}
+
+/** HR/COO/CEO moves a stuck evaluation on (someone is away); recorded as skipped, nothing is signed. */
+export async function skipStep({ employeeId, stage, step, who }) {
+  const dept = await deptOf(employeeId);
+  const next = nextStep(step, dept);
+  const r = await one(
+    `UPDATE evaluations SET flow=$4, flow_at=now(), updated_at=now(), updated_by=$5,
+            signs = signs || jsonb_build_object('skipped_' || $3::text, $6::jsonb)
+      WHERE employee_id=$1 AND stage=$2 AND flow=$3 RETURNING flow`,
+    [employeeId, stage, step, next, who.name || null, JSON.stringify({ at: new Date().toISOString(), name: who.name || '' })]
+  );
+  if (!r) return { error: 'ขั้นตอนนี้เปลี่ยนไปแล้ว กรุณาเปิดหน้านี้ใหม่' };
+  if (next === 'ack1' || next === 'ack2') await askEmployeeToSign(employeeId, stage, next).catch(() => {});
+  return { ok: true, next };
+}
+
+/** LINE to the employee: the supervisor has evaluated you, open the link and sign. One push per acknowledgement. */
+async function askEmployeeToSign(employeeId, stage, step) {
+  const { push, lineConfigured } = await import('./line');
+  if (!lineConfigured()) return;
+  const row = await one(
+    `SELECT e.line_user_id, e.full_name, a.token FROM employees e
+       LEFT JOIN LATERAL (SELECT token FROM assignments WHERE employee_id=e.id AND milestone_day=$2 ORDER BY id DESC LIMIT 1) a ON true
+      WHERE e.id=$1 AND e.active`, [employeeId, stage]);
+  if (!row?.line_user_id || !row.token) return;
+  const { card, para } = await import('./lineCards');
+  const { appUrl } = await import('./util');
+  const who = step === 'ack1' ? 'หัวหน้าชั้นต้น' : 'หัวหน้าชั้นสูงสุด';
+  const r = await push(row.line_user_id, card({
+    kicker: 'แบบประเมินทดลองงาน', title: `${who}ประเมินระยะ ${stage} วันแล้ว`,
+    body: [para('กรุณาเปิดดูความเห็นของหัวหน้า แล้วเซ็นรับทราบ')],
+    buttons: [{ label: 'ดูและเซ็นรับทราบ', uri: `${appUrl()}/exam/${row.token}` }],
+    altText: `${who}ประเมินแล้ว กรุณาเซ็นรับทราบ`,
+  }));
+  await q('INSERT INTO notification_log (employee_id, kind, ok, detail) VALUES ($1, $2, $3, $4)',
+    [employeeId, 'eval_ack', !!r.ok, `${stage} วัน · ${who}${r.ok ? '' : ' · ' + (r.error || '')}`]);
+}
+
+/**
+ * Evaluations waiting for this person. mine: only those assigned to them (and the HR step for HR/admin);
+ * otherwise managers see every evaluation still in progress.
+ */
+export async function waitingFor(me, { mine = true } = {}) {
+  if (!me) return [];
+  const manager = isManager(me.role);
+  const hrStep = me.role === 'hr' || me.role === 'admin' || me.owner;
+  return q(
+    `SELECT v.employee_id, v.stage, v.flow, v.flow_at, e.full_name, e.emp_code, e.department, e.nickname
+       FROM evaluations v JOIN employees e ON e.id=v.employee_id LEFT JOIN departments d ON d.name=e.department
+      WHERE e.active AND v.flow IS NOT NULL AND v.flow <> 'done' AND (
+        ($3 AND NOT $4)
+        OR (v.flow='sup1' AND $1::int = ANY(COALESCE(d.sup1, '{}')))
+        OR (v.flow='sup2' AND $1::int = ANY(COALESCE(d.sup2, '{}')))
+        OR (v.flow='hr' AND $2))
+      ORDER BY v.flow_at NULLS LAST, e.full_name`,
+    [me.id ?? -1, hrStep, manager, mine]
+  );
+}
+
+/** For the 17:00 summary: per back-office user, how many evaluations wait for their signature. */
+export async function evalCountsByUser() {
+  const rows = await q(
+    `SELECT u.id, count(*)::int n FROM evaluations v JOIN employees e ON e.id=v.employee_id
+       JOIN departments d ON d.name=e.department
+       JOIN admin_users u ON (v.flow='sup1' AND u.id = ANY(d.sup1)) OR (v.flow='sup2' AND u.id = ANY(d.sup2))
+      WHERE e.active AND u.active GROUP BY u.id`);
+  return Object.fromEntries(rows.map((r) => [r.id, r.n]));
+}
