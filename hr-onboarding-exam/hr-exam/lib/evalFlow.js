@@ -1,5 +1,5 @@
 // Probation evaluation passed from person to person, per department:
-//   self  พนักงานประเมินตนเอง (คะแนน + ความเห็น + ลายเซ็น)
+//   self  พนักงานเขียนความเห็นของตนเองและเซ็น (คะแนนข้อ 1–10 ให้โดยหัวหน้าเท่านั้น)
 //   sup1  หัวหน้าชั้นต้นประเมิน            → ack1 พนักงานเซ็นรับทราบ
 //   sup2  หัวหน้าชั้นสูงสุดประเมิน          → ack2 พนักงานเซ็นรับทราบ
 //   hr    HR ใส่วันขาด/ลา ความเห็นฝ่ายบริหาร และเซ็นปิดงาน → done
@@ -11,7 +11,7 @@ import { isManager } from './auth';
 
 export const FLOW = ['self', 'sup1', 'ack1', 'sup2', 'ack2', 'hr', 'done'];
 export const FLOW_LABEL = {
-  self: 'พนักงานประเมินตนเอง', sup1: 'หัวหน้าชั้นต้นประเมิน', ack1: 'พนักงานเซ็นรับทราบผลจากหัวหน้าชั้นต้น',
+  self: 'พนักงานเขียนความเห็นและเซ็น', sup1: 'หัวหน้าชั้นต้นประเมิน', ack1: 'พนักงานเซ็นรับทราบผลจากหัวหน้าชั้นต้น',
   sup2: 'หัวหน้าชั้นสูงสุดประเมิน', ack2: 'พนักงานเซ็นรับทราบผลจากหัวหน้าชั้นสูงสุด', hr: 'HR ตรวจและเซ็นปิดงาน', done: 'ประเมินครบแล้ว',
 };
 /** Who signs at each step, and where the signature goes on the form. */
@@ -83,13 +83,18 @@ export async function completeStep({ employeeId, stage, step, who, input }) {
   const args = [employeeId, stage, step, key, signed, next, who.name || null];
   const add = (sql, v) => { args.push(v); sets.push(sql.replaceAll('$X', `$${args.length}`)); };
 
-  if (step === 'self' || step === 'sup1' || step === 'sup2') {
+  if (step === 'self') {
+    // the employee writes their own comment and signs; only the supervisors score items 1–10
+    if (!text(input.comment)) return { error: 'กรุณาเขียนความเห็นก่อนส่ง' };
+    add(`comments = COALESCE(comments, '{}'::jsonb) || jsonb_build_object('employee', $X::text)`, text(input.comment));
+  }
+  if (step === 'sup1' || step === 'sup2') {
     const ratings = cleanRatings(input.ratings);
     if (!ratings) return { error: 'ให้คะแนนให้ครบทั้ง 10 ข้อ' };
-    const who2 = { self: 'employee', sup1: 'supervisor', sup2: 'top' }[step];
+    const who2 = { sup1: 'supervisor', sup2: 'top' }[step];
     add(`scores = scores || jsonb_build_object('${who2}', $X::jsonb)`, JSON.stringify(ratings));
     add(`comments = COALESCE(comments, '{}'::jsonb) || jsonb_build_object('${who2}', $X::text)`, text(input.comment));
-    if (step !== 'self') {
+    {
       const result = resultChoices(stage).includes(input.result) ? input.result : null;
       if (!result) return { error: 'เลือกผลการประเมินก่อนส่ง' };
       add(`results = results || jsonb_build_object('${who2}', $X::text)`, result);

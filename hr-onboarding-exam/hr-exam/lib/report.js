@@ -174,7 +174,7 @@ export async function warnHRBeforeReport() {
     lines.push('', '📝 แบบประเมินทดลองงาน');
     if (ev.hr) lines.push(`• รอ HR เซ็นปิดงาน ${ev.hr} คน`);
     if (ev.sup) lines.push(`• รอหัวหน้าประเมิน ${ev.sup} คน`);
-    if (ev.emp) lines.push(`• รอพนักงานประเมินตนเอง/เซ็นรับทราบ ${ev.emp} คน`);
+    if (ev.emp) lines.push(`• รอพนักงานเขียนความเห็น/เซ็นรับทราบ ${ev.emp} คน`);
     lines.push(`เปิดดู: ${appUrl()}/admin/review`);
   }
   lines.push('', `ตรวจได้ที่: ${appUrl()}/admin/grading`);

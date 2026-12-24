@@ -29,7 +29,7 @@ export default async function ReviewPage({ params }) {
   while (k !== 'done') { steps.push(k); k = nextStep(k, dept); }
   const sign = (x) => (x ? { img: x.img || null, name: x.name || '', at: x.at || null } : null);
   const parts = [
-    v?.scores?.employee && { who: 'พนักงานประเมินตนเอง', ratings: v.scores.employee, comment: v.comments?.employee, sign: sign(v.signs?.employee) },
+    (v?.signs?.employee || v?.comments?.employee) && { who: 'ความเห็นของพนักงาน', ratings: v.scores?.employee || null, comment: v.comments?.employee, sign: sign(v.signs?.employee) },
     v?.scores?.supervisor && { who: 'หัวหน้าชั้นต้น', ratings: v.scores.supervisor, result: v.results?.supervisor, comment: v.comments?.supervisor, sign: sign(v.signs?.supervisor), ack: sign(v.signs?.ack1) },
     v?.scores?.top && { who: 'หัวหน้าชั้นสูงสุด', ratings: v.scores.top, result: v.results?.top, comment: v.comments?.top, sign: sign(v.signs?.top), ack: sign(v.signs?.ack2) },
     v?.signs?.admin && { who: 'HR / ฝ่ายบริหารสำนักงาน', comment: v.comments?.admin, sign: sign(v.signs.admin) },

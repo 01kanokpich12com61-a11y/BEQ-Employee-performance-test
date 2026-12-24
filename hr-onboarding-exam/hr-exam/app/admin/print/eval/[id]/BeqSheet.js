@@ -89,8 +89,8 @@ function Foot({ form, page, pages, stacked }) {
 function Single({ emp, end, ev, form, stage = 7 }) {
   const cur = ev[stage] || { ratings: [], comments: {} };
   const pct = totalPercent(cur.ratings);
-  // everyone who scored this round (employee, หัวหน้าชั้นต้น, ชั้นสูงสุด): compared on an attached page
-  const sets = [['employee', 'พนักงานประเมินตนเอง'], ['supervisor', 'หัวหน้าชั้นต้น'], ['top', 'หัวหน้าชั้นสูงสุด']].filter(([k]) => Array.isArray(cur.scores?.[k]));
+  // หัวหน้าชั้นต้น and ชั้นสูงสุด both scored: compared on an attached page
+  const sets = [['supervisor', 'หัวหน้าชั้นต้น'], ['top', 'หัวหน้าชั้นสูงสุด']].filter(([k]) => Array.isArray(cur.scores?.[k]));
   const pages = sets.length >= 2 ? 2 : 1;
   return (
     <>

@@ -39,7 +39,7 @@ export async function POST(req, { params }) {
   const { token } = await params;
   const a = await find(token);
   if (!a || !EVAL_STAGES.includes(a.stage)) return bad('ไม่พบแบบประเมิน', 404);
-  if (!['submitted', 'graded'].includes(a.status)) return bad('ส่งแบบทดสอบก่อน แล้วจึงประเมินตนเอง');
+  if (!['submitted', 'graded'].includes(a.status)) return bad('ส่งแบบทดสอบก่อน แล้วจึงเขียนความเห็น');
   const b = await body(req);
   if (b.action === 'self') {
     await startFlow(a.employee_id, a.stage);

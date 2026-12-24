@@ -83,7 +83,7 @@ export default function ReviewClient({ emp, stage, flow, flowLabel, steps, parts
               </div>
               <ol className="ev-crit">
                 {CRITERIA.map((c, i) => (
-                  <li key={i}><span>{c}{parts.length > 0 && <small className="rv-prev"> {parts.filter((p) => p.ratings).map((p) => `${p.who.replace('พนักงานประเมินตนเอง', 'พนักงาน')} ${p.ratings[i]}`).join(' · ')}</small>}</span>
+                  <li key={i}><span>{c}{parts.length > 0 && <small className="rv-prev"> {parts.filter((p) => p.ratings).map((p) => `${p.who.replace('ความเห็นของพนักงาน', 'พนักงาน')} ${p.ratings[i]}`).join(' · ')}</small>}</span>
                     <div className="ev-rate" role="radiogroup" aria-label={c}>
                       {[5, 4, 3, 2, 1].map((n) => <button key={n} type="button" role="radio" aria-checked={ratings[i] === n} className={ratings[i] === n ? 'on' : ''} onClick={() => setRatings((r) => r.map((x, k) => (k === i ? n : x)))}>{n}</button>)}
                     </div>
