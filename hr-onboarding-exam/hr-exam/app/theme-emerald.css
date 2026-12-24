@@ -791,3 +791,19 @@ img.side-mark { width: 32px; height: 32px; border-radius: 50%; display: block; b
 .ef-rev { display: grid; gap: 8px; padding: 12px 0; border-top: 1px dashed #d8dfd9; }
 .ef-who { margin: 0; font-size: 14.5px; color: #1f3a2e; }
 .ef-final { padding: 10px 14px; background: #eaf5ee; border-radius: 10px; font-size: 15.5px; }
+/* import preview */
+.ib-sum { margin: 0 0 10px; font-size: 14px; }
+.ib-badn { color: #b42318; }
+.ib-wrap { overflow: auto; max-height: 55vh; border: 1px solid #e3e8e4; border-radius: 12px; }
+.ib-t th { position: sticky; top: 0; background: #f6f9f7; z-index: 1; }
+.ib-t td { padding: 4px 6px; vertical-align: middle; }
+.ib-t input { width: 100%; min-width: 110px; padding: 6px 8px; border: 1px solid transparent; border-radius: 8px; background: transparent; font: inherit; }
+.ib-t input:hover { border-color: #dfe6e1; }
+.ib-t input:focus { border-color: #2e7d4f; background: #fff; outline: none; }
+.ib-t tr.ib-bad td { background: #fff5f5; }
+.ib-st { white-space: nowrap; font-size: 13px; }
+.ib-err { color: #b42318; white-space: normal; display: inline-block; min-width: 140px; }
+.ib-new { color: #1d6b3d; }
+.ib-up { color: #8a6a12; }
+.ib-del { border: 0; background: none; color: #9aa59f; cursor: pointer; font-size: 15px; padding: 4px 8px; border-radius: 6px; }
+.ib-del:hover { color: #b42318; background: #fdeaea; }

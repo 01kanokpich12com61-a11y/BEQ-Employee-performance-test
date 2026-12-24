@@ -20,7 +20,7 @@ export async function api(url, method = 'POST', data) {
 export function Modal({ title, onClose, children, wide }) {
   return (
     <div className="modal-bg" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal" style={wide ? { maxWidth: 860 } : undefined} role="dialog" aria-label={title}>
+      <div className="modal" style={wide ? { maxWidth: typeof wide === 'number' ? wide : 860 } : undefined} role="dialog" aria-label={title}>
         <h2>{title}</h2>
         {children}
       </div>
@@ -92,43 +92,114 @@ export async function downloadTemplate(filename, rows) {
   XLSX.writeFile(wb, filename);
 }
 
-/** Upload button: parse a spreadsheet client-side, POST rows to `url`, show the result. */
+/** Excel date serials (e.g. 46000) in date columns shown as วว/ดด/ปปปป (ค.ศ.), which the import also accepts. */
+function tidyRows(rows) {
+  return rows.map((r) => {
+    const o = {};
+    for (const [k, v] of Object.entries(r)) {
+      if (/วัน|date/i.test(k) && typeof v === 'number' && v > 20000 && v < 80000) {
+        const d = new Date(Date.UTC(1899, 11, 30) + Math.round(v) * 86400000);
+        o[k] = `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`;
+      } else o[k] = v === null || v === undefined ? '' : String(v);
+    }
+    return o;
+  });
+}
+
+/**
+ * Upload button: read a spreadsheet in the browser, show every row in an editable table with the
+ * problems found (nothing is saved yet), then save once the user presses นำเข้า.
+ */
 export function ImportBox({ url, extra = {}, templateName, templateRows, help }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+  const [rows, setRows] = useState(null);
+  const [cols, setCols] = useState([]);
+  const [checks, setChecks] = useState([]);
+  const [file, setFile] = useState('');
   const [result, setResult] = useState(null);
   const [err, setErr] = useState('');
+
+  async function check(list) {
+    try { const r = await api(url, 'POST', { ...extra, rows: list, dryRun: true }); setChecks(r.checks || []); } catch (x) { setErr(x.message); }
+  }
+  async function pick(f) {
+    setBusy(true); setErr(''); setResult(null);
+    try {
+      const raw = await readSheet(f);
+      const list = tidyRows(raw).filter((r) => Object.values(r).some((v) => String(v).trim() !== ''));
+      if (!list.length) throw new Error('ไม่พบข้อมูลในไฟล์');
+      const keys = [];
+      for (const r of list) for (const k of Object.keys(r)) if (!keys.includes(k) && !/^__EMPTY/.test(k)) keys.push(k);
+      setCols(keys); setRows(list); setFile(f.name); setChecks([]);
+      await check(list);
+    } catch (x) { setErr(x.message); }
+    setBusy(false);
+  }
+  const edit = (i, k, v) => setRows((rs) => rs.map((r, n) => (n === i ? { ...r, [k]: v } : r)));
+  const drop = (i) => { const list = rows.filter((_, n) => n !== i); setRows(list); setChecks(checks.filter((_, n) => n !== i)); };
+  const bad = checks.filter((c) => c && c.error).length;
+  const good = rows ? rows.length - bad : 0;
+
+  async function save() {
+    setBusy(true); setErr('');
+    try {
+      const r = await api(url, 'POST', { ...extra, rows });
+      setResult(r); setRows(null); setChecks([]);
+      router.refresh();
+    } catch (x) { setErr(x.message); }
+    setBusy(false);
+  }
+
   return (
     <div>
-      {help && <div className="alert info small">{help}</div>}
-      <div className="row" style={{ marginBottom: 10 }}>
-        <label className="btn">
-          {busy ? 'กำลังนำเข้า…' : 'เลือกไฟล์ Excel / CSV'}
-          <input
-            type="file"
-            accept=".xlsx,.xls,.csv"
-            hidden
-            disabled={busy}
-            onChange={async (e) => {
-              const f = e.target.files?.[0];
-              e.target.value = '';
-              if (!f) return;
-              setBusy(true); setErr(''); setResult(null);
-              try {
-                const rows = await readSheet(f);
-                if (!rows.length) throw new Error('ไม่พบข้อมูลในไฟล์');
-                const r = await api(url, 'POST', { ...extra, rows });
-                setResult(r);
-                router.refresh();
-              } catch (x) { setErr(x.message); }
-              finally { setBusy(false); }
-            }}
-          />
-        </label>
-        {templateRows && (
-          <button className="btn ghost" onClick={() => downloadTemplate(templateName, templateRows)}>ดาวน์โหลดไฟล์ตัวอย่าง</button>
-        )}
-      </div>
+      {help && !rows && <div className="alert info small">{help}</div>}
+      {!rows && (
+        <div className="row" style={{ marginBottom: 10 }}>
+          <label className="btn">
+            {busy ? 'กำลังอ่านไฟล์…' : 'เลือกไฟล์ Excel / CSV'}
+            <input type="file" accept=".xlsx,.xls,.csv" hidden disabled={busy}
+              onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) pick(f); }} />
+          </label>
+          {templateRows && (
+            <button className="btn ghost" onClick={() => downloadTemplate(templateName, templateRows)}>ดาวน์โหลดไฟล์ตัวอย่าง</button>
+          )}
+        </div>
+      )}
+
+      {rows && (
+        <div className="ib">
+          <p className="ib-sum">
+            📄 {file} · <b>{rows.length}</b> แถว · ยังไม่ได้บันทึก ตรวจและแก้ในตารางได้ แล้วกด <b>นำเข้า</b>
+            {bad > 0 && <span className="ib-badn"> · มีปัญหา {bad} แถว (จะถูกข้าม ถ้าไม่แก้)</span>}
+          </p>
+          <div className="ib-wrap">
+            <table className="t ib-t">
+              <thead><tr><th>แถว</th><th>สถานะ</th>{cols.map((k) => <th key={k}>{k}</th>)}<th /></tr></thead>
+              <tbody>
+                {rows.map((r, i) => {
+                  const c = checks[i];
+                  return (
+                    <tr key={i} className={c?.error ? 'ib-bad' : ''}>
+                      <td className="muted">{i + 2}</td>
+                      <td className="ib-st">{!c ? '…' : c.error ? <span className="ib-err">✕ {c.error}</span> : c.status === 'update' ? <span className="ib-up">อัปเดตของเดิม</span> : <span className="ib-new">เพิ่มใหม่</span>}</td>
+                      {cols.map((k) => (
+                        <td key={k}><input value={r[k] ?? ''} onChange={(e) => edit(i, k, e.target.value)} onBlur={() => check(rows)} aria-label={`${k} แถว ${i + 2}`} /></td>
+                      ))}
+                      <td><button type="button" className="ib-del" title="ไม่นำเข้าแถวนี้" onClick={() => drop(i)}>✕</button></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <div className="row" style={{ marginTop: 12 }}>
+            <button className="btn" disabled={busy || !good} onClick={save}>{busy ? 'กำลังนำเข้า…' : `นำเข้า ${good} แถว`}</button>
+            <button className="btn ghost" disabled={busy} onClick={() => { setRows(null); setChecks([]); setErr(''); }}>เลือกไฟล์ใหม่</button>
+          </div>
+        </div>
+      )}
+
       {err && <div className="alert bad">{err}</div>}
       {result && (
         <div className={`alert ${result.errors?.length ? 'warn' : 'ok'}`}>

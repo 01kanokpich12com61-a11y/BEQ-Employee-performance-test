@@ -90,7 +90,7 @@ export default function EmployeesClient({ employees, exams, departments = [] }) 
       {edit && <EmployeeForm emp={edit} departments={departments} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); router.refresh(); }} />}
 
       {importing && (
-        <Modal title="นำเข้าพนักงานจาก Excel / CSV" onClose={() => setImporting(false)}>
+        <Modal title="นำเข้าพนักงานจาก Excel / CSV" onClose={() => setImporting(false)} wide={1180}>
           <ImportBox
             url="/api/admin/employees/import"
             templateName="แบบฟอร์มนำเข้าพนักงาน.xlsx"
