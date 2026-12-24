@@ -1,6 +1,6 @@
 // Probation evaluation passed from person to person, per department:
 //   self  พนักงานเขียนความเห็นของตนเองและเซ็น
-// Items 1–10 are scored by the หัวหน้าชั้นสูงสุด only (by the ชั้นต้น when the department has no ชั้นสูงสุด).
+// Items 1–10 are scored by both the หัวหน้าชั้นต้น and the หัวหน้าชั้นสูงสุด; the form prints the ชั้นสูงสุด's.
 //   sup1  หัวหน้าชั้นต้นประเมิน            → ack1 พนักงานเซ็นรับทราบ
 //   sup2  หัวหน้าชั้นสูงสุดประเมิน          → ack2 พนักงานเซ็นรับทราบ
 //   hr    HR ตรวจทานและเซ็น (วันขาด/ลา ความเห็นฝ่ายบริหาร ใส่หรือไม่ก็ได้)
@@ -51,7 +51,7 @@ export function canDecide(me) {
 }
 
 /** Does this step score items 1–10? */
-export const ratesAt = (step, dept) => step === 'sup2' || (step === 'sup1' && !dept?.sup2?.length);
+export const ratesAt = (step) => step === 'sup1' || step === 'sup2';
 
 export function cleanRatings(v) {
   if (!Array.isArray(v) || v.length !== CRITERIA.length) return null;
