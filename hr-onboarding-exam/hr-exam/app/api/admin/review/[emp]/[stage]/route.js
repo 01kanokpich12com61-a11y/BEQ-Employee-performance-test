@@ -1,7 +1,7 @@
 import { ok, bad, body } from '@/lib/http';
 import { getAdmin, isManager } from '@/lib/auth';
 import { EVAL_STAGES } from '@/lib/evaluation';
-import { loadEval, deptOf, canAct, completeStep, skipStep } from '@/lib/evalFlow';
+import { loadEval, deptOf, canAct, canDecide, completeStep, skipStep } from '@/lib/evalFlow';
 
 // หัวหน้าชั้นต้น / ชั้นสูงสุด / HR complete their step of an employee's evaluation; HR, COO and CEO may skip a stuck step.
 export async function POST(req, { params }) {
@@ -22,7 +22,7 @@ export async function POST(req, { params }) {
   }
   if (b.action === 'submit') {
     const dept = await deptOf(employeeId);
-    if (v.flow === 'hr' ? !isManager(me.role) : !['sup1', 'sup2'].includes(v.flow) || !canAct(me, v.flow, dept)) {
+    if (v.flow === 'coo' ? !canDecide(me) : v.flow === 'hr' ? !isManager(me.role) : !['sup1', 'sup2'].includes(v.flow) || !canAct(me, v.flow, dept)) {
       return bad('ขั้นตอนนี้ไม่ได้มอบหมายให้คุณ', 403);
     }
     const r = await completeStep({ employeeId, stage: st, step: v.flow, who, input: b });

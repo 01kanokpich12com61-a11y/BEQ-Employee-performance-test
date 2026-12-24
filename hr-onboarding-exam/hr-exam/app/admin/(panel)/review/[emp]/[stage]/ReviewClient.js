@@ -10,10 +10,10 @@ const RESULTS = { pass: 'ผ่าน', continue: 'ทดลองงานต�
 const choices = (stage) => (stage >= 60 ? ['pass', 'fail', 'continue'] : ['fail', 'continue']);
 const when = (iso) => (iso ? new Date(iso).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', dateStyle: 'medium', timeStyle: 'short' }) : '');
 
-export default function ReviewClient({ emp, stage, flow, flowLabel, steps, parts, mayAct, canSkip, manager, exam, attend, adminComment }) {
+export default function ReviewClient({ emp, stage, flow, flowLabel, steps, parts, mayAct, canSkip, manager, exam, attend, adminComment, suggested }) {
   const router = useRouter();
   const [ratings, setRatings] = useState(CRITERIA.map(() => null));
-  const [result, setResult] = useState(null);
+  const [result, setResult] = useState(flow === 'coo' ? suggested : null);
   const [comment, setComment] = useState(flow === 'hr' ? adminComment : '');
   const [att, setAtt] = useState(attend);
   const [sign, setSign] = useState('');
@@ -21,7 +21,7 @@ export default function ReviewClient({ emp, stage, flow, flowLabel, steps, parts
   const [msg, setMsg] = useState(null);
   const supStep = flow === 'sup1' || flow === 'sup2';
   const pct = totalPercent(ratings);
-  const ready = sign && (flow === 'hr' || (ratings.every(Boolean) && result));
+  const ready = sign && (flow === 'hr' || (flow === 'coo' ? !!result : ratings.every(Boolean) && result));
 
   async function go(action) {
     if (action === 'skip' && !confirm(`ข้ามขั้น "${flowLabel}" ไปขั้นถัดไป? (ขั้นนี้จะไม่มีลายเซ็น)`)) return;
@@ -74,7 +74,16 @@ export default function ReviewClient({ emp, stage, flow, flowLabel, steps, parts
 
       {mayAct && (
         <div className="card">
-          <h2>{supStep ? `ส่วนของ${flow === 'sup1' ? 'หัวหน้าชั้นต้น' : 'หัวหน้าชั้นสูงสุด'}` : 'ส่วนของ HR / ฝ่ายบริหารสำนักงาน'}</h2>
+          <h2>{supStep ? `ส่วนของ${flow === 'sup1' ? 'หัวหน้าชั้นต้น' : 'หัวหน้าชั้นสูงสุด'}` : flow === 'coo' ? 'ผลการพิจารณาของ COO' : 'HR ตรวจทาน'}</h2>
+          {flow === 'hr' && <p className="small muted" style={{ marginTop: -6 }}>ตรวจทานส่วนของทุกคนด้านบน แล้วเซ็นเพื่อส่งให้ COO พิจารณา · วันขาด/ลาและความเห็นใส่หรือไม่ก็ได้</p>}
+          {flow === 'coo' && (
+            <>
+              <p className="small muted" style={{ marginTop: -6 }}>เลือกผลการประเมินระยะ {stage} วัน แล้วเซ็นเพื่อจบการประเมิน{suggested ? ` (หัวหน้าเสนอ: ${RESULTS[suggested]})` : ''}</p>
+              <div className="row" style={{ gap: 16 }}>
+                {choices(stage).map((r) => <label key={r} className="row" style={{ fontSize: 15 }}><input type="radio" name="coo-result" checked={result === r} onChange={() => setResult(r)} /> <b>{RESULTS[r]}</b></label>)}
+              </div>
+            </>
+          )}
           {supStep && (
             <>
               <div className="row" style={{ justifyContent: 'space-between' }}>
@@ -104,12 +113,12 @@ export default function ReviewClient({ emp, stage, flow, flowLabel, steps, parts
               ))}
             </div>
           )}
-          <label className="f" style={{ marginTop: 12 }}><span>{supStep ? `ความเห็นสำหรับผู้บังคับบัญชา${flow === 'sup1' ? 'ชั้นต้น' : 'สูงสุด'}` : 'ความเห็นสำหรับฝ่ายบริหารสำนักงาน'}</span>
+          <label className="f" style={{ marginTop: 12 }}><span>{supStep ? `ความเห็นสำหรับผู้บังคับบัญชา${flow === 'sup1' ? 'ชั้นต้น' : 'สูงสุด'}` : flow === 'coo' ? 'หมายเหตุ (ไม่ใส่ก็ได้)' : 'ความเห็นสำหรับฝ่ายบริหารสำนักงาน (ไม่ใส่ก็ได้)'}</span>
             <textarea rows={4} maxLength={1500} value={comment} onChange={(e) => setComment(e.target.value)} /></label>
           <div style={{ maxWidth: 520, marginTop: 12 }}><SignaturePad onChange={setSign} label="ลายเซ็นของคุณ" /></div>
           <div className="row" style={{ marginTop: 14 }}>
             <button className="btn" disabled={busy || !ready} onClick={() => go('submit')}>
-              {busy ? 'กำลังส่ง…' : !sign ? 'เซ็นชื่อก่อนส่ง' : supStep && !ratings.every(Boolean) ? `ให้คะแนนอีก ${ratings.filter((x) => !x).length} ข้อ` : supStep && !result ? 'เลือกผลการประเมิน' : flow === 'hr' ? 'เซ็นปิดงาน' : 'ส่งผลประเมิน'}
+              {busy ? 'กำลังส่ง…' : !sign ? 'เซ็นชื่อก่อนส่ง' : supStep && !ratings.every(Boolean) ? `ให้คะแนนอีก ${ratings.filter((x) => !x).length} ข้อ` : (supStep || flow === 'coo') && !result ? 'เลือกผลการประเมิน' : flow === 'hr' ? 'เซ็นและส่งให้ COO' : flow === 'coo' ? 'ยืนยันผลและเซ็นจบ' : 'ส่งผลประเมิน'}
             </button>
             {canSkip && <button className="btn ghost" disabled={busy} onClick={() => go('skip')}>ข้ามขั้นนี้</button>}
           </div>

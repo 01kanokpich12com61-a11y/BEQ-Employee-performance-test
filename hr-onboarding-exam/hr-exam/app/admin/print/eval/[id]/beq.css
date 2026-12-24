@@ -72,3 +72,8 @@
 .bq-cmp .bq-sc .bq-sigimg { bottom: 16pt; }
 .bq-cmpname { font-size: 6.4pt; text-align: center; line-height: 1.2; padding-top: 26pt; }
 .bq-cmpnote { position: absolute; left: 21pt; right: 21pt; margin: 0; font-size: 7pt; }
+.bq-dec td { vertical-align: top; padding: 6pt 8pt !important; }
+.bq-dec th { font-size: 7.6pt; }
+.bq-decname { text-align: center; font-size: 7pt; margin-top: 2pt; }
+.bq-decnote { font-size: 7.2pt; margin-bottom: 6pt; }
+.bq-dec .bq-sign { margin-top: 26pt; }

@@ -2,20 +2,21 @@
 //   self  พนักงานเขียนความเห็นของตนเองและเซ็น (คะแนนข้อ 1–10 ให้โดยหัวหน้าเท่านั้น)
 //   sup1  หัวหน้าชั้นต้นประเมิน            → ack1 พนักงานเซ็นรับทราบ
 //   sup2  หัวหน้าชั้นสูงสุดประเมิน          → ack2 พนักงานเซ็นรับทราบ
-//   hr    HR ใส่วันขาด/ลา ความเห็นฝ่ายบริหาร และเซ็นปิดงาน → done
+//   hr    HR ตรวจทานและเซ็น (วันขาด/ลา ความเห็นฝ่ายบริหาร ใส่หรือไม่ก็ได้)
+//   coo   COO เลือกผลการประเมิน (ผ่าน / ไม่ผ่าน / ทดลองงานต่อ) และเซ็นจบ → done; HR เก็บเอกสาร
 // A step with nobody assigned in the department (no หัวหน้าชั้นต้น, say) is skipped with its acknowledgement.
 // The printed form uses the หัวหน้าชั้นสูงสุด's scores and result (or the ชั้นต้น's while there is none).
 import { q, one } from './db';
 import { CRITERIA, ATTEND } from './evaluation';
 import { isManager } from './auth';
 
-export const FLOW = ['self', 'sup1', 'ack1', 'sup2', 'ack2', 'hr', 'done'];
+export const FLOW = ['self', 'sup1', 'ack1', 'sup2', 'ack2', 'hr', 'coo', 'done'];
 export const FLOW_LABEL = {
   self: 'พนักงานเขียนความเห็นและเซ็น', sup1: 'หัวหน้าชั้นต้นประเมิน', ack1: 'พนักงานเซ็นรับทราบผลจากหัวหน้าชั้นต้น',
-  sup2: 'หัวหน้าชั้นสูงสุดประเมิน', ack2: 'พนักงานเซ็นรับทราบผลจากหัวหน้าชั้นสูงสุด', hr: 'HR ตรวจและเซ็นปิดงาน', done: 'ประเมินครบแล้ว',
+  sup2: 'หัวหน้าชั้นสูงสุดประเมิน', ack2: 'พนักงานเซ็นรับทราบผลจากหัวหน้าชั้นสูงสุด', hr: 'HR ตรวจทานและเซ็น', coo: 'COO พิจารณาผลและเซ็น', done: 'ประเมินครบแล้ว',
 };
 /** Who signs at each step, and where the signature goes on the form. */
-export const SIGN_KEY = { self: 'employee', sup1: 'supervisor', ack1: 'ack1', sup2: 'top', ack2: 'ack2', hr: 'admin' };
+export const SIGN_KEY = { self: 'employee', sup1: 'supervisor', ack1: 'ack1', sup2: 'top', ack2: 'ack2', hr: 'admin', coo: 'coo' };
 export const RESULTS = { pass: 'ผ่าน', continue: 'ทดลองงานต่อ', fail: 'ไม่ผ่าน' };
 export const resultChoices = (stage) => (Number(stage) >= 60 ? ['pass', 'fail', 'continue'] : ['fail', 'continue']);
 
@@ -41,6 +42,11 @@ export function canAct(me, flow, dept) {
   if (flow === 'sup1') return (dept?.sup1 || []).includes(me.id);
   if (flow === 'sup2') return (dept?.sup2 || []).includes(me.id);
   return false;
+}
+
+/** The final decision is the COO's (the owner account may also act if there is no COO yet). */
+export function canDecide(me) {
+  return !!me && (me.role === 'coo' || !!me.owner);
 }
 
 export function cleanRatings(v) {
@@ -104,6 +110,13 @@ export async function completeStep({ employeeId, stage, step, who, input }) {
         add('result = $X', result);
       }
     }
+  }
+  if (step === 'coo') {
+    const result = resultChoices(stage).includes(input.result) ? input.result : null;
+    if (!result) return { error: 'เลือกผลการประเมินก่อนเซ็น' };
+    add(`results = results || jsonb_build_object('coo', $X::text)`, result);
+    add('result = $X', result);
+    add(`comments = COALESCE(comments, '{}'::jsonb) || jsonb_build_object('coo', $X::text)`, text(input.comment, 600));
   }
   if (step === 'hr') {
     for (const [k] of ATTEND) {
@@ -172,9 +185,10 @@ export async function waitingFor(me, { mine = true } = {}) {
         ($3 AND NOT $4)
         OR (v.flow='sup1' AND $1::int = ANY(COALESCE(d.sup1, '{}')))
         OR (v.flow='sup2' AND $1::int = ANY(COALESCE(d.sup2, '{}')))
-        OR (v.flow='hr' AND $2))
+        OR (v.flow='hr' AND $2)
+        OR (v.flow='coo' AND $5))
       ORDER BY v.flow_at NULLS LAST, e.full_name`,
-    [me.id ?? -1, hrStep, manager, mine]
+    [me.id ?? -1, hrStep, manager, mine, me.role === 'coo' || !!me.owner]
   );
 }
 
@@ -182,8 +196,8 @@ export async function waitingFor(me, { mine = true } = {}) {
 export async function evalCountsByUser() {
   const rows = await q(
     `SELECT u.id, count(*)::int n FROM evaluations v JOIN employees e ON e.id=v.employee_id
-       JOIN departments d ON d.name=e.department
-       JOIN admin_users u ON (v.flow='sup1' AND u.id = ANY(d.sup1)) OR (v.flow='sup2' AND u.id = ANY(d.sup2))
+       LEFT JOIN departments d ON d.name=e.department
+       JOIN admin_users u ON (v.flow='sup1' AND u.id = ANY(d.sup1)) OR (v.flow='sup2' AND u.id = ANY(d.sup2)) OR (v.flow='coo' AND u.role='coo')
       WHERE e.active AND u.active GROUP BY u.id`);
   return Object.fromEntries(rows.map((r) => [r.id, r.n]));
 }
