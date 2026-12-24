@@ -147,7 +147,7 @@ function Single({ emp, end, ev, form, stage = 7 }) {
             <td key={k}><div className="bq-ch">{label}</div><Dots text={cur.comments?.[k]} rows={5} lh={17.5} /><Sign sig={cur.signs?.[ROLE_SIGN[k]]} /></td>
           ))}
         </tr>
-          <tr style={{ height: '25pt' }}><td colSpan={4}><div className="bq-ack"><b><u>สำหรับพนักงาน</u></b><span>ลงชื่อรับทราบ</span><span style={{ flex: 3 }}>ลงชื่อ<i><SigImg sig={cur.signs?.ack2 || cur.signs?.ack1} h={16} /></i></span><span style={{ flex: 1.3 }}>วันที่<i>{sigDate((cur.signs?.ack2 || cur.signs?.ack1)?.at)}</i></span></div></td></tr>
+          <tr style={{ height: '25pt' }}><td colSpan={4}><div className="bq-ack"><b><u>สำหรับพนักงาน</u></b><span>ลงชื่อรับทราบ</span><span style={{ flex: 3 }}>ลงชื่อ<i><SigImg sig={cur.signs?.ack || cur.signs?.ack2 || cur.signs?.ack1} h={16} /></i></span><span style={{ flex: 1.3 }}>วันที่<i>{sigDate((cur.signs?.ack || cur.signs?.ack2 || cur.signs?.ack1)?.at)}</i></span></div></td></tr>
         </tbody>
       </table>
       <Foot form={form} page={1} pages={pages} stacked />
@@ -299,7 +299,7 @@ function Later({ emp, end, ev, dates, form, stages = LATER }) {
                 ))}
               </tr>
             ))}
-            <tr style={{ height: '66pt' }}>{stages.map((s) => <td key={s}><div className="bq-ch">สำหรับพนักงาน ลงนามรับทราบ</div><Sign sig={ev[s]?.signs?.ack2 || ev[s]?.signs?.ack1} h={12} /></td>)}</tr>
+            <tr style={{ height: '66pt' }}>{stages.map((s) => <td key={s}><div className="bq-ch">สำหรับพนักงาน ลงนามรับทราบ</div><Sign sig={ev[s]?.signs?.ack || ev[s]?.signs?.ack2 || ev[s]?.signs?.ack1} h={12} /></td>)}</tr>
           </tbody>
         </table>
         <Foot form={form} page={2} pages={3} />

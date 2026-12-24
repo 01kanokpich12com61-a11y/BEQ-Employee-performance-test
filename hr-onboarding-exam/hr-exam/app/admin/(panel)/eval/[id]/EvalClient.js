@@ -6,7 +6,7 @@ import { api } from '@/components/ui';
 import { thDate, fmtScore } from '@/lib/util';
 import { EVAL_STAGES, CRITERIA, COMMENT_ROLES, ATTEND, totalPercent } from '@/lib/evaluation';
 
-const FLOW_TH = { self: 'รอพนักงานเขียนความเห็นและเซ็น', sup1: 'รอหัวหน้าชั้นต้นประเมิน', ack1: 'รอพนักงานเซ็นรับทราบ (ชั้นต้น)', sup2: 'รอหัวหน้าชั้นสูงสุดประเมิน', ack2: 'รอพนักงานเซ็นรับทราบ (ชั้นสูงสุด)', hr: 'รอ HR ตรวจทานและเซ็น', coo: 'รอ COO พิจารณาผลและเซ็น', done: 'ประเมินครบทุกขั้นแล้ว' };
+const FLOW_TH = { self: 'รอพนักงานเขียนความเห็นและเซ็น', sup1: 'รอหัวหน้าชั้นต้นประเมิน', ack1: 'รอพนักงานเซ็นรับทราบ (ชั้นต้น)', sup2: 'รอหัวหน้าชั้นสูงสุดประเมิน', ack2: 'รอพนักงานเซ็นรับทราบ (ชั้นสูงสุด)', hr: 'รอ HR ตรวจทานและเซ็น', coo: 'รอ COO พิจารณาผลและเซ็น', ack: 'รอพนักงานเซ็นรับทราบผล', done: 'ประเมินครบทุกขั้นแล้ว' };
 
 const blank = (stage) => ({ stage, absent: '', personal: '', sick: '', other: '', warnings: '', ratings: CRITERIA.map(() => null), result: null, comments: {} });
 const fromSaved = (stage, e) => e ? {

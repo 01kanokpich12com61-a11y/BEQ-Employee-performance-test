@@ -119,7 +119,7 @@ export default function ReviewClient({ emp, stage, flow, flowLabel, steps, parts
           <div style={{ maxWidth: 520, marginTop: 12 }}><SignaturePad onChange={setSign} label="ลายเซ็นของคุณ" /></div>
           <div className="row" style={{ marginTop: 14 }}>
             <button className="btn" disabled={busy || !ready} onClick={() => go('submit')}>
-              {busy ? 'กำลังส่ง…' : !sign ? 'เซ็นชื่อก่อนส่ง' : supStep && rates && !ratings.every(Boolean) ? `ให้คะแนนอีก ${ratings.filter((x) => !x).length} ข้อ` : ((supStep && rates) || flow === 'coo') && !result ? 'เลือกผลการประเมิน' : supStep && !rates && !comment.trim() ? 'เขียนความเห็นก่อนส่ง' : flow === 'hr' ? 'เซ็นและส่งให้ COO' : flow === 'coo' ? 'ยืนยันผลและเซ็นจบ' : 'ส่งผลประเมิน'}
+              {busy ? 'กำลังส่ง…' : !sign ? 'เซ็นชื่อก่อนส่ง' : supStep && rates && !ratings.every(Boolean) ? `ให้คะแนนอีก ${ratings.filter((x) => !x).length} ข้อ` : ((supStep && rates) || flow === 'coo') && !result ? 'เลือกผลการประเมิน' : supStep && !rates && !comment.trim() ? 'เขียนความเห็นก่อนส่ง' : flow === 'hr' ? 'เซ็นและส่งให้ COO' : flow === 'coo' ? 'ยืนยันผลและเซ็น (ส่งให้พนักงานเซ็นรับทราบ)' : 'ส่งผลประเมิน'}
             </button>
             {canSkip && <button className="btn ghost" disabled={busy} onClick={() => go('skip')}>ข้ามขั้นนี้</button>}
           </div>

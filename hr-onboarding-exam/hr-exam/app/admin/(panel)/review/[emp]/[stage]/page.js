@@ -34,6 +34,7 @@ export default async function ReviewPage({ params }) {
     v?.scores?.top && { who: 'หัวหน้าชั้นสูงสุด', ratings: v.scores.top, result: v.results?.top, comment: v.comments?.top, sign: sign(v.signs?.top), ack: sign(v.signs?.ack2) },
     v?.signs?.admin && { who: 'HR / ฝ่ายบริหารสำนักงาน (ตรวจทาน)', comment: v.comments?.admin, sign: sign(v.signs.admin) },
     v?.signs?.coo && { who: 'COO (ผู้มีอำนาจอนุมัติ)', result: v.results?.coo, comment: v.comments?.coo, sign: sign(v.signs.coo) },
+    v?.signs?.ack && { who: 'พนักงานเซ็นรับทราบผล', sign: sign(v.signs.ack) },
   ].filter(Boolean);
   return (
     <ReviewClient

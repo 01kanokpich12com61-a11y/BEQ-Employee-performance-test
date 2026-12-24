@@ -8,7 +8,7 @@ const SCALE = { 5: 'ดีมาก', 4: 'ดี', 3: 'ปานกลาง', 2
 
 /**
  * After the exam: the employee's part of the probation evaluation, on the same link.
- * self → write your comment and sign (supervisors do the scoring); ack1/ack2 → read the supervisor's evaluation and sign; else the status.
+ * self → write your comment and sign; ack → once everyone has evaluated and the COO has decided, read it all and sign; else the status.
  */
 export default function EvalFlowBox({ token }) {
   const [st, setSt] = useState(null);
@@ -64,25 +64,44 @@ export default function EvalFlowBox({ token }) {
         </>
       )}
 
-      {(st.flow === 'ack1' || st.flow === 'ack2') && st.review && (
+      {['ack', 'ack1', 'ack2'].includes(st.flow) && (
         <>
-          <p className="ec-hint">{st.review.who}{st.review.by ? ` (${st.review.by})` : ''} ประเมินคุณแล้ว อ่านแล้วกรุณาเซ็นรับทราบ</p>
-          {st.review.ratings && (
-            <ol className="ef-crit ef-read">
-              {CRITERIA.map((c, i) => <li key={i}><span>{c}</span><span className="ef-score"><b>{st.review.ratings[i]}</b> <span className="ef-scale">{SCALE[st.review.ratings[i]]}</span></span></li>)}
-            </ol>
-          )}
-          {st.review.result && <p className="ef-res">ผลการประเมิน: <b>{RESULTS[st.review.result]}</b></p>}
-          {st.review.comment && <blockquote className="ef-quote">{st.review.comment}</blockquote>}
+          <p className="ec-hint">{st.flow === 'ack' ? 'หัวหน้าและผู้บริหารประเมินครบแล้ว อ่านผลแล้วกรุณาเซ็นรับทราบ' : 'หัวหน้าประเมินคุณแล้ว อ่านแล้วกรุณาเซ็นรับทราบ'}</p>
+          {st.final && <p className="ef-res ef-final">ผลการประเมินระยะ {st.stage} วัน: <b>{RESULTS[st.final]}</b></p>}
+          <Reviews list={st.reviews} />
           <SignaturePad onChange={setSign} label="ลายเซ็นพนักงาน (รับทราบ)" />
           {err && <p className="ec-err">{err}</p>}
           <button type="button" className="xbtn primary wide" disabled={busy || !sign} onClick={() => send('ack')}>{busy ? 'กำลังส่ง…' : sign ? 'เซ็นรับทราบ' : 'เซ็นชื่อก่อนส่ง'}</button>
         </>
       )}
 
-      {!['self', 'ack1', 'ack2'].includes(st.flow) && (
-        <p className="ef-wait">{st.flow === 'done' ? 'การประเมินรอบนี้ครบทุกขั้นแล้ว' : `ตอนนี้: ${st.label} ระบบจะแจ้งทาง LINE เมื่อถึงขั้นที่ต้องเซ็นรับทราบ`}</p>
+      {st.flow === 'done' && (
+        <>
+          <p className="ef-wait">การประเมินรอบนี้ครบทุกขั้นแล้ว</p>
+          {st.final && <p className="ef-res ef-final">ผลการประเมินระยะ {st.stage} วัน: <b>{RESULTS[st.final]}</b></p>}
+          <Reviews list={st.reviews} />
+        </>
+      )}
+
+      {!['self', 'ack', 'ack1', 'ack2', 'done'].includes(st.flow) && (
+        <p className="ef-wait">ตอนนี้: {st.label} · เมื่อทุกคนประเมินเสร็จ ระบบจะแจ้งทาง LINE ให้เปิดดูผลและเซ็นรับทราบ</p>
       )}
     </div>
   );
+}
+
+function Reviews({ list }) {
+  if (!list?.length) return null;
+  return list.map((r, n) => (
+    <div key={n} className="ef-rev">
+      <p className="ef-who"><b>{r.who}</b>{r.by ? ` · ${r.by}` : ''}</p>
+      {r.ratings && (
+        <ol className="ef-crit ef-read">
+          {CRITERIA.map((c, i) => <li key={i}><span>{c}</span><span className="ef-score"><b>{r.ratings[i]}</b> <span className="ef-scale">{SCALE[r.ratings[i]]}</span></span></li>)}
+        </ol>
+      )}
+      {r.result && <p className="ef-res">{r.ratings ? 'ผลการประเมิน' : 'ผลการพิจารณา'}: <b>{RESULTS[r.result]}</b></p>}
+      {r.comment && <blockquote className="ef-quote">{r.comment}</blockquote>}
+    </div>
+  ));
 }

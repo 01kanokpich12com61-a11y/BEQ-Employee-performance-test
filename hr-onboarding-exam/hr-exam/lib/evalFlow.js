@@ -1,23 +1,28 @@
 // Probation evaluation passed from person to person, per department:
 //   self  พนักงานเขียนความเห็นของตนเองและเซ็น
 // Items 1–10 are scored by both the หัวหน้าชั้นต้น and the หัวหน้าชั้นสูงสุด; the form prints the ชั้นสูงสุด's.
-//   sup1  หัวหน้าชั้นต้นประเมิน            → ack1 พนักงานเซ็นรับทราบ
-//   sup2  หัวหน้าชั้นสูงสุดประเมิน          → ack2 พนักงานเซ็นรับทราบ
+//   sup1  หัวหน้าชั้นต้นประเมิน
+//   sup2  หัวหน้าชั้นสูงสุดประเมิน
 //   hr    HR ตรวจทานและเซ็น (วันขาด/ลา ความเห็นฝ่ายบริหาร ใส่หรือไม่ก็ได้)
-//   coo   COO เลือกผลการประเมิน (ผ่าน / ไม่ผ่าน / ทดลองงานต่อ) และเซ็นจบ → done; HR เก็บเอกสาร
-// A step with nobody assigned in the department (no หัวหน้าชั้นต้น, say) is skipped with its acknowledgement.
+//   coo   COO เลือกผลการประเมิน (ผ่าน / ไม่ผ่าน / ทดลองงานต่อ) และเซ็น
+//   ack   พนักงานเซ็นรับทราบผล ครั้งเดียวตอนท้าย → done; HR เก็บเอกสาร
+// A step with nobody assigned in the department (no หัวหน้าชั้นต้น, say) is skipped.
+// ack1/ack2 are the old per-supervisor acknowledgements, kept only for evaluations already sitting there.
 // The printed form uses the หัวหน้าชั้นสูงสุด's scores and result (or the ชั้นต้น's while there is none).
 import { q, one } from './db';
 import { CRITERIA, ATTEND } from './evaluation';
 import { isManager } from './auth';
 
-export const FLOW = ['self', 'sup1', 'ack1', 'sup2', 'ack2', 'hr', 'coo', 'done'];
+export const FLOW = ['self', 'sup1', 'sup2', 'hr', 'coo', 'ack', 'done'];
+const LEGACY = { ack1: 'sup1', ack2: 'sup2' };
+/** Position in FLOW (an old ack1/ack2 counts as just after its supervisor). */
+export const flowPos = (s) => FLOW.indexOf(LEGACY[s] || s) + (LEGACY[s] ? 0.5 : 0);
 export const FLOW_LABEL = {
   self: 'พนักงานเขียนความเห็นและเซ็น', sup1: 'หัวหน้าชั้นต้นประเมิน', ack1: 'พนักงานเซ็นรับทราบผลจากหัวหน้าชั้นต้น',
-  sup2: 'หัวหน้าชั้นสูงสุดประเมิน', ack2: 'พนักงานเซ็นรับทราบผลจากหัวหน้าชั้นสูงสุด', hr: 'HR ตรวจทานและเซ็น', coo: 'COO พิจารณาผลและเซ็น', done: 'ประเมินครบแล้ว',
+  sup2: 'หัวหน้าชั้นสูงสุดประเมิน', ack2: 'พนักงานเซ็นรับทราบผลจากหัวหน้าชั้นสูงสุด', hr: 'HR ตรวจทานและเซ็น', coo: 'COO พิจารณาผลและเซ็น', ack: 'พนักงานเซ็นรับทราบผล', done: 'ประเมินครบแล้ว',
 };
 /** Who signs at each step, and where the signature goes on the form. */
-export const SIGN_KEY = { self: 'employee', sup1: 'supervisor', ack1: 'ack1', sup2: 'top', ack2: 'ack2', hr: 'admin', coo: 'coo' };
+export const SIGN_KEY = { self: 'employee', sup1: 'supervisor', ack1: 'ack1', sup2: 'top', ack2: 'ack2', hr: 'admin', coo: 'coo', ack: 'ack' };
 export const RESULTS = { pass: 'ผ่าน', continue: 'ทดลองงานต่อ', fail: 'ไม่ผ่าน' };
 export const resultChoices = (stage) => (Number(stage) >= 60 ? ['pass', 'fail', 'continue'] : ['fail', 'continue']);
 
@@ -27,10 +32,10 @@ export async function deptOf(employeeId) {
 
 /** The step after `step`, skipping steps nobody is assigned to. */
 export function nextStep(step, dept) {
-  for (let i = FLOW.indexOf(step) + 1; i < FLOW.length; i++) {
+  for (let i = FLOW.indexOf(LEGACY[step] || step) + 1; i < FLOW.length; i++) {
     const s = FLOW[i];
-    if ((s === 'sup1' || s === 'ack1') && !dept?.sup1?.length) continue;
-    if ((s === 'sup2' || s === 'ack2') && !dept?.sup2?.length) continue;
+    if (s === 'sup1' && !dept?.sup1?.length) continue;
+    if (s === 'sup2' && !dept?.sup2?.length) continue;
     return s;
   }
   return 'done';
@@ -132,7 +137,7 @@ export async function completeStep({ employeeId, stage, step, who, input }) {
 
   const r = await one(`UPDATE evaluations SET ${sets.join(', ')} WHERE employee_id=$1 AND stage=$2 AND flow=$3 RETURNING flow`, args);
   if (!r) return { error: 'ขั้นตอนนี้มีคนทำไปแล้ว กรุณาเปิดหน้านี้ใหม่' };
-  if (next === 'ack1' || next === 'ack2') await askEmployeeToSign(employeeId, stage, next).catch(() => {});
+  if (next === 'ack') await askEmployeeToSign(employeeId, stage).catch(() => {});
   return { ok: true, next };
 }
 
@@ -147,12 +152,12 @@ export async function skipStep({ employeeId, stage, step, who }) {
     [employeeId, stage, step, next, who.name || null, JSON.stringify({ at: new Date().toISOString(), name: who.name || '' })]
   );
   if (!r) return { error: 'ขั้นตอนนี้เปลี่ยนไปแล้ว กรุณาเปิดหน้านี้ใหม่' };
-  if (next === 'ack1' || next === 'ack2') await askEmployeeToSign(employeeId, stage, next).catch(() => {});
+  if (next === 'ack') await askEmployeeToSign(employeeId, stage).catch(() => {});
   return { ok: true, next };
 }
 
-/** LINE to the employee: the supervisor has evaluated you, open the link and sign. One push per acknowledgement. */
-async function askEmployeeToSign(employeeId, stage, step) {
+/** LINE to the employee once the COO has decided: open the link, read the result and sign. One push per round. */
+async function askEmployeeToSign(employeeId, stage) {
   const { push, lineConfigured } = await import('./line');
   if (!lineConfigured()) return;
   const row = await one(
@@ -162,15 +167,14 @@ async function askEmployeeToSign(employeeId, stage, step) {
   if (!row?.line_user_id || !row.token) return;
   const { card, para } = await import('./lineCards');
   const { appUrl } = await import('./util');
-  const who = step === 'ack1' ? 'หัวหน้าชั้นต้น' : 'หัวหน้าชั้นสูงสุด';
   const r = await push(row.line_user_id, card({
-    kicker: 'แบบประเมินทดลองงาน', title: `${who}ประเมินระยะ ${stage} วันแล้ว`,
-    body: [para('กรุณาเปิดดูความเห็นของหัวหน้า แล้วเซ็นรับทราบ')],
-    buttons: [{ label: 'ดูและเซ็นรับทราบ', uri: `${appUrl()}/exam/${row.token}` }],
-    altText: `${who}ประเมินแล้ว กรุณาเซ็นรับทราบ`,
+    kicker: 'แบบประเมินทดลองงาน', title: `ผลประเมินระยะ ${stage} วันออกแล้ว`,
+    body: [para('หัวหน้าและผู้บริหารประเมินครบแล้ว กรุณาเปิดดูผล แล้วเซ็นรับทราบ')],
+    buttons: [{ label: 'ดูผลและเซ็นรับทราบ', uri: `${appUrl()}/exam/${row.token}` }],
+    altText: `ผลประเมินระยะ ${stage} วันออกแล้ว กรุณาเซ็นรับทราบ`,
   }));
   await q('INSERT INTO notification_log (employee_id, kind, ok, detail) VALUES ($1, $2, $3, $4)',
-    [employeeId, 'eval_ack', !!r.ok, `${stage} วัน · ${who}${r.ok ? '' : ' · ' + (r.error || '')}`]);
+    [employeeId, 'eval_ack', !!r.ok, `${stage} วัน · ผลประเมิน${r.ok ? '' : ' · ' + (r.error || '')}`]);
 }
 
 /**

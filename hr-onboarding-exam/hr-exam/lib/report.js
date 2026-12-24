@@ -158,7 +158,7 @@ export async function warnHRBeforeReport() {
   // Appraisal appointments tomorrow (30/60/90-day stages counted in whole months).
   const appts = plans.rows.filter((r) => r.plan.appt && r.plan.grade === today && r.e.active);
   const ev = await one(`SELECT count(*) FILTER (WHERE v.flow='hr')::int hr, count(*) FILTER (WHERE v.flow='coo')::int coo, count(*) FILTER (WHERE v.flow IN ('sup1','sup2'))::int sup,
-      count(*) FILTER (WHERE v.flow IN ('self','ack1','ack2'))::int emp
+      count(*) FILTER (WHERE v.flow IN ('self','ack','ack1','ack2'))::int emp
     FROM evaluations v JOIN employees e ON e.id=v.employee_id WHERE e.active AND v.flow IS NOT NULL AND v.flow <> 'done'`);
   if (!parts.length && !backlog.n && !appts.length && !ev.hr) return 0;
   const hr = await q("SELECT line_user_id FROM hr_recipients WHERE role='hr'");
