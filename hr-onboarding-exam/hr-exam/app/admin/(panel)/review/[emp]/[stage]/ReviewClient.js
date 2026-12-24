@@ -10,7 +10,7 @@ const RESULTS = { pass: 'ผ่าน', continue: 'ทดลองงานต�
 const choices = (stage) => (stage >= 60 ? ['pass', 'fail', 'continue'] : ['fail', 'continue']);
 const when = (iso) => (iso ? new Date(iso).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', dateStyle: 'medium', timeStyle: 'short' }) : '');
 
-export default function ReviewClient({ emp, stage, flow, flowLabel, steps, parts, mayAct, canSkip, manager, exam, attend, adminComment, suggested }) {
+export default function ReviewClient({ emp, stage, flow, flowLabel, steps, parts, mayAct, rates = true, canSkip, manager, exam, attend, adminComment, suggested }) {
   const router = useRouter();
   const [ratings, setRatings] = useState(CRITERIA.map(() => null));
   const [result, setResult] = useState(flow === 'coo' ? suggested : null);
@@ -21,7 +21,7 @@ export default function ReviewClient({ emp, stage, flow, flowLabel, steps, parts
   const [msg, setMsg] = useState(null);
   const supStep = flow === 'sup1' || flow === 'sup2';
   const pct = totalPercent(ratings);
-  const ready = sign && (flow === 'hr' || (flow === 'coo' ? !!result : ratings.every(Boolean) && result));
+  const ready = sign && (flow === 'hr' || (flow === 'coo' ? !!result : rates ? ratings.every(Boolean) && result : comment.trim()));
 
   async function go(action) {
     if (action === 'skip' && !confirm(`ข้ามขั้น "${flowLabel}" ไปขั้นถัดไป? (ขั้นนี้จะไม่มีลายเซ็น)`)) return;
@@ -84,7 +84,8 @@ export default function ReviewClient({ emp, stage, flow, flowLabel, steps, parts
               </div>
             </>
           )}
-          {supStep && (
+          {supStep && !rates && <p className="small muted" style={{ marginTop: -6 }}>อ่านความเห็นของพนักงาน แล้วเขียนความเห็นของคุณและเซ็น · หัวหน้าชั้นสูงสุดเป็นผู้ให้คะแนนข้อ 1–10</p>}
+          {supStep && rates && (
             <>
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <p className="small muted" style={{ margin: 0 }}>5 ดีมาก · 4 ดี · 3 ปานกลาง · 2 ต้องปรับปรุง (ผ่านเกณฑ์) · 1 ไม่ผ่านเกณฑ์</p>
@@ -118,7 +119,7 @@ export default function ReviewClient({ emp, stage, flow, flowLabel, steps, parts
           <div style={{ maxWidth: 520, marginTop: 12 }}><SignaturePad onChange={setSign} label="ลายเซ็นของคุณ" /></div>
           <div className="row" style={{ marginTop: 14 }}>
             <button className="btn" disabled={busy || !ready} onClick={() => go('submit')}>
-              {busy ? 'กำลังส่ง…' : !sign ? 'เซ็นชื่อก่อนส่ง' : supStep && !ratings.every(Boolean) ? `ให้คะแนนอีก ${ratings.filter((x) => !x).length} ข้อ` : (supStep || flow === 'coo') && !result ? 'เลือกผลการประเมิน' : flow === 'hr' ? 'เซ็นและส่งให้ COO' : flow === 'coo' ? 'ยืนยันผลและเซ็นจบ' : 'ส่งผลประเมิน'}
+              {busy ? 'กำลังส่ง…' : !sign ? 'เซ็นชื่อก่อนส่ง' : supStep && rates && !ratings.every(Boolean) ? `ให้คะแนนอีก ${ratings.filter((x) => !x).length} ข้อ` : ((supStep && rates) || flow === 'coo') && !result ? 'เลือกผลการประเมิน' : supStep && !rates && !comment.trim() ? 'เขียนความเห็นก่อนส่ง' : flow === 'hr' ? 'เซ็นและส่งให้ COO' : flow === 'coo' ? 'ยืนยันผลและเซ็นจบ' : 'ส่งผลประเมิน'}
             </button>
             {canSkip && <button className="btn ghost" disabled={busy} onClick={() => go('skip')}>ข้ามขั้นนี้</button>}
           </div>

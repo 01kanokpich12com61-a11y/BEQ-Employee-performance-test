@@ -1,5 +1,6 @@
 // Probation evaluation passed from person to person, per department:
-//   self  พนักงานเขียนความเห็นของตนเองและเซ็น (คะแนนข้อ 1–10 ให้โดยหัวหน้าเท่านั้น)
+//   self  พนักงานเขียนความเห็นของตนเองและเซ็น
+// Items 1–10 are scored by the หัวหน้าชั้นสูงสุด only (by the ชั้นต้น when the department has no ชั้นสูงสุด).
 //   sup1  หัวหน้าชั้นต้นประเมิน            → ack1 พนักงานเซ็นรับทราบ
 //   sup2  หัวหน้าชั้นสูงสุดประเมิน          → ack2 พนักงานเซ็นรับทราบ
 //   hr    HR ตรวจทานและเซ็น (วันขาด/ลา ความเห็นฝ่ายบริหาร ใส่หรือไม่ก็ได้)
@@ -49,6 +50,9 @@ export function canDecide(me) {
   return !!me && (me.role === 'coo' || !!me.owner);
 }
 
+/** Does this step score items 1–10? */
+export const ratesAt = (step, dept) => step === 'sup2' || (step === 'sup1' && !dept?.sup2?.length);
+
 export function cleanRatings(v) {
   if (!Array.isArray(v) || v.length !== CRITERIA.length) return null;
   const r = v.map((x) => Number(x));
@@ -95,20 +99,19 @@ export async function completeStep({ employeeId, stage, step, who, input }) {
     add(`comments = COALESCE(comments, '{}'::jsonb) || jsonb_build_object('employee', $X::text)`, text(input.comment));
   }
   if (step === 'sup1' || step === 'sup2') {
-    const ratings = cleanRatings(input.ratings);
-    if (!ratings) return { error: 'ให้คะแนนให้ครบทั้ง 10 ข้อ' };
     const who2 = { sup1: 'supervisor', sup2: 'top' }[step];
-    add(`scores = scores || jsonb_build_object('${who2}', $X::jsonb)`, JSON.stringify(ratings));
     add(`comments = COALESCE(comments, '{}'::jsonb) || jsonb_build_object('${who2}', $X::text)`, text(input.comment));
-    {
+    if (ratesAt(step, dept)) {
+      const ratings = cleanRatings(input.ratings);
+      if (!ratings) return { error: 'ให้คะแนนให้ครบทั้ง 10 ข้อ' };
       const result = resultChoices(stage).includes(input.result) ? input.result : null;
       if (!result) return { error: 'เลือกผลการประเมินก่อนส่ง' };
+      add(`scores = scores || jsonb_build_object('${who2}', $X::jsonb)`, JSON.stringify(ratings));
       add(`results = results || jsonb_build_object('${who2}', $X::text)`, result);
-      // the printed form shows the หัวหน้าชั้นสูงสุด's scores; the ชั้นต้น's until then
-      if (step === 'sup2' || !(await one(`SELECT 1 FROM evaluations WHERE employee_id=$1 AND stage=$2 AND scores ? 'top'`, [employeeId, stage]))) {
-        add('ratings = $X::jsonb', JSON.stringify(ratings));
-        add('result = $X', result);
-      }
+      add('ratings = $X::jsonb', JSON.stringify(ratings));
+      add('result = $X', result);
+    } else if (!text(input.comment)) {
+      return { error: 'กรุณาเขียนความเห็นก่อนส่ง' };
     }
   }
   if (step === 'coo') {

@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import { getAdmin, isManager } from '@/lib/auth';
 import { one } from '@/lib/db';
 import { EVAL_STAGES, ATTEND } from '@/lib/evaluation';
-import { loadEval, deptOf, canAct, canDecide, FLOW_LABEL, nextStep, FLOW } from '@/lib/evalFlow';
+import { loadEval, deptOf, canAct, canDecide, FLOW_LABEL, nextStep, FLOW, ratesAt } from '@/lib/evalFlow';
 import { thDate } from '@/lib/util';
 import ReviewClient from './ReviewClient';
 
@@ -39,7 +39,7 @@ export default async function ReviewPage({ params }) {
     <ReviewClient
       emp={{ ...emp, start: thDate(emp.start_date) }} stage={stage} flow={flow} flowLabel={flow ? FLOW_LABEL[flow] : 'ยังไม่เริ่ม (รอพนักงานส่งแบบทดสอบ)'}
       steps={steps.map((x) => ({ key: x, label: FLOW_LABEL[x], done: flow ? FLOW.indexOf(x) < FLOW.indexOf(flow) : false }))}
-      parts={parts} mayAct={mayAct} canSkip={manager && !!flow && flow !== 'done'} manager={manager}
+      parts={parts} mayAct={mayAct} rates={ratesAt(flow, dept)} canSkip={manager && !!flow && flow !== 'done'} manager={manager}
       exam={exam ? { status: exam.status, score: exam.total_score === null ? null : `${Number(exam.total_score)}/${Number(exam.max_score)}` } : null}
       attend={Object.fromEntries(ATTEND.map(([a]) => [a, v?.[a] === null || v?.[a] === undefined ? '' : String(Number(v[a]))]))}
       adminComment={v?.comments?.admin || ''}
