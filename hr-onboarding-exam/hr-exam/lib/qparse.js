@@ -79,6 +79,23 @@ function styleOf(st, from, to, text) {
   return Object.keys(cnt).filter((f) => cnt[f] > total / 2).join('');
 }
 
+// จับคู่: "ปรอท = วัดอุณหภูมิ", "ก. ปรอท → วัดอุณหภูมิ", "1) A ↔ B"
+const PAIR = /^(?:\(?\s*(?:[ก-ฉ]|[a-fA-F]|\d{1,2})\s*[.)]\s*)?(.+?)\s*(?:=|→|->|↔|⟶|=>|⇒)\s*(.+)$/;
+// ขีดเส้นใต้: a passage with words to pick in [brackets]
+const HAS_SEL = /\[[^\[\]]+\]/;
+// วาด / วงบนรูป
+const DRAW_WORDS = /วาด|(?:^|[^ก-๙])วง(?!จร|ศ|เวียน|ล้อ|กลม)|วงกลม|ระบาย|ทำเครื่องหมาย(?:ลง)?บน|ชี้ตำแหน่ง|ลากเส้น|แรเงา|draw|circle|mark on/i;
+/** "[ก่อน] [*หลัง*]" keeping the passage; a word bold / underlined / highlighted / starred inside the brackets is the right one. */
+function markSel(line, st) {
+  return line.replace(/\[([^\[\]]+)\]/g, (all, inner, at) => {
+    let t = inner.trim();
+    let ok = /^\*.*\*$/.test(t) || /^\*|\*$|[✓✔]/.test(t);
+    t = t.replace(/^\*+|\*+$/g, '').replace(/[✓✔]/g, '').trim();
+    if (!ok && st) { const sty = styleOf(st, at + 1, at + 1 + inner.length, line); ok = /[buhr]/.test(sty); }
+    return ok ? `[*${t}*]` : `[${t}]`;
+  });
+}
+
 export function parseExamText(raw) {
   return parseExamLines(String(raw || '').split(/\r?\n/).map((text) => ({ text })));
 }
@@ -147,7 +164,26 @@ export function parseExamLines(input) {
     return true;
   };
 
+  const flat = [];
   for (const ln of input) {
+    if (!ln.row) { flat.push(ln); continue; }
+    const cells = ln.row.map((c) => c.filter((x) => (x.text || '').trim() || x.img));
+    const cellText = (c) => normalizeThai(c.map((x) => x.text || '').join(' ')).trim();
+    const isHead = (t) => /^(?:ซ้าย|ขวา|ฝั่ง(?:ซ้าย|ขวา)|คอลัมน์\s*\S+|กลุ่ม\s*\S+|ข้อความ|คำ(?:ศัพท์)?|ความหมาย|ชื่อ|หน้าที่|ประเภท|รายการ|หัวข้อ|คำตอบ|คำถาม|ลำดับ|[AB]|[ก-ข])$/i.test(t);
+    const styled = (c) => c.every((x) => (x.st || []).filter((f, i) => !/\s/.test(x.text[i] || ' ')).every((f) => /[bh]/.test(f || '')) && (x.st || []).length);
+    const two = cells.length === 2 && cells.every((c) => c.length) && cells.every((c) => !startsChoice(cellText(c)) && !Q_RE.test(cellText(c)));
+    if (two) {
+      const [a, b] = cells.map(cellText);
+      // a header row: header words, or a first row in bold / shaded
+      if ((isHead(a) && isHead(b)) || (ln.first && (isHead(a) || isHead(b) || cells.every(styled)))) continue;
+      flat.push({ pair: { l: a, li: cells[0].find((x) => x.img)?.img || null, r: b, ri: cells[1].find((x) => x.img)?.img || null } });
+    } else for (const c of cells) flat.push(...c);
+  }
+  for (const ln of flat) {
+    if (ln.pair) {
+      if (cur) cur.pairs.push({ l: ln.pair.l, r: ln.pair.r, limg: ln.pair.li, rimg: ln.pair.ri });
+      continue;
+    }
     const text0 = normalizeThai(ln.text || '');
     const lead = text0.length - text0.trimStart().length;
     const line = text0.trim();
@@ -188,10 +224,11 @@ export function parseExamLines(input) {
     const no = qm ? Number(qm[1] || qm[3]) : 0;
     // Accept a new number only when it continues the sequence (so "2.5 กิโลกรัม" inside a question is not a question).
     if (qm && !inKey && (questions.length === 0 ? no <= 5 : no === lastNo + 1)) {
-      cur = { no, body: (qm[2] ?? qm[4] ?? '').trim(), choices: [], styles: [], cimg: [], _last: null, media: null };
+      cur = { no, body: (qm[2] ?? qm[4] ?? '').trim(), choices: [], styles: [], cimg: [], _last: null, media: null, pairs: [], sel: '' };
       questions.push(cur);
       lastNo = no;
       if (pendingImg) { cur.media = pendingImg; cur.mediaLead = true; pendingImg = null; }
+      if (HAS_SEL.test(cur.body)) { cur.sel = markSel(cur.body, st ? st.slice(line.length - cur.body.length) : null); cur.body = ''; if (img) addImg(img, null); continue; }
       // Choices that start on the question line: "1. สีของใบไม้ ก. แดง ข. เขียว"
       const at = cur.body.search(/\s(?=\(?\s*(?:ก|a|A)\s*[.)]\s)/);
       if (at > 0) {
@@ -204,6 +241,14 @@ export function parseExamLines(input) {
     }
     if (!cur) continue; // title, instructions before question 1
     if (pendingImg) { addImg(pendingImg, null); pendingImg = null; } // it was this question's after all
+    if (HAS_SEL.test(line) && !startsChoice(line)) { cur.sel = join(cur.sel, markSel(line, st)); if (img) addImg(img, null); continue; }
+    const pm = !/[?？]\s*$/.test(line) && line.match(PAIR);
+    if (pm && pm[1].trim() && pm[2].trim()) {
+      // "ก. ปรอท = วัดอุณหภูมิ" is kept as a choice too: it is a pair only if every choice turns out to be one
+      const asChoice = startsChoice(line);
+      cur.pairs.push({ l: pm[1].trim(), r: pm[2].trim(), img, choice: !!asChoice });
+      if (!asChoice) continue;
+    }
     const mh = line.match(MARK_HEAD);
     if (mh && startsChoice(line.slice(mh[0].length))) {
       // "✓ ค. …": the mark comes before the choice letter
@@ -217,6 +262,21 @@ export function parseExamLines(input) {
   if (pendingImg && cur) addImg(pendingImg, null);
 
   return questions.map((q) => {
+    const item = (t, img) => (img ? { t: t || '', img } : t || '');
+    const choiceCount = q.choices.filter(Boolean).length;
+    if (q.pairs.length >= 2 && q.pairs.filter((p) => p.choice).length === choiceCount) {
+      return { no: q.no, qtype: 'match', body: q.body || 'จับคู่ให้ถูกต้อง', choices: [], choiceImgs: [], media: q.media || null,
+        pairs: q.pairs.map((p) => ({ l: item(p.l, p.limg || p.img), r: item(p.r, p.rimg) })), correct_index: null, answerFrom: 'คู่ในไฟล์ (ระบบสลับฝั่งขวาตอนสอบ)', guideline: '', points: q.pairs.length, warn: null };
+    }
+    if (q.sel) {
+      const segs = (q.sel.match(/\[[^\]]+\]/g) || []);
+      const ok = segs.filter((x) => x.startsWith('[*')).length;
+      return { no: q.no, qtype: 'select', body: q.body || 'ขีดเส้นใต้คำหรือข้อความที่ถูกต้อง', choices: [], choiceImgs: [], media: q.media || null, selText: q.sel,
+        correct_index: null, answerFrom: ok ? 'คำที่ทำตัวหนา / ขีดเส้นใต้ / มี * ในวงเล็บ' : '', guideline: '', points: Math.max(1, ok),
+        warn: ok ? null : 'ยังไม่ได้บอกคำที่ถูก ใส่ * ล้อมคำ เช่น [*ล้างมือ*]' };
+    }
+    // a lone pair line was ordinary text after all
+    for (const p of q.pairs) if (!p.choice) q.body = join(q.body, `${p.l} = ${p.r}`);
     const n = Math.max(q.choices.length, q.cimg.length);
     const choices = Array.from({ length: n }, (_, i) => (q.choices[i] || '').trim());
     const filled = choices.filter((c, i) => c || q.cimg[i]);
@@ -237,9 +297,10 @@ export function parseExamLines(input) {
       : filled.length !== choices.length ? 'ตัวเลือกขาดบางข้อ ตรวจสอบอีกครั้ง'
       : !q.body && !q.media ? 'ไม่พบข้อความคำถาม'
       : q.extraImg ? `มีรูปมากกว่า 1 รูป ใช้รูปแรก (${q.extraImg} รูปถูกข้าม)` : null;
+    const draw = !isMc && q.media && DRAW_WORDS.test(q.body);
     return {
       no: q.no,
-      qtype: isMc ? 'mc' : 'essay',
+      qtype: isMc ? 'mc' : draw ? 'draw' : 'essay',
       body: q.body,
       choices: isMc ? choices : [],
       choiceImgs: isMc ? choices.map((_, i) => q.cimg[i] || null) : [],

@@ -6,6 +6,7 @@ import { parseExamText, parseExamLines } from '@/lib/qparse';
 import { readDocx, readPdf, xlsxImages, shrinkImage } from '@/lib/docread';
 import { cleanQuestion } from '@/lib/qclean';
 import { stageName } from '@/lib/stage';
+import { parseSelect } from '@/lib/qselect';
 import PicIcon from '@/components/PicIcon';
 
 const TH = ['ก', 'ข', 'ค', 'ง', 'จ', 'ฉ'];
@@ -23,6 +24,26 @@ function fromRow(row, i) {
     row = { ...row, choices: cs.filter((c) => c !== undefined) };
   }
   if (pics.media) row = { ...row, media: { img: pics.media } };
+  const kind = String(row['ประเภท'] ?? row.type ?? row.qtype ?? '').trim();
+  const qtext = String(row['คำถาม'] ?? row.question ?? row['โจทย์'] ?? '').trim();
+  if (/^(จับคู่|จับคู่โยงเส้น|โยงเส้น|match|matching)$/i.test(kind)) {
+    // pairs in the choice columns: "ปรอท = วัดอุณหภูมิ"
+    const pairs = [];
+    ['ก', 'ข', 'ค', 'ง', 'จ', 'ฉ'].forEach((k) => {
+      const t = String(row[`ตัวเลือก${k}`] ?? row[`ตัวเลือก ${k}`] ?? row[k] ?? '').trim();
+      const m = t.match(/^(.+?)\s*(?:=|→|->|↔|=>)\s*(.+)$/);
+      if (m) pairs.push({ l: m[1].trim(), r: m[2].trim() });
+    });
+    return { no: i + 2, qtype: 'match', body: qtext || 'จับคู่ให้ถูกต้อง', pairs, choices: [], choiceImgs: [], media: pics.media || null, points: Number(row['คะแนน'] ?? row.points) || pairs.length || 1, answerFrom: pairs.length ? 'คู่ในไฟล์ (ระบบสลับฝั่งขวาตอนสอบ)' : '', warn: pairs.length < 2 ? 'ใส่คู่ในช่องตัวเลือก ก–ฉ แบบ "ซ้าย = ขวา" อย่างน้อย 2 คู่' : null };
+  }
+  if (/^(ขีดเส้นใต้|ขีดเส้นใต้คำ|เลือกคำ|select|underline)$/i.test(kind)) {
+    const passage = String(row['ข้อความ'] ?? row.text ?? '').trim() || qtext;
+    const ok = (passage.match(/\[\*/g) || []).length;
+    return { no: i + 2, qtype: 'select', body: passage === qtext ? 'ขีดเส้นใต้คำหรือข้อความที่ถูกต้อง' : qtext, selText: passage, choices: [], choiceImgs: [], media: pics.media || null, points: Number(row['คะแนน'] ?? row.points) || Math.max(1, ok), answerFrom: ok ? 'คำที่มี * ในวงเล็บ' : '', warn: ok ? null : 'ใส่คำที่ถูกเป็น [*คำ*]' };
+  }
+  if (/^(วาด|วง|วาด\s*\/\s*วง|วาดบนรูป|วงบนรูป|draw|drawing)$/i.test(kind)) {
+    return { no: i + 2, qtype: 'draw', body: qtext, choices: [], choiceImgs: [], media: pics.media || null, points: Number(row['คะแนน'] ?? row.points) || 5, guideline: String(row['แนวคำตอบ'] ?? '').trim(), warn: null };
+  }
   let r = cleanQuestion(row);
   let noAnswer = false;
   if (r.error && /เฉลย/.test(r.error)) { r = cleanQuestion({ ...row, 'เฉลย': 'ก', answer: undefined, correct_index: 0 }); noAnswer = true; }
@@ -124,10 +145,15 @@ export default function PdfImport({ exam, exams, onClose }) {
   const upd = (key, patch) => setItems((xs) => xs.map((x) => (x.key === key ? { ...x, ...patch } : x)));
   const kept = items.filter((x) => x.keep);
   const missing = kept.filter((x) => x.qtype === 'mc' && (x.correct_index === null || x.correct_index === undefined));
-  const bad = kept.filter((x) => (!x.body.trim() && !x.media) || (x.qtype === 'mc' && x.choices.filter((c, j) => String(c || '').trim() || x.choiceImgs?.[j]).length < 2));
+  const filledSide = (v) => (typeof v === 'string' ? !!v.trim() : !!(v && (String(v.t || '').trim() || v.img)));
+  const bad = kept.filter((x) => (x.qtype === 'mc' || x.qtype === 'essay' || x.qtype === 'draw' ? !x.body.trim() && !x.media : false)
+    || (x.qtype === 'mc' && x.choices.filter((c, j) => String(c || '').trim() || x.choiceImgs?.[j]).length < 2)
+    || (x.qtype === 'match' && (x.pairs || []).filter((p) => filledSide(p.l) && filledSide(p.r)).length < 2)
+    || (x.qtype === 'select' && !parseSelect(x.selText || '').some((g) => g.ok)));
   const stats = useMemo(() => ({
     mc: kept.filter((x) => x.qtype === 'mc').length,
-    es: kept.filter((x) => x.qtype === 'essay').length,
+    es: kept.filter((x) => x.qtype !== 'mc').length,
+    kinds: ['match', 'select', 'essay', 'draw'].map((t) => [t, kept.filter((x) => x.qtype === t).length]).filter(([, n]) => n),
   }), [kept]);
 
   const jump = (key) => listRef.current?.querySelector(`[data-k="${key}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -139,6 +165,9 @@ export default function PdfImport({ exam, exams, onClose }) {
     try {
       const rows = kept.map((x) => {
         const media = x.media ? { img: x.media } : null;
+        if (x.qtype === 'match') return { qtype: 'match', body: x.body.trim() || 'จับคู่ให้ถูกต้อง', points: Number(x.points) || 1, media, extra: { pairs: (x.pairs || []).map((p) => ({ l: p.l, r: p.r })) } };
+        if (x.qtype === 'select') return { qtype: 'select', body: x.body.trim() || 'ขีดเส้นใต้คำหรือข้อความที่ถูกต้อง', points: Number(x.points) || 1, media, extra: { text: x.selText || '' } };
+        if (x.qtype === 'draw') return { qtype: 'draw', body: x.body.trim(), points: Number(x.points) || 5, guideline: x.guideline || '', media };
         if (x.qtype !== 'mc') return { qtype: 'essay', body: x.body.trim(), points: Number(x.points) || 5, guideline: x.guideline || '', media };
         // Keep the answer pointing at the same choice after empty choices are dropped.
         const all = x.choices.map((c, j) => ({ t: String(c || '').trim(), img: x.choiceImgs?.[j] || null }));
@@ -195,7 +224,8 @@ export default function PdfImport({ exam, exams, onClose }) {
             รูปแบบที่อ่านได้: เลขข้อ <b>1.</b> / <b>1)</b> / <b>ข้อ 1</b> (รวมเลขอัตโนมัติของ Word) · ตัวเลือก <b>ก.</b> / <b>(ก)</b> / <b>ก)</b> / <b>a.</b> คนละบรรทัดหรือบรรทัดเดียวกันก็ได้
             · <b>รูปภาพ</b>: รูปใต้คำถามเป็นรูปประกอบคำถาม รูปที่อยู่ข้างตัวเลือกเป็นตัวเลือกรูปภาพ · ข้อที่ไม่มีตัวเลือกเป็นข้อเขียน
             · <b>เฉลย</b> ระบบหาให้จาก: ตารางเฉลยท้ายไฟล์ ("เฉลย 1. ข 2. ค"), บรรทัด "เฉลย ข" / "ตอบ ค" ใต้ข้อ, เครื่องหมาย * ✓ (ถูก) ที่ตัวเลือก, หรือตัวเลือกเดียวที่ทำตัวหนา / ขีดเส้นใต้ / ไฮไลต์ / ตัวแดง (Word) · ข้อเขียนที่มี "แนวคำตอบ:" จะได้แนวคำตอบด้วย
-            · Excel ใช้คอลัมน์เดียวกับแบบฟอร์มนำเข้า วางรูปในช่องคำถามหรือช่องตัวเลือกได้ · PDF ที่สแกนเป็นรูปทั้งหน้าอ่านตัวอักษรไม่ได้
+            · <b>จับคู่โยงเส้น</b>: บรรทัด "ปรอท = วัดอุณหภูมิ" (หรือ → ↔) หรือตาราง 2 คอลัมน์ใต้ข้อ · <b>ขีดเส้นใต้คำ</b>: คำให้เลือกอยู่ใน [ ] คำที่ถูกเป็น [*คำ*] หรือทำตัวหนา / ขีดเส้นใต้ในวงเล็บ · <b>วาด / วงบนรูป</b>: ข้อที่มีรูปและมีคำว่า "วาด" หรือ "วง" ในคำถาม
+            · Excel ใช้คอลัมน์เดียวกับแบบฟอร์มนำเข้า ประเภทใส่ ปรนัย / อัตนัย / จับคู่ / ขีดเส้นใต้ / วาด (จับคู่ใส่ "ซ้าย = ขวา" ในช่องตัวเลือก ก–ฉ) วางรูปในช่องคำถามหรือช่องตัวเลือกได้ · PDF ที่สแกนเป็นรูปทั้งหน้าอ่านตัวอักษรไม่ได้
           </p>
           {err && <div className="alert bad small">{err}</div>}
           <div className="actions"><button type="button" className="btn ghost" onClick={onClose}>ปิด</button></div>
@@ -205,7 +235,7 @@ export default function PdfImport({ exam, exams, onClose }) {
       {step === 'review' && (
         <>
           <div className="pi-sum">
-            <span>พบ <b>{items.length}</b> ข้อ{new Set(items.map((x) => x.src)).size > 1 ? ` จาก ${new Set(items.map((x) => x.src)).size} ไฟล์` : ''} · จะนำเข้า ปรนัย <b>{stats.mc}</b> · อัตนัย <b>{stats.es}</b></span>
+            <span>พบ <b>{items.length}</b> ข้อ{new Set(items.map((x) => x.src)).size > 1 ? ` จาก ${new Set(items.map((x) => x.src)).size} ไฟล์` : ''} · จะนำเข้า ปรนัย <b>{stats.mc}</b> {stats.kinds.map(([t, n]) => <span key={t}> · {{ match: 'จับคู่', select: 'ขีดเส้นใต้', essay: 'อัตนัย', draw: 'วาด/วง' }[t]} <b>{n}</b></span>)}</span>
             {missing.length > 0
               ? <button type="button" className="pi-miss" onClick={() => jump(missing[0].key)}>ยังไม่เลือกเฉลย {missing.length} ข้อ (เลือกทีหลังได้) →</button>
               : <span className="pi-ok">เลือกเฉลยครบแล้ว</span>}
@@ -219,8 +249,13 @@ export default function PdfImport({ exam, exams, onClose }) {
                 <div data-k={x.key} className={`pi-q ${x.keep ? '' : 'off'} ${noAns ? 'need' : ''}`}>
                   <div className="pi-head">
                     <b>ข้อ {x.no}</b>
-                    <select value={x.qtype} onChange={(e) => upd(x.key, { qtype: e.target.value, choices: e.target.value === 'mc' && !x.choices.length ? ['', '', '', ''] : x.choices, points: e.target.value === 'mc' ? 1 : 5 })}>
-                      <option value="mc">ปรนัย</option><option value="essay">อัตนัย</option>
+                    <select value={x.qtype} onChange={(e) => { const t = e.target.value; upd(x.key, {
+                      qtype: t,
+                      choices: t === 'mc' && !x.choices.length ? ['', '', '', ''] : x.choices,
+                      pairs: t === 'match' && !(x.pairs || []).length ? [{ l: '', r: '' }, { l: '', r: '' }] : x.pairs,
+                      selText: t === 'select' && !x.selText ? x.body : x.selText,
+                      points: t === 'mc' ? 1 : t === 'match' ? Math.max(2, (x.pairs || []).length) : t === 'select' ? 1 : 5 }); }}>
+                      <option value="mc">ปรนัย</option><option value="match">จับคู่โยงเส้น</option><option value="select">ขีดเส้นใต้คำ</option><option value="essay">อัตนัย</option><option value="draw">วาด / วงบนรูป</option>
                     </select>
                     <label className="small muted pi-pts">คะแนน <input type="number" min="0.5" step="0.5" value={x.points} onChange={(e) => upd(x.key, { points: e.target.value })} /></label>
                     <span className="spacer" />
@@ -243,6 +278,34 @@ export default function PdfImport({ exam, exams, onClose }) {
                       {x.keep && x.choices.length < 6 && <button type="button" className="btn ghost sm" onClick={() => upd(x.key, { choices: [...x.choices, ''] })}>+ ตัวเลือก</button>}
                       {noAns && <div className="small pi-hint">แตะวงกลมหน้าตัวเลือกที่ถูก หรือเว้นไว้แล้วเลือกเฉลยทีหลังในหน้าคลังข้อสอบ</div>}
                     </div>
+                  ) : x.qtype === 'match' ? (
+                    <div className="pi-pairs">
+                      {(x.pairs || []).map((p, j) => {
+                        const side = (k) => (typeof p[k] === 'string' ? { t: p[k], img: null } : { t: p[k]?.t || '', img: p[k]?.img || null });
+                        const set = (k, v) => upd(x.key, { pairs: x.pairs.map((z, n) => (n === j ? { ...z, [k]: v.img ? v : v.t } : z)) });
+                        return (
+                          <div key={j} className="pi-pair">
+                            <span className="pi-l">{j + 1}</span>
+                            <input value={side('l').t} placeholder="ฝั่งซ้าย" onChange={(e) => set('l', { ...side('l'), t: e.target.value })} disabled={!x.keep} />
+                            {x.keep && <ImgPick small img={side('l').img} label="รูป" onChange={(img) => set('l', { ...side('l'), img })} />}
+                            <span className="pi-arrow">↔</span>
+                            <input value={side('r').t} placeholder="คู่ที่ถูก (ฝั่งขวา)" onChange={(e) => set('r', { ...side('r'), t: e.target.value })} disabled={!x.keep} />
+                            {x.keep && <ImgPick small img={side('r').img} label="รูป" onChange={(img) => set('r', { ...side('r'), img })} />}
+                            {x.keep && <button type="button" className="pic-x pi-del" title="ลบคู่นี้" onClick={() => upd(x.key, { pairs: x.pairs.filter((_, n) => n !== j) })}>×</button>}
+                          </div>
+                        );
+                      })}
+                      {x.keep && (x.pairs || []).length < 10 && <button type="button" className="btn ghost sm" onClick={() => upd(x.key, { pairs: [...(x.pairs || []), { l: '', r: '' }] })}>+ คู่</button>}
+                      <div className="small muted">ใส่คู่ที่ถูกต้อง ระบบสลับลำดับฝั่งขวาตอนสอบเอง</div>
+                    </div>
+                  ) : x.qtype === 'select' ? (
+                    <div>
+                      <textarea rows={3} value={x.selText || ''} onChange={(e) => upd(x.key, { selText: e.target.value })} disabled={!x.keep} placeholder="ข้อความ: คำให้เลือกอยู่ใน [ ] คำที่ถูกใส่ [*คำ*]" />
+                      <div className="pi-sel">{parseSelect(x.selText || '').map((sg, k) => (sg.sel ? <span key={k} className={sg.ok ? 'ok' : 'opt'}>{sg.t}</span> : <span key={k}>{sg.t}</span>))}</div>
+                      <div className="small muted">คำในวงเล็บ [ ] คือคำให้เลือก · คำที่ถูกเขียนเป็น [*คำ*] (แสดงเป็นสีเขียวขีดเส้นใต้)</div>
+                    </div>
+                  ) : x.qtype === 'draw' ? (
+                    <div className="small muted">{x.media ? 'พนักงานวาด / วงทับบนรูปด้านบน · HR ตรวจ' : 'ไม่มีรูป: พนักงานจะวาดบนกระดาษเปล่า (ใส่รูปด้านบนได้)'}</div>
                   ) : (
                     <input className="pi-guide" placeholder="แนวคำตอบ (ไม่บังคับ) ช่วย HR ตอนตรวจ" value={x.guideline || ''} onChange={(e) => upd(x.key, { guideline: e.target.value })} disabled={!x.keep} />
                   )}

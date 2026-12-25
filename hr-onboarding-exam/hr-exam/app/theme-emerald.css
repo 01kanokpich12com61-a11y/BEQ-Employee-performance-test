@@ -853,3 +853,12 @@ table.resp tr.emp-group td { text-align: left; }
 .pic-busy { width: 16px; height: 16px; border-radius: 50%; border: 2px solid #9cc4ad; border-top-color: #23704a; animation: picspin .8s linear infinite; }
 @keyframes picspin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .pic-busy { animation: none; } }
+/* import: matching pairs and underline preview */
+.pi-pairs { display: grid; gap: 6px; }
+.pi-pair { display: flex; align-items: center; gap: 6px; background: #fff; border-radius: 12px; padding: 4px 10px; position: relative; }
+.pi-pair input { flex: 1; min-width: 0; }
+.pi-arrow { color: #2e7d4f; font-weight: 700; }
+.pi-pair .pi-del { position: static; flex: none; }
+.pi-sel { margin: 6px 0; line-height: 2; font-size: 15px; }
+.pi-sel .opt { background: #f1f5f2; border-radius: 6px; padding: 1px 6px; margin: 0 2px; }
+.pi-sel .ok { background: #e2f4e8; color: #17603a; border-radius: 6px; padding: 1px 6px; margin: 0 2px; text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }

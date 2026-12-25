@@ -163,7 +163,16 @@ export async function readDocx(file) {
   async function block(n) {
     for (const c of kids(n)) {
       if (c.localName === 'p') await para(c);
-      else if (c.localName === 'tbl') { for (const tr of kids(c, 'tr')) for (const tc of kids(tr, 'tc')) await block(tc); }
+      else if (c.localName === 'tbl') {
+        // each table row is kept together: two cells side by side may be a matching pair
+        let firstRow = true;
+        for (const tr of kids(c, 'tr')) {
+          const cells = [];
+          for (const tc of kids(tr, 'tc')) { const at = lines.length; await block(tc); cells.push(lines.splice(at)); }
+          lines.push({ row: cells, first: firstRow });
+          firstRow = false;
+        }
+      }
       else if (c.localName === 'sdt') await block(first(c, 'sdtContent'));
     }
   }

@@ -55,7 +55,10 @@ export function cleanQuestion(src, opts = {}) {
   let type = String(get('qtype', 'type', 'ประเภท') || 'mc').trim().toLowerCase();
   if (['อัตนัย', 'essay', 'เขียน', 'e'].includes(type)) type = 'essay';
   else if (['ปรนัย', 'mc', 'เลือกตอบ', 'choice', 'm'].includes(type)) type = 'mc';
-  else if (!['match', 'select', 'draw'].includes(type)) return { error: `ประเภทข้อสอบไม่ถูกต้อง (${type}) ใช้ "ปรนัย" หรือ "อัตนัย"` };
+  else if (['จับคู่', 'จับคู่โยงเส้น', 'โยงเส้น', 'matching'].includes(type)) type = 'match';
+  else if (['ขีดเส้นใต้', 'ขีดเส้นใต้คำ', 'เลือกคำ', 'underline'].includes(type)) type = 'select';
+  else if (['วาด', 'วง', 'วาด/วง', 'วาด / วง', 'วาดบนรูป', 'วงบนรูป', 'drawing'].includes(type)) type = 'draw';
+  else if (!['match', 'select', 'draw'].includes(type)) return { error: `ประเภทข้อสอบไม่ถูกต้อง (${type}) ใช้ "ปรนัย", "อัตนัย", "จับคู่", "ขีดเส้นใต้" หรือ "วาด"` };
 
   const body = get('body', 'question', 'คำถาม', 'โจทย์');
   if (!body) return { error: 'ไม่มีคำถาม' };
