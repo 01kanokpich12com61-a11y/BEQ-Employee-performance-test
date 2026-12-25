@@ -839,3 +839,17 @@ table.resp tr.emp-group td { text-align: left; }
 .pi-imgbtn { font-size: 12.5px; color: #2e6b4c; background: #f1f7f3; border: 1px solid #d6e6dc; border-radius: 999px; padding: 3px 10px; cursor: pointer; white-space: nowrap; }
 .pi-imgbtn:hover { background: #e4f0e8; }
 .pi-from { color: #1d6b3d; margin: 2px 0 4px; }
+/* picture buttons: icon chip, thumbnail with a small × to remove */
+.pic-btn { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 13px 0 10px; border-radius: 999px; cursor: pointer;
+  border: 1px dashed #9cc4ad; background: #f3faf6; color: #23704a; font-size: 13.5px; font-weight: 500; white-space: nowrap; transition: background .15s, border-color .15s; }
+.pic-btn:hover { background: #e6f3ec; border-color: #2e7d4f; border-style: solid; }
+.pic-btn:focus-within { outline: 2px solid #2e7d4f; outline-offset: 2px; }
+.pic-btn.icon { width: 36px; height: 36px; padding: 0; justify-content: center; }
+.pic-ico { flex: none; }
+.imgpick-has { position: relative; }
+.pic-x { position: absolute; top: -7px; right: -7px; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #fff; background: #b42318; color: #fff;
+  font-size: 15px; line-height: 16px; padding: 0; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.2); }
+.pic-x:hover { background: #8f1c13; }
+.pic-busy { width: 16px; height: 16px; border-radius: 50%; border: 2px solid #9cc4ad; border-top-color: #23704a; animation: picspin .8s linear infinite; }
+@keyframes picspin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .pic-busy { animation: none; } }

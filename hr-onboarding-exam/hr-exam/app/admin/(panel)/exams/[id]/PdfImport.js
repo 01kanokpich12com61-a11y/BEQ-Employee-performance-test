@@ -6,6 +6,7 @@ import { parseExamText, parseExamLines } from '@/lib/qparse';
 import { readDocx, readPdf, xlsxImages, shrinkImage } from '@/lib/docread';
 import { cleanQuestion } from '@/lib/qclean';
 import { stageName } from '@/lib/stage';
+import PicIcon from '@/components/PicIcon';
 
 const TH = ['ก', 'ข', 'ค', 'ง', 'จ', 'ฉ'];
 
@@ -278,12 +279,12 @@ function ImgPick({ img, onChange, label, small }) {
   const pick = async (f) => { if (!f) return; setBusy(true); const u = await shrinkImage(f, f.type); setBusy(false); if (u) onChange(u); else alert('เปิดรูปนี้ไม่ได้ ใช้ไฟล์ PNG หรือ JPG'); };
   return (
     <span className={`pi-img ${small ? 'sm' : ''}`}>
-      {img && <img src={img} alt={label} />}
-      <label className="pi-imgbtn" title={img ? 'เปลี่ยนรูป' : `เพิ่ม${label}`}>
+      {img && <span className="imgpick-has"><img src={img} alt={label} /><button type="button" className="pic-x" title="ลบรูป" aria-label="ลบรูป" onClick={(e) => { e.preventDefault(); onChange(null); }}>×</button></span>}
+      <label className={`pic-btn ${small ? 'icon' : ''}`} title={img ? 'เปลี่ยนรูป' : `ใส่${label}`}>
         <input type="file" accept="image/*" hidden onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }} />
-        {busy ? '…' : img ? 'เปลี่ยน' : `+ ${label}`}
+        {busy ? <span className="pic-busy" /> : <PicIcon size={small ? 20 : 18} plus={!img} />}
+        {!small && <span>{img ? 'เปลี่ยนรูป' : `ใส่${label}`}</span>}
       </label>
-      {img && <button type="button" className="pi-imgbtn" onClick={(e) => { e.preventDefault(); onChange(null); }}>ลบรูป</button>}
     </span>
   );
 }

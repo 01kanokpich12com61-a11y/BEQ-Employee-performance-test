@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { api, Modal } from '@/components/ui';
 import { QTYPES } from '@/lib/stage';
 import { parseSelect } from '@/lib/qselect';
+import PicIcon from '@/components/PicIcon';
 
 const TH = ['ก', 'ข', 'ค', 'ง', 'จ', 'ฉ'];
 const norm = (c) => (c && typeof c === 'object' ? { t: c.t || '', img: c.img || null } : { t: c || '', img: null });
@@ -29,15 +30,15 @@ function ImgPick({ value, onChange, label = 'ใส่รูป', small }) {
       {value ? (
         <span className="imgpick-has">
           <img src={value} alt="" />
-          <button type="button" className="btn ghost sm" onClick={() => onChange(null)}>ลบรูป</button>
+          <button type="button" className="pic-x" title="ลบรูป" aria-label="ลบรูป" onClick={() => onChange(null)}>×</button>
         </span>
       ) : (
-        <label className="btn ghost sm">
+        <label className={`pic-btn ${small ? 'icon' : ''}`} title={label}>
           <input type="file" accept="image/*" hidden onChange={async (e) => {
             setErr('');
             try { onChange(await pickImage(e.target.files?.[0])); } catch (x) { setErr(x.message); }
             e.target.value = '';
-          }} />🖼 {label}
+          }} /><PicIcon size={small ? 20 : 18} />{!small && <span>{label}</span>}
         </label>
       )}
       {err && <span className="small" style={{ color: 'var(--bad)' }}>{err}</span>}
