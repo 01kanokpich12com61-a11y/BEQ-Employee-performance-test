@@ -1,5 +1,6 @@
 import { allExtensions } from './probation';
 import { FINAL } from './evaluation';
+import { monthsToDay, dayToMonths, stageLabel, isPeriodic } from './stage';
 import { q } from './db';
 import { bkkToday } from './util';
 import { WorkCalendar, addDays, daysBetween } from './workcal';
@@ -96,6 +97,21 @@ export async function loadPlans({ activeOnly = true, employeeIds = null } = {}) 
       // Quarterly rounds are for staff who have finished probation (119 days, plus any extension) by the exam date.
       if (x.milestone_day >= 100000 && !a && (e.sd > plan.report || daysBetween(e.sd, plan.report) + 1 < 120 + xt.total)) continue;
       rows.push({ e, x, plan, a });
+    }
+    // Every 6 months after the last round the department has a set for, the latest set is used again,
+    // so long-serving staff get their next round on their own 6-month date. Only the round now due (or
+    // already given) is listed: rounds that passed before the employee was in the system are not chased.
+    const lastSet = mine.filter((m) => isPeriodic(m.milestone_day)).sort((a, b) => b.milestone_day - a.milestone_day)[0];
+    if (lastSet && !e.no_exam) {
+      const tenure = dayToMonths(daysBetween(e.sd, today) + 1);
+      for (let mo = dayToMonths(lastSet.milestone_day) + 6; mo <= tenure + 6; mo += 6) {
+        const day = monthsToDay(mo);
+        const a = byMilestone[`${e.id}:${day}`];
+        const x = { ...((a && examById[a.exam_id]) || lastSet), milestone_day: day, repeat: true, title: `แบบทดสอบประเมิน รอบ ${stageLabel(day)}` };
+        const plan = cal.plan(e.sd, x);
+        if (!plan || (!a && plan.report < addDays(today, -7))) continue;
+        rows.push({ e, x, plan, a });
+      }
     }
     // extra final rounds after an extension: the 119-day exam again, at the new end of probation
     const final = mine.find((m) => m.milestone_day === FINAL);

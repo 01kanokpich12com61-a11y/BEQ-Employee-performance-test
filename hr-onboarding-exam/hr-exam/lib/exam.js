@@ -432,7 +432,7 @@ export async function runDaily({ dryRun = false } = {}) {
   const due = rows
     .filter((r) => !r.a && r.x.auto_send !== false && r.x.mode !== 'hr' && (r.x.count_mode !== 'work' || cal.isWork(today)))
     .filter((r) => today >= r.plan.send && today <= addDays(r.plan.report, grace))
-    .map((r) => ({ employee_id: r.e.id, full_name: r.e.full_name, exam_id: r.x.id, title: r.x.ext ? `${r.x.title} (ยืดทดลองงาน ${r.x.milestone_day} วัน)` : r.x.title, due: r.plan.due, ms: r.x.ext ? r.x.milestone_day : null }));
+    .map((r) => ({ employee_id: r.e.id, full_name: r.e.full_name, exam_id: r.x.id, title: r.x.ext ? `${r.x.title} (ยืดทดลองงาน ${r.x.milestone_day} วัน)` : r.x.title, due: r.plan.due, ms: r.x.ext || r.x.repeat ? r.x.milestone_day : null }));
   const toSend = [];
   for (const d of due) {
     summary.items.push(`${d.full_name}: ${d.title}`);
