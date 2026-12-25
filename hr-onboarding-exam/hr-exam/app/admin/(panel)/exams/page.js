@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { q } from '@/lib/db';
 import { deptKey } from '@/lib/schedule';
 import { AddDepartment } from './DeptActions';
+import { ActionButton } from '@/components/ui';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,7 +16,7 @@ export default async function ExamsPage() {
               count(qq.*) FILTER (WHERE qq.qtype IN ('mc','match','select') AND qq.active AND NOT (qq.qtype='mc' AND qq.correct_index IS NULL))::int mc,
               count(qq.*) FILTER (WHERE qq.qtype IN ('essay','draw') AND qq.active)::int es
          FROM exams x LEFT JOIN questions qq ON qq.exam_id=x.id GROUP BY x.id`),
-    q(`SELECT department FROM employees WHERE active`),
+    q(`SELECT department FROM employees WHERE active AND NOT no_exam`),
   ]);
   const staff = {};
   for (const e of emps) { const k = deptKey(e.department); staff[k] = (staff[k] || 0) + 1; }
@@ -45,6 +46,15 @@ export default async function ExamsPage() {
         <div className="alert warn small">
           พนักงานกลุ่มนี้ยังไม่ได้รับข้อสอบ เพราะแผนกยังไม่มีในคลัง:{' '}
           {Object.entries(missing).map(([n, c], i) => <span key={n}>{i > 0 && ' · '}<b>{n}</b> {c} คน</span>)}
+          <div className="row" style={{ marginTop: 8, gap: 8, flexWrap: 'wrap' }}>
+            <span>ถ้ากลุ่มไหนไม่ต้องสอบ (เช่น ผู้บริหาร) กดปุ่มนี้ แล้วรายการนี้จะหายไป:</span>
+            {Object.entries(missing).filter(([n]) => n !== '(ไม่ได้กรอกแผนก)').map(([n, c]) => (
+              <ActionButton key={n} className="btn ghost sm" url="/api/admin/employees/no-exam" data={{ department: n }}
+                confirm={`ตั้งพนักงานแผนก "${n}" ทั้ง ${c} คนเป็น "ผู้บริหาร · ไม่ต้องสอบ"? ระบบจะไม่ส่งแบบทดสอบและแบบประเมินให้กลุ่มนี้`}>
+                {n}: ไม่ต้องสอบ ({c} คน)
+              </ActionButton>
+            ))}
+          </div>
         </div>
       )}
 

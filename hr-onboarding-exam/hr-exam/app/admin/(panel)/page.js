@@ -34,7 +34,7 @@ export default async function Dashboard() {
          FROM exams x LEFT JOIN questions qq ON qq.exam_id=x.id GROUP BY x.id ORDER BY x.department NULLS FIRST, x.milestone_day`),
     one("SELECT created_at, ok, detail FROM notification_log WHERE kind='cron' ORDER BY created_at DESC LIMIT 1"),
     q('SELECT id, name, cycle FROM departments'),
-    q("SELECT id, full_name, department, start_date::text sd FROM employees WHERE active"),
+    q("SELECT id, full_name, department, start_date::text sd FROM employees WHERE active AND NOT no_exam"),
   ]);
   const me = await getAdmin();
   const [setup, needEval] = await Promise.all([
