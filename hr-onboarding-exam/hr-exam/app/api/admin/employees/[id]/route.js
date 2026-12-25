@@ -26,8 +26,8 @@ export async function PUT(req, { params }) {
     if (clash) return bad('รหัสพนักงานนี้มีอยู่แล้ว');
     await q(
       `UPDATE employees SET emp_code=$2, full_name=$3, department=$4, position=$5, phone=$6, email=$7, start_date=$8,
-              no_exam=COALESCE($9, no_exam), updated_at=now() WHERE id=$1`,
-      [id, data.emp_code, data.full_name, data.department, data.position, data.phone, data.email, data.start_date, data.no_exam ?? null]
+              no_exam=COALESCE($9, no_exam), name_title=CASE WHEN $11 THEN $10 ELSE COALESCE($10, name_title) END, updated_at=now() WHERE id=$1`,
+      [id, data.emp_code, data.full_name, data.department, data.position, data.phone, data.email, data.start_date, data.no_exam ?? null, data.name_title, b.name_title !== undefined]
     );
     if (data.no_exam) await cancelOpenExams(Number(id));
     return ok();

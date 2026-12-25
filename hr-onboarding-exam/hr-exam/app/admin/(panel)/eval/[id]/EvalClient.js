@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { api } from '@/components/ui';
 import { thDate, fmtScore } from '@/lib/util';
 import { EVAL_STAGES, CRITERIA, COMMENT_ROLES, ATTEND, totalPercent } from '@/lib/evaluation';
+import { withTitle } from '@/lib/util';
 
 const FLOW_TH = { self: 'รอพนักงานเขียนความเห็นและเซ็น', sup1: 'รอหัวหน้าชั้นต้นประเมิน', ack1: 'รอพนักงานเซ็นรับทราบ (ชั้นต้น)', sup2: 'รอหัวหน้าชั้นสูงสุดประเมิน', ack2: 'รอพนักงานเซ็นรับทราบ (ชั้นสูงสุด)', hr: 'รอ HR ตรวจทานและเซ็น', coo: 'รอ COO พิจารณาผลและเซ็น', ack: 'รอพนักงานเซ็นรับทราบผล', done: 'ประเมินครบทุกขั้นแล้ว' };
 
@@ -48,7 +49,7 @@ export default function EvalClient({ emp, evals, exams, initialStage }) {
       </div>
 
       <div className="card ev-head">
-        <div><span className="muted small">ชื่อ-นามสกุล</span><b>{emp.full_name}</b></div>
+        <div><span className="muted small">ชื่อ-นามสกุล</span><b>{withTitle(emp)}</b></div>
         <label><span className="muted small">ชื่อเล่น</span><input type="text" value={nick} maxLength={40} onChange={(e) => { setNick(e.target.value); setDirty(true); }} /></label>
         <div><span className="muted small">ตำแหน่ง / ฝ่าย</span><b>{emp.position || '-'}</b><span className="muted small">{emp.department || '-'}</span></div>
         <div><span className="muted small">วันเริ่มงาน</span><b>{thDate(emp.start_date)}</b><span className="muted small">วันนี้เป็นวันที่ {emp.day_no}</span></div>

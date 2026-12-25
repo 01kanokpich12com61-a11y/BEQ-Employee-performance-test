@@ -44,7 +44,7 @@ export async function GET() {
 
   const sheets = [
     ['พนักงาน', emps.map((e) => ({
-      'รหัสพนักงาน': e.emp_code, 'ชื่อ-นามสกุล': e.full_name, 'ชื่อเล่น': e.nickname || '', 'แผนก': e.department || '', 'ตำแหน่ง': e.position || '',
+      'รหัสพนักงาน': e.emp_code, 'คำนำหน้า': e.name_title || '', 'ชื่อ-นามสกุล': e.full_name, 'ชื่อเล่น': e.nickname || '', 'แผนก': e.department || '', 'ตำแหน่ง': e.position || '',
       'วันเริ่มงาน': day(e.start_date), 'เบอร์โทร': e.phone || '', 'อีเมล': e.email || '', 'ผูก LINE แล้ว': yes(e.line_user_id),
       'ชื่อใน LINE': e.line_display_name || '', 'ยังทำงานอยู่': yes(e.active), 'เพิ่มเมื่อ': d(e.created_at),
     }))],

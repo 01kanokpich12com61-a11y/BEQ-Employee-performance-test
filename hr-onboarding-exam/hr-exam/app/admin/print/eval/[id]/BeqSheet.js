@@ -4,6 +4,7 @@ import './beq.css';
 import { EVAL_STAGES, CRITERIA, COMMENT_ROLES, ATTEND, totalPercent } from '@/lib/evaluation';
 import PrintBar from './PrintBar';
 import { entries, LEVEL_TH } from '@/lib/evalEntries';
+import { withTitle } from '@/lib/util';
 
 // Copies of the company's own forms (BEQ):
 //   FM-HR-BEQ-6910-001  ใบประเมินพนักงานทดลองงาน ระยะ 7 วัน (1 page)
@@ -43,7 +44,7 @@ function Head() {
 function Info({ emp, end, top }) {
   return (
     <div className="bq-info" style={{ top: `${top}pt` }}>
-      <div><b>ชื่อ-นามสกุล</b><span className="bq-f" style={{ width: '150pt' }}>{emp.full_name}</span>
+      <div><b>ชื่อ-นามสกุล</b><span className="bq-f" style={{ width: '150pt' }}>{withTitle(emp)}</span>
         <b>ชื่อเล่น</b><span className="bq-f" style={{ width: '62pt' }}>{emp.nickname}</span>
         <b>ตำแหน่ง</b><span className="bq-f" style={{ flex: 1 }}>{emp.position}</span></div>
       <div><b>ฝ่าย</b><span className="bq-f" style={{ width: '110pt' }}>{emp.department}</span>

@@ -820,3 +820,5 @@ table.resp tr.emp-group { border: 0; background: none; padding: 12px 2px 4px; ma
 table.resp tr.emp-group td { text-align: left; }
 .f-check { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; margin: 4px 0 12px; border: 1px solid #e3ebe5; border-radius: 12px; background: #fafcfb; cursor: pointer; }
 .f-check input { width: 18px; height: 18px; margin-top: 2px; accent-color: #2e7d4f; flex: none; }
+.grid.g-title { display: grid; grid-template-columns: 150px 1fr; gap: 12px; }
+@media (max-width: 560px) { .grid.g-title { grid-template-columns: 1fr; } }

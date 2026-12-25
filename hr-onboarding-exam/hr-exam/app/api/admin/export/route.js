@@ -15,9 +15,9 @@ export async function GET(req) {
   const type = new URL(req.url).searchParams.get('type');
   let header, rows;
   if (type === 'employees') {
-    header = ['รหัสพนักงาน', 'ชื่อ-นามสกุล', 'แผนก', 'ตำแหน่ง', 'เบอร์โทร', 'อีเมล', 'วันเริ่มงาน', 'อายุงาน(วัน)', 'ผูก LINE', 'รหัสผูก LINE', 'สถานะ'];
+    header = ['รหัสพนักงาน', 'คำนำหน้า', 'ชื่อ-นามสกุล', 'แผนก', 'ตำแหน่ง', 'เบอร์โทร', 'อีเมล', 'วันเริ่มงาน', 'อายุงาน(วัน)', 'ผูก LINE', 'รหัสผูก LINE', 'สถานะ'];
     const r = await q(`SELECT *, start_date::text sd, ((now() AT TIME ZONE 'Asia/Bangkok')::date - start_date) days FROM employees ORDER BY emp_code`);
-    rows = r.map((e) => [e.emp_code, e.full_name, e.department, e.position, e.phone, e.email, dmy(e.sd), e.days, e.line_user_id ? 'ผูกแล้ว' : 'ยังไม่ผูก', e.link_code, e.active ? 'ใช้งาน' : 'ปิดใช้งาน']);
+    rows = r.map((e) => [e.emp_code, e.name_title || '', e.full_name, e.department, e.position, e.phone, e.email, dmy(e.sd), e.days, e.line_user_id ? 'ผูกแล้ว' : 'ยังไม่ผูก', e.link_code, e.active ? 'ใช้งาน' : 'ปิดใช้งาน']);
   } else {
     header = ['รหัสพนักงาน', 'ชื่อ-นามสกุล', 'แผนก', 'แบบทดสอบ', 'อายุงาน(วัน)', 'สถานะ', 'ส่งลิงก์', 'ส่งคำตอบ', 'คะแนนปรนัย', 'เต็มปรนัย', 'คะแนนอัตนัย', 'เต็มอัตนัย', 'รวม', 'เต็ม', 'ร้อยละ', 'ผล', 'ผู้ตรวจ', 'หมายเหตุ'];
     const r = await q(

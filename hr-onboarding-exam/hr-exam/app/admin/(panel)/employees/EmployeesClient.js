@@ -6,8 +6,9 @@ import { api, Modal, ImportBox, ActionButton } from '@/components/ui';
 import { thDate } from '@/lib/util';
 import Journey from '@/components/Journey';
 import DateInput from '@/components/DateInput';
+import { withTitle, NAME_TITLES } from '@/lib/util';
 
-const EMPTY = { emp_code: '', full_name: '', department: '', position: '', phone: '', email: '', start_date: '' };
+const EMPTY = { emp_code: '', name_title: '', full_name: '', department: '', position: '', phone: '', email: '', start_date: '' };
 
 const deptKey = (d) => String(d || '').trim().toLowerCase().replace(/^(แผนก|ฝ่าย)\s*/, '').replace(/\s+/g, '');
 
@@ -74,7 +75,7 @@ export default function EmployeesClient({ employees, exams, departments = [] }) 
                 )}
                 <tr style={e.active ? undefined : { opacity: 0.55 }}>
                   <td data-label="รหัส" className="mono nowrap">{e.emp_code}</td>
-                  <td className="cell-main">{e.full_name}{!e.active && <> <span className="pill">ปิดใช้งาน</span></>}</td>
+                  <td className="cell-main">{withTitle(e)}{!e.active && <> <span className="pill">ปิดใช้งาน</span></>}</td>
                   <td data-label="แผนก" className="small">{e.department || '-'}<div className="muted">{e.position}</div></td>
                   <td data-label="เริ่มงาน" className="nowrap small">{thDate(e.start_date)}<div className="muted">อายุงาน {e.days} วัน</div></td>
                   <td data-label="LINE">
@@ -108,10 +109,10 @@ export default function EmployeesClient({ employees, exams, departments = [] }) 
             url="/api/admin/employees/import"
             templateName="แบบฟอร์มนำเข้าพนักงาน.xlsx"
             templateRows={[
-              { 'รหัสพนักงาน': 'EMP001', 'ชื่อ-นามสกุล': 'สมชาย ใจดี', 'แผนก': 'ฝ่ายผลิต', 'ตำแหน่ง': 'พนักงานฝ่ายผลิต', 'เบอร์โทร': '0812345678', 'อีเมล': '', 'วันเริ่มงาน': '01/12/2569' },
-              { 'รหัสพนักงาน': 'EMP002', 'ชื่อ-นามสกุล': 'สมหญิง รักงาน', 'แผนก': 'ฝ่ายขาย', 'ตำแหน่ง': 'พนักงานขาย', 'เบอร์โทร': '0898765432', 'อีเมล': 'somying@example.com', 'วันเริ่มงาน': '08/12/2569' },
+              { 'รหัสพนักงาน': 'EMP001', 'คำนำหน้า': 'นาย', 'ชื่อ-นามสกุล': 'สมชาย ใจดี', 'แผนก': 'ฝ่ายผลิต', 'ตำแหน่ง': 'พนักงานฝ่ายผลิต', 'เบอร์โทร': '0812345678', 'อีเมล': '', 'วันเริ่มงาน': '01/12/2569' },
+              { 'รหัสพนักงาน': 'EMP002', 'คำนำหน้า': 'นางสาว', 'ชื่อ-นามสกุล': 'สมหญิง รักงาน', 'แผนก': 'ฝ่ายขาย', 'ตำแหน่ง': 'พนักงานขาย', 'เบอร์โทร': '0898765432', 'อีเมล': 'somying@example.com', 'วันเริ่มงาน': '08/12/2569' },
             ]}
-            help={<>คอลัมน์ที่ต้องมี: <b>รหัสพนักงาน, ชื่อ-นามสกุล, วันเริ่มงาน</b> (ไม่บังคับ: แผนก, ตำแหน่ง, เบอร์โทร, อีเมล, ไม่ต้องสอบ — ใส่ "ใช่" สำหรับผู้บริหาร) · วันที่ใช้ วว/ดด/ปปปป (พ.ศ. หรือ ค.ศ.) เช่น 26/10/2569 · ถ้ารหัสพนักงานซ้ำกับที่มีอยู่ ระบบจะอัปเดตข้อมูลให้</>}
+            help={<>คอลัมน์ที่ต้องมี: <b>รหัสพนักงาน, ชื่อ-นามสกุล, วันเริ่มงาน</b> (ไม่บังคับ: คำนำหน้า, แผนก, ตำแหน่ง, เบอร์โทร, อีเมล, ไม่ต้องสอบ — ใส่ "ใช่" สำหรับผู้บริหาร) · วันที่ใช้ วว/ดด/ปปปป (พ.ศ. หรือ ค.ศ.) เช่น 26/10/2569 · ถ้ารหัสพนักงานซ้ำกับที่มีอยู่ ระบบจะอัปเดตข้อมูลให้</>}
           />
           <div className="actions"><button className="btn ghost" onClick={() => setImporting(false)}>ปิด</button></div>
         </Modal>
@@ -141,7 +142,7 @@ function EmployeeForm({ emp, departments = [], onClose, onSaved }) {
   const isNew = !emp.id;
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   return (
-    <Modal title={isNew ? 'เพิ่มพนักงาน' : `แก้ไข: ${emp.full_name}`} onClose={onClose}>
+    <Modal title={isNew ? 'เพิ่มพนักงาน' : `แก้ไข: ${withTitle(emp)}`} onClose={onClose}>
       <form onSubmit={async (e) => {
         e.preventDefault(); setBusy(true); setErr('');
         try {
@@ -153,7 +154,11 @@ function EmployeeForm({ emp, departments = [], onClose, onSaved }) {
           <label className="f"><span>รหัสพนักงาน *</span><input type="text" value={f.emp_code} onChange={set('emp_code')} required /></label>
           <label className="f"><span>วันเริ่มงาน *</span><DateInput value={f.start_date || ''} onChange={set('start_date')} required /></label>
         </div>
-        <label className="f"><span>ชื่อ-นามสกุล *</span><input type="text" value={f.full_name} onChange={set('full_name')} required /></label>
+        <div className="grid g-title">
+          <label className="f"><span>คำนำหน้า</span><input type="text" list="name-titles" value={f.name_title || ''} onChange={set('name_title')} placeholder="นาย / นาง / นางสาว" />
+            <datalist id="name-titles">{NAME_TITLES.map((t) => <option key={t} value={t} />)}</datalist></label>
+          <label className="f"><span>ชื่อ-นามสกุล *</span><input type="text" value={f.full_name} onChange={set('full_name')} required /></label>
+        </div>
         <div className="grid g2">
           <label className="f"><span>แผนก <span className="muted small">(ใช้เลือกชุดข้อสอบ)</span></span><input type="text" list="emp-depts" value={f.department || ''} onChange={set('department')} />
             <datalist id="emp-depts">{departments.map((d) => <option key={d} value={d} />)}</datalist></label>

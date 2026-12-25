@@ -114,3 +114,12 @@ export function dmyTime(v) {
   const t = new Date(new Date(v).getTime() + 7 * 3600e3).toISOString();
   return `${dmy(t)} ${t.slice(11, 16)}`;
 }
+
+/** คำนำหน้าชื่อ ที่ใช้บ่อย (พิมพ์อย่างอื่นเองได้) */
+export const NAME_TITLES = ['นาย', 'นาง', 'นางสาว', 'ดร.', 'นพ.', 'พญ.', 'ทพ.', 'ทพญ.'];
+/** 'นางสาว' + 'สมใจ รักงาน' → 'นางสาวสมใจ รักงาน' (Thai writes the title straight onto the name). */
+export function withTitle(e) {
+  if (!e) return '';
+  const t = (e.name_title || '').trim();
+  return t ? `${t}${/[a-z.]$/i.test(t) && !t.endsWith('.') ? ' ' : ''}${e.full_name}` : e.full_name;
+}

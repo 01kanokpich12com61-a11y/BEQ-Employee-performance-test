@@ -33,15 +33,23 @@ export function cleanEmployee(src) {
   if (!full_name) return { error: 'ไม่มีชื่อพนักงาน' };
   if (!start_date) return { error: `วันเริ่มงานไม่ถูกต้อง (${startRaw ?? 'ว่าง'})` };
   const s = (v) => (v === null || v === undefined ? null : String(v).trim() || null);
+  // คำนำหน้าชื่อ: its own column, or split off the front of the name ("นางสาวสมใจ รักงาน")
+  let name_title = s(pick('name_title', 'คำนำหน้า', 'คำนำหน้าชื่อ', 'คำนำ', 'Title Name', 'Prefix', 'Name Title'));
+  let nm = String(full_name).trim();
+  if (!name_title && src.name_title === undefined) {
+    const m = nm.match(/^(นางสาว|นาง|นาย|น\.ส\.|ดร\.|นพ\.|พญ\.|ทพญ\.|ทพ\.|Mr\.|Mrs\.|Ms\.|Miss)\s*(.+)$/);
+    if (m && m[2].trim().length > 1) { name_title = m[1] === 'น.ส.' ? 'นางสาว' : m[1]; nm = m[2].trim(); }
+  }
   return {
     data: {
       emp_code: String(emp_code).trim(),
-      full_name: String(full_name).trim(),
+      full_name: nm,
       department: s(pick('department', 'แผนก', 'ฝ่าย', 'หน่วยงาน', 'ฝ่าย/แผนก', 'Department', 'Dept')),
       position: s(pick('position', 'ตำแหน่ง', 'ตำแหน่งงาน', 'Position', 'Job Title', 'Title')),
       phone: s(pick('phone', 'เบอร์โทร', 'เบอร์โทรศัพท์', 'โทรศัพท์', 'มือถือ', 'เบอร์', 'Phone', 'Tel', 'Mobile')),
       email: s(pick('email', 'อีเมล', 'อีเมล์', 'Email', 'E-mail')),
       start_date,
+      name_title,
       // ผู้บริหาร / ไม่ต้องสอบ: true, false, or undefined when the column is not in the file (keep what is saved)
       no_exam: yesNo(src.no_exam !== undefined ? src.no_exam : pick('ไม่ต้องสอบ', 'ผู้บริหาร', 'ยกเว้นสอบ', 'no exam', 'executive')),
     },
@@ -58,17 +66,17 @@ export async function upsertEmployee(d) {
   const existing = await one('SELECT id FROM employees WHERE emp_code=$1', [d.emp_code]);
   if (existing) {
     await q(
-      `UPDATE employees SET full_name=$2, department=$3, position=$4, phone=$5, email=$6, start_date=$7, no_exam=COALESCE($8, no_exam), updated_at=now()
+      `UPDATE employees SET full_name=$2, department=$3, position=$4, phone=$5, email=$6, start_date=$7, no_exam=COALESCE($8, no_exam), name_title=COALESCE($9, name_title), updated_at=now()
         WHERE id=$1`,
-      [existing.id, d.full_name, d.department, d.position, d.phone, d.email, d.start_date, d.no_exam ?? null]
+      [existing.id, d.full_name, d.department, d.position, d.phone, d.email, d.start_date, d.no_exam ?? null, d.name_title]
     );
     if (d.no_exam) await cancelOpenExams(existing.id);
     return { id: existing.id, created: false };
   }
   const r = await one(
-    `INSERT INTO employees (emp_code, full_name, department, position, phone, email, start_date, link_code, no_exam)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
-    [d.emp_code, d.full_name, d.department, d.position, d.phone, d.email, d.start_date, await uniqueLinkCode(), !!d.no_exam]
+    `INSERT INTO employees (emp_code, full_name, department, position, phone, email, start_date, link_code, no_exam, name_title)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
+    [d.emp_code, d.full_name, d.department, d.position, d.phone, d.email, d.start_date, await uniqueLinkCode(), !!d.no_exam, d.name_title]
   );
   return { id: r.id, created: true };
 }

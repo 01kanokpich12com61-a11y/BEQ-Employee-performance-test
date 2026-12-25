@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 export default async function EmployeesPage() {
   await requireFull();
   const [emps, exams, asg, cal] = await Promise.all([
-    q(`SELECT id, emp_code, full_name, department, position, phone, email, start_date::text start_date,
+    q(`SELECT id, emp_code, name_title, full_name, department, position, phone, email, start_date::text start_date,
               line_user_id IS NOT NULL linked, line_display_name, link_code, active, no_exam,
               ((now() AT TIME ZONE 'Asia/Bangkok')::date - start_date) days
          FROM employees ORDER BY active DESC, start_date DESC, emp_code`),

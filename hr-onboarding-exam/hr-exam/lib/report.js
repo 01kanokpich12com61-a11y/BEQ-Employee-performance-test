@@ -4,6 +4,7 @@ import { push, text, lineConfigured } from './line';
 import { appUrl, bkkToday, thDate, fmtScore } from './util';
 import { loadPlans, addDays as addD } from './schedule';
 import { stageName } from './stage';
+import { withTitle } from './util';
 
 function secret() {
   return process.env.CRON_SECRET || process.env.ADMIN_PASSWORD || 'report';
@@ -31,7 +32,7 @@ export async function buildReport(date, milestone, plans = null) {
   const ids = mine.map((r) => r.e.id);
   const sets = new Set(mine.map((r) => r.x.id));
   const rows = ids.length ? await q(
-    `SELECT e.id, e.emp_code, e.full_name, e.department, e.position, e.start_date::text start_date,
+    `SELECT e.id, e.emp_code, e.name_title, e.full_name, e.department, e.position, e.start_date::text start_date,
             a.id AS assignment_id, a.status, a.mc_score, a.mc_max, a.essay_score, a.essay_max, a.total_score, a.max_score,
             a.passed, a.grader_note, a.submitted_at, a.due_date::text due,
             (a.set_signature <> 'hr' AND (a.submitted_at AT TIME ZONE 'Asia/Bangkok')::date > a.due_date) AS late
@@ -64,7 +65,7 @@ export function reportText(rep) {
     const score = p.state === 'passed' || p.state === 'failed' ? ` ${fmtScore(p.total_score)}/${fmtScore(p.max_score)} (${p.pct}%)` : '';
     const mark = p.state === 'passed' ? '✅' : p.state === 'failed' ? '❌' : '⏳';
     const note = p.grader_note ? `\n   📝 ${String(p.grader_note).slice(0, 200)}` : '';
-    return `${i + 1}. ${p.full_name}${p.department ? ` · ${p.department}` : ''}\n   ${mark} ${STATE_TH[p.state]}${score}${p.late ? ' · ส่งช้า' : ''}${note}`;
+    return `${i + 1}. ${withTitle(p)}${p.department ? ` · ${p.department}` : ''}\n   ${mark} ${STATE_TH[p.state]}${score}${p.late ? ' · ส่งช้า' : ''}${note}`;
   });
   return [
     `📊 รายงานผลแบบทดสอบพนักงาน ${stageName(rep.milestone)} (ฝ่าย HR)`,

@@ -12,7 +12,7 @@ export default async function EvalPage({ params, searchParams }) {
   const sp = await searchParams;
   if (!/^\d+$/.test(id)) notFound();
   const emp = await one(
-    `SELECT id, emp_code, full_name, nickname, department, position, start_date::text start_date,
+    `SELECT id, emp_code, name_title, full_name, nickname, department, position, start_date::text start_date,
             ((now() AT TIME ZONE 'Asia/Bangkok')::date - start_date) + 1 AS day_no
        FROM employees WHERE id=$1`, [id]);
   if (!emp) notFound();

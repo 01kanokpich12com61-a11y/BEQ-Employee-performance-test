@@ -15,7 +15,7 @@ export default async function ReviewPage({ params }) {
   const { emp: e, stage: s } = await params;
   const employeeId = Number(e), stage = Number(s);
   if (!Number.isInteger(employeeId) || !EVAL_STAGES.includes(stage)) notFound();
-  const emp = await one(`SELECT id, emp_code, full_name, nickname, department, position, start_date::text start_date FROM employees WHERE id=$1`, [employeeId]);
+  const emp = await one(`SELECT id, emp_code, name_title, full_name, nickname, department, position, start_date::text start_date FROM employees WHERE id=$1`, [employeeId]);
   if (!emp) notFound();
   const [v, dept, exam] = await Promise.all([
     loadEval(employeeId, stage), deptOf(employeeId),

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { api } from '@/components/ui';
 import SignaturePad from '@/components/SignaturePad';
 import { CRITERIA, ATTEND, totalPercent } from '@/lib/evaluation';
+import { withTitle } from '@/lib/util';
 
 const RESULTS = { pass: 'ผ่าน', continue: 'ทดลองงานต่อ', fail: 'ไม่ผ่าน' };
 const choices = (stage) => (stage >= 60 ? ['pass', 'fail', 'continue'] : ['fail', 'continue']);
@@ -42,7 +43,7 @@ export default function ReviewClient({ emp, stage, flow, flowLabel, steps, parts
       </div>
 
       <div className="card ev-head">
-        <div><span className="muted small">ชื่อ-นามสกุล</span><b>{emp.full_name}{emp.nickname ? ` (${emp.nickname})` : ''}</b></div>
+        <div><span className="muted small">ชื่อ-นามสกุล</span><b>{withTitle(emp)}{emp.nickname ? ` (${emp.nickname})` : ''}</b></div>
         <div><span className="muted small">ตำแหน่ง / ฝ่าย</span><b>{emp.position || '-'}</b><span className="muted small">{emp.department || '-'}</span></div>
         <div><span className="muted small">วันเริ่มงาน</span><b>{emp.start}</b></div>
         <div><span className="muted small">แบบทดสอบ</span><b>{!exam ? 'ยังไม่ได้ส่ง' : exam.status === 'graded' ? `ได้ ${exam.score}` : exam.status === 'submitted' ? 'ส่งแล้ว รอตรวจข้อเขียน' : 'ยังไม่ได้ทำ'}</b></div>
