@@ -13,7 +13,7 @@ function Table({ rows, empty }) {
       <thead><tr><th>พนักงาน</th><th>แผนก</th><th>ระยะ</th><th>ขั้นตอนตอนนี้</th><th>ตั้งแต่</th><th /></tr></thead>
       <tbody>{rows.map((r) => (
         <tr key={`${r.employee_id}-${r.stage}`}>
-          <td><b>{r.full_name}</b>{r.nickname ? <span className="muted small"> ({r.nickname})</span> : null}<div className="muted small">{r.emp_code}</div></td>
+          <td><b className="nm">{r.full_name}</b>{r.nickname ? <span className="muted small"> ({r.nickname})</span> : null}<div className="muted small">{r.emp_code}</div></td>
           <td>{r.department || '-'}</td><td>{r.stage} วัน</td>
           <td><span className={`pill ${['sup1', 'sup2', 'hr', 'coo'].includes(r.flow) ? 'warn' : ''}`}>{FLOW_LABEL[r.flow]}</span></td>
           <td className="small muted">{r.flow_at ? thDateTime(r.flow_at) : '-'}</td>

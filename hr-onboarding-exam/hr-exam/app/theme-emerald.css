@@ -828,3 +828,7 @@ table.resp tr.emp-group td { text-align: left; }
 .xt-row { display: grid; grid-template-columns: 140px 1fr; gap: 10px; }
 .xt-list { margin: 0 0 8px; padding-left: 18px; font-size: 13.5px; }
 @media (max-width: 560px) { .xt-row { grid-template-columns: 1fr; } }
+/* names stay on one line in tables (desktop); the column widens instead */
+@media (min-width: 861px) {
+  table.t td.cell-main, table.t td.nm, table.t td .nm { white-space: nowrap; }
+}

@@ -51,7 +51,7 @@ export default async function GradingPage() {
           <h2>ตรวจล่าสุด</h2>
           <div className="tw"><table className="t"><tbody>{done.map((a) => (
             <tr key={a.id}>
-              <td>{a.full_name} <span className="muted small">{a.emp_code}</span></td>
+              <td className="nm">{a.full_name} <span className="muted small">{a.emp_code}</span></td>
               <td className="small">{a.title}</td>
               <td>{fmtScore(a.total_score)}/{fmtScore(a.max_score)} <span className={`pill ${a.passed ? 'ok' : 'bad'}`}>{a.passed ? 'ผ่าน' : 'ไม่ผ่าน'}</span></td>
               <td className="small muted">{a.graded_by} · {thDateTime(a.graded_at)}</td>
