@@ -1,6 +1,6 @@
 import { ok, bad, body } from '@/lib/http';
 import { one } from '@/lib/db';
-import { EVAL_STAGES } from '@/lib/evaluation';
+import { isEvalStage } from '@/lib/evaluation';
 import { entries, LEVEL_TH } from '@/lib/evalEntries';
 import { FLOW_LABEL, flowPos, startFlow, loadEval, completeStep, deptOf, nextStep } from '@/lib/evalFlow';
 
@@ -15,7 +15,7 @@ async function find(token) {
 export async function GET(_req, { params }) {
   const { token } = await params;
   const a = await find(token);
-  if (!a || !EVAL_STAGES.includes(a.stage)) return bad('ไม่พบแบบประเมิน', 404);
+  if (!a || !isEvalStage(a.stage)) return bad('ไม่พบแบบประเมิน', 404);
   if (!['submitted', 'graded'].includes(a.status)) return ok({ flow: null });
   const v = await loadEval(a.employee_id, a.stage);
   const dept = await deptOf(a.employee_id);
@@ -42,7 +42,7 @@ export async function GET(_req, { params }) {
 export async function POST(req, { params }) {
   const { token } = await params;
   const a = await find(token);
-  if (!a || !EVAL_STAGES.includes(a.stage)) return bad('ไม่พบแบบประเมิน', 404);
+  if (!a || !isEvalStage(a.stage)) return bad('ไม่พบแบบประเมิน', 404);
   if (!['submitted', 'graded'].includes(a.status)) return bad('ส่งแบบทดสอบก่อน แล้วจึงเขียนความเห็น');
   const b = await body(req);
   if (b.action === 'self') {

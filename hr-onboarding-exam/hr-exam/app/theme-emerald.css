@@ -822,3 +822,9 @@ table.resp tr.emp-group td { text-align: left; }
 .f-check input { width: 18px; height: 18px; margin-top: 2px; accent-color: #2e7d4f; flex: none; }
 .grid.g-title { display: grid; grid-template-columns: 150px 1fr; gap: 12px; }
 @media (max-width: 560px) { .grid.g-title { grid-template-columns: 1fr; } }
+/* probation extension box */
+.xt { padding: 12px 14px; margin: 4px 0 12px; border: 1px solid #ecdcb0; border-radius: 12px; background: #fffaf0; }
+.xt-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.xt-row { display: grid; grid-template-columns: 140px 1fr; gap: 10px; }
+.xt-list { margin: 0 0 8px; padding-left: 18px; font-size: 13.5px; }
+@media (max-width: 560px) { .xt-row { grid-template-columns: 1fr; } }

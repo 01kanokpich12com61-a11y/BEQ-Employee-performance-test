@@ -1,3 +1,5 @@
+import { allExtensions } from './probation';
+import { FINAL } from './evaluation';
 import { q } from './db';
 import { bkkToday } from './util';
 import { WorkCalendar, addDays, daysBetween } from './workcal';
@@ -74,21 +76,36 @@ export async function loadPlans({ activeOnly = true, employeeIds = null } = {}) 
     q(ACTIVE_EXAMS_SQL),
     q('SELECT id, employee_id, exam_id, milestone_day, status, passed FROM assignments'),
   ]);
-  const byKey = Object.fromEntries(asg.map((a) => [`${a.employee_id}:${a.exam_id}`, a]));
+  const byKey = Object.fromEntries(asg.map((a) => [`${a.employee_id}:${a.exam_id}:${a.milestone_day}`, a]));
   // An exam already given for a milestone stays the one that counts, even if the department set changes later.
   const byMilestone = Object.fromEntries(asg.map((a) => [`${a.employee_id}:${a.milestone_day}`, a]));
   const examById = Object.fromEntries(exams.map((x) => [x.id, x]));
+  const ext = await allExtensions(emps.map((e) => e.id));
   const rows = [];
   for (const e of emps) {
-    for (const picked of pickExams(exams, e.department)) {
-      const a = byKey[`${e.id}:${picked.id}`] || byMilestone[`${e.id}:${picked.milestone_day}`];
+    const xt = ext[e.id] || { shift: 0, total: 0, rounds: [] };
+    const mine = pickExams(exams, e.department);
+    for (const picked of mine) {
+      const a = byKey[`${e.id}:${picked.id}:${picked.milestone_day}`] || byMilestone[`${e.id}:${picked.milestone_day}`];
       if (e.no_exam && (!a || a.status === 'expired')) continue; // ผู้บริหาร / ไม่ต้องสอบ: nothing is sent or chased
       const x = (a && examById[a.exam_id]) || picked;
-      const plan = cal.plan(e.sd, x);
+      // probation extended before this round went out: it moves later by the days extended
+      const start = !a && xt.shift && x.milestone_day <= FINAL ? addDays(e.sd, xt.shift) : e.sd;
+      const plan = cal.plan(start, x);
       if (!plan) continue; // quarterly round without an exam date yet
-      // Quarterly rounds are for staff who have finished probation (119 days) by the exam date.
-      if (x.milestone_day >= 100000 && !a && (e.sd > plan.report || daysBetween(e.sd, plan.report) + 1 < 120)) continue;
+      // Quarterly rounds are for staff who have finished probation (119 days, plus any extension) by the exam date.
+      if (x.milestone_day >= 100000 && !a && (e.sd > plan.report || daysBetween(e.sd, plan.report) + 1 < 120 + xt.total)) continue;
       rows.push({ e, x, plan, a });
+    }
+    // extra final rounds after an extension: the 119-day exam again, at the new end of probation
+    const final = mine.find((m) => m.milestone_day === FINAL);
+    for (const stage of xt.rounds) {
+      const a = byMilestone[`${e.id}:${stage}`];
+      const base = (a && examById[a.exam_id]) || final;
+      if (!base || (e.no_exam && (!a || a.status === 'expired'))) continue;
+      const x = { ...base, milestone_day: stage, ext: true, auto_send: true };
+      const plan = cal.plan(e.sd, x);
+      if (plan) rows.push({ e, x, plan, a });
     }
   }
   return { cal, today, exams, rows };

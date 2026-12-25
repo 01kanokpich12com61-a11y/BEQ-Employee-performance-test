@@ -15,10 +15,10 @@ const fromSaved = (stage, e) => e ? {
   ratings: CRITERIA.map((_, i) => e.ratings?.[i] ?? null), result: e.result, comments: e.comments || {},
 } : blank(stage);
 
-export default function EvalClient({ emp, evals, exams, initialStage }) {
+export default function EvalClient({ emp, evals, exams, initialStage, stages = EVAL_STAGES }) {
   const router = useRouter();
   const [stage, setStage] = useState(initialStage);
-  const [forms, setForms] = useState(() => Object.fromEntries(EVAL_STAGES.map((s) => [s, fromSaved(s, evals[s])])));
+  const [forms, setForms] = useState(() => Object.fromEntries(stages.map((s) => [s, fromSaved(s, evals[s])])));
   const [nick, setNick] = useState(emp.nickname || '');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
@@ -56,7 +56,7 @@ export default function EvalClient({ emp, evals, exams, initialStage }) {
       </div>
 
       <div className="ev-tabs" role="tablist">
-        {EVAL_STAGES.map((s) => {
+        {stages.map((s) => {
           const saved = !!evals[s];
           return (
             <button key={s} type="button" role="tab" aria-selected={s === stage} className={`ev-tab${s === stage ? ' on' : ''}`} onClick={() => { setStage(s); setMsg(null); }}>

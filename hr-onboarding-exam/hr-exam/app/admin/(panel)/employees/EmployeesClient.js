@@ -75,7 +75,8 @@ export default function EmployeesClient({ employees, exams, departments = [] }) 
                 )}
                 <tr style={e.active ? undefined : { opacity: 0.55 }}>
                   <td data-label="รหัส" className="mono nowrap">{e.emp_code}</td>
-                  <td className="cell-main">{withTitle(e)}{!e.active && <> <span className="pill">ปิดใช้งาน</span></>}</td>
+                  <td className="cell-main">{withTitle(e)}{!e.active && <> <span className="pill">ปิดใช้งาน</span></>}
+                    {e.ext && <div><span className="pill warn" title={`สิ้นสุดทดลองงาน ${thDate(e.ext.end)}`}>ยืดทดลองงาน +{e.ext.total} วัน</span></div>}</td>
                   <td data-label="แผนก" className="small">{e.department || '-'}<div className="muted">{e.position}</div></td>
                   <td data-label="เริ่มงาน" className="nowrap small">{thDate(e.start_date)}<div className="muted">อายุงาน {e.days} วัน</div></td>
                   <td data-label="LINE">
@@ -170,6 +171,7 @@ function EmployeeForm({ emp, departments = [], onClose, onSaved }) {
           <input type="checkbox" checked={!!f.no_exam} onChange={(e) => setF({ ...f, no_exam: e.target.checked })} />
           <span><b>ผู้บริหาร · ไม่ต้องสอบ</b><br /><span className="muted small">ไม่ส่งแบบทดสอบและไม่มีแบบประเมินทดลองงาน · ข้อสอบที่ส่งไปแล้วแต่ยังไม่เปิดทำจะถูกยกเลิก</span></span>
         </label>
+        {!isNew && !f.no_exam && <ExtendBox emp={emp} />}
         {!isNew && (
           <div className="alert info small">
             LINE: {emp.linked ? <>ผูกแล้ว {emp.line_display_name && `(${emp.line_display_name})`}</> : <>ยังไม่ผูก · รหัสผูก <b>{emp.link_code}</b></>}
@@ -196,7 +198,7 @@ function AssignForm({ emp, exams, onClose }) {
   const router = useRouter();
   // Their department's sets and the shared sets, minus milestones they already have.
   const k = deptKey(emp.department);
-  const given = new Set(exams.filter((x) => emp.asg[x.id]).map((x) => x.milestone_day));
+  const given = new Set(exams.filter((x) => emp.asg[`${x.id}:${x.milestone_day}`]).map((x) => x.milestone_day));
   const available = exams
     .filter((x) => !given.has(x.milestone_day) && x.department && deptKey(x.department) === k)
     .sort((a, b) => a.milestone_day - b.milestone_day);
@@ -238,5 +240,50 @@ function AssignForm({ emp, exams, onClose }) {
         )}
       </div>
     </Modal>
+  );
+}
+
+/** ยืดระยะทดลองงาน: any number of days; rounds still to come move later, or an extra final round is added. */
+function ExtendBox({ emp }) {
+  const router = useRouter();
+  const [days, setDays] = useState('');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+  const [ext, setExt] = useState(emp.ext);
+  async function go(method) {
+    if (method === 'DELETE' && !confirm('ยกเลิกการยืดทดลองงานครั้งล่าสุด?')) return;
+    setBusy(true); setMsg(null);
+    try {
+      const r = await api(`/api/admin/employees/${emp.id}/extend`, method, method === 'POST' ? { days: Number(days), note } : undefined);
+      setMsg({ ok: true, t: method === 'DELETE' ? 'ยกเลิกการยืดครั้งล่าสุดแล้ว'
+        : r.mode === 'round' ? `ยืดแล้ว · เพิ่มรอบสอบและประเมินใหม่ที่ ${r.stage} วัน` : `ยืดแล้ว · รอบที่ยังไม่ถึงเลื่อนออกไป ${days} วัน` });
+      setDays(''); setNote('');
+      router.refresh();
+      const total = (ext?.total || 0) + (method === 'POST' ? Number(days) : -(ext?.rows?.at(-1)?.days || 0));
+      setExt(total > 0 ? { ...(ext || {}), total, end: null, rows: method === 'POST' ? [...(ext?.rows || []), { id: Date.now(), days: Number(days), note }] : (ext?.rows || []).slice(0, -1) } : null);
+    } catch (x) { setMsg({ ok: false, t: x.message }); }
+    setBusy(false);
+  }
+  return (
+    <div className="xt">
+      <div className="xt-head"><b>ยืดระยะทดลองงาน</b>
+        {ext ? <span className="pill warn">ยืดแล้ว {ext.total} วัน{ext.end ? ` · สิ้นสุด ${thDate(ext.end)}` : ''}</span> : <span className="muted small">ปกติสิ้นสุดที่ 119 วัน</span>}</div>
+      <p className="muted small" style={{ margin: '4px 0 8px' }}>
+        ถ้ายังไม่ถึงรอบ 119 วัน รอบสอบและประเมินที่ยังไม่ถึงจะเลื่อนออกไปตามจำนวนวันที่ยืด · ถ้าผ่านรอบ 119 วันไปแล้ว ระบบเพิ่มรอบสอบ (ชุด 119 วัน) และแบบประเมินใหม่ตอนครบช่วงที่ยืด
+      </p>
+      {ext?.rows?.length > 0 && (
+        <ul className="xt-list">{ext.rows.map((r) => <li key={r.id}>+{r.days} วัน{r.note ? ` · ${r.note}` : ''}{r.by ? <span className="muted"> · {r.by}</span> : null}</li>)}</ul>
+      )}
+      <div className="xt-row">
+        <label className="f"><span>ยืดเพิ่ม (วัน)</span><input type="number" min="1" max="240" inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value)} placeholder="เช่น 30" /></label>
+        <label className="f"><span>เหตุผล (ไม่บังคับ)</span><input type="text" value={note} onChange={(e) => setNote(e.target.value)} placeholder="เช่น ผลประเมิน 119 วัน: ทดลองงานต่อ" /></label>
+      </div>
+      <div className="row">
+        <button type="button" className="btn sm" disabled={busy || !(Number(days) > 0)} onClick={() => go('POST')}>{busy ? 'กำลังบันทึก…' : 'ยืดทดลองงาน'}</button>
+        {ext && <button type="button" className="btn ghost sm" disabled={busy} onClick={() => go('DELETE')}>ยกเลิกการยืดครั้งล่าสุด</button>}
+      </div>
+      {msg && <div className={`alert ${msg.ok ? 'ok' : 'bad'} small`} style={{ marginTop: 8 }}>{msg.t}</div>}
+    </div>
   );
 }

@@ -31,15 +31,16 @@ export async function POST(req) {
   const todayIso = bkkToday();
   const diff = daysBetween(e.sd, todayIso);
   const today = diff < 0 ? diff : diff + 1; // first day at work = day 1; negative = days before starting
-  const byExam = Object.fromEntries(asg.map((a) => [a.exam_id, a]));
+  const byExam = Object.fromEntries(asg.map((a) => [`${a.exam_id}:${a.milestone_day}`, a]));
+  const at = (x) => byExam[`${x.id}:${x.milestone_day}`];
   const openOnes = asg.filter((a) => ['pending', 'sent', 'in_progress'].includes(a.status));
   const plans = Object.fromEntries(exams.map((x) => [x.id, cal.plan(e.sd, x)]));
   const stops = exams.filter((x) => x.milestone_day < 360).map((x) => ({
     day: x.milestone_day,
     unit: x.count_mode === 'work' ? 'วันทำงาน' : 'วัน',
-    state: openOnes[0] && openOnes[0].exam_id === x.id ? 'current' : forEmployee(stopStateByDate(byExam[x.id], plans[x.id], todayIso)),
+    state: openOnes[0] && openOnes[0].exam_id === x.id && Number(openOnes[0].milestone_day) === x.milestone_day ? 'current' : forEmployee(stopStateByDate(at(x), plans[x.id], todayIso)),
   }));
-  const next = exams.find((x) => x.auto_send !== false && x.mode !== 'hr' && !byExam[x.id] && plans[x.id] && plans[x.id].report >= todayIso && (x.milestone_day < 100000 || daysBetween(e.sd, plans[x.id].report) >= 119));
+  const next = exams.find((x) => x.auto_send !== false && x.mode !== 'hr' && !at(x) && plans[x.id] && plans[x.id].report >= todayIso && (x.milestone_day < 100000 || daysBetween(e.sd, plans[x.id].report) >= 119));
   return ok({
     name: e.full_name,
     today,

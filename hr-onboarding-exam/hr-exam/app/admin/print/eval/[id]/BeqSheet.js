@@ -101,7 +101,7 @@ function Single({ emp, end, ev, form, stage = 7 }) {
     <>
     <section className="bq-page">
       <Head />
-      <h1 className="bq-title" style={{ top: '64pt' }}>ใบประเมินพนักงานทดลองงาน ระยะ {stage} วัน</h1>
+      <h1 className="bq-title" style={{ top: '64pt' }}>ใบประเมินพนักงานทดลองงาน ระยะ {stage} วัน{stage > 119 ? ' (ยืดทดลองงาน)' : ''}</h1>
       <Info emp={emp} end={end} top={91} />
       <table className="bq-t" style={{ top: '143pt', left: '21pt', width: '553pt' }}>
         <colgroup><col style={{ width: '291pt' }} /><col /></colgroup>
@@ -112,7 +112,7 @@ function Single({ emp, end, ev, form, stage = 7 }) {
               <tbody>
                 <tr><th colSpan={7} className="bq-hd" style={{ height: '38pt' }}>สถิติการมาทำงานและความประพฤติ</th></tr>
                 <tr className="bq-c" style={{ height: '24pt' }}><th>ครั้งที่</th><th>ระยะเวลา</th>{ATTEND.map(([k, l]) => <th key={k}>{l}</th>)}</tr>
-                <tr className="bq-c" style={{ height: '24pt' }}><td>{EVAL_STAGES.indexOf(stage) + 1}.</td><td>{stage} วัน</td>{ATTEND.map(([k]) => <td key={k}>{num(cur[k])}</td>)}</tr>
+                <tr className="bq-c" style={{ height: '24pt' }}><td>{EVAL_STAGES.indexOf(stage) + 1 || EVAL_STAGES.length + 1}.</td><td>{stage} วัน</td>{ATTEND.map(([k]) => <td key={k}>{num(cur[k])}</td>)}</tr>
               </tbody>
             </table>
             <Notes7 />
@@ -338,19 +338,19 @@ function Later({ emp, end, ev, dates, form, stages = LATER }) {
 }
 
 /** ?stage=7 / 30 / 60 / 90 / 119 → that round alone; later → 30–119 on one sheet; all → 7–119 on one sheet. */
-export function pickForm(stageParam, latest = 7) {
+export function pickForm(stageParam, latest = 7, extra = []) {
   if (stageParam === 'all' || stageParam === 'later') return stageParam;
   const n = Number(stageParam);
-  return EVAL_STAGES.includes(n) ? n : latest;
+  return EVAL_STAGES.includes(n) || extra.includes(n) ? n : latest;
 }
 
-export default function BeqSheet({ emp, rows, stageParam, dates, end, usingForm = false, docs = {} }) {
+export default function BeqSheet({ emp, rows, stageParam, dates, end, usingForm = false, docs = {}, extra = [] }) {
   const ev = Object.fromEntries(rows.map((r) => [r.stage, r]));
   const latest = rows.at(-1)?.stage || 7;
-  const which = pickForm(stageParam, latest);
+  const which = pickForm(stageParam, latest, extra);
   return (
     <div className="pf-root bq-root">
-      <PrintBar id={emp.id} which={which} usingForm={usingForm} />
+      <PrintBar id={emp.id} which={which} usingForm={usingForm} extra={extra} />
       {which === 'all' ? <Later emp={emp} end={end} ev={ev} dates={dates} form={docs.all || FORMS[7]} stages={EVAL_STAGES} />
         : which === 'later' ? <Later emp={emp} end={end} ev={ev} dates={dates} form={docs.later || FORMS[30]} />
           : <Single emp={emp} end={end} ev={ev} stage={which} form={docs[which] || FORMS[7]} />}

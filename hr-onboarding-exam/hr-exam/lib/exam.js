@@ -11,12 +11,13 @@ import { parseSelect, scoreSelect } from './qselect';
  * Avoids handing out a set identical to one already given for the same exam.
  * Returns the assignment row, or the existing one if already created.
  */
-export async function createAssignment(employeeId, examId, dueDate = null) {
-  const existing = await one('SELECT * FROM assignments WHERE employee_id=$1 AND exam_id=$2', [employeeId, examId]);
-  if (existing) return { assignment: existing, created: false };
-
+/** milestone: given for an extra probation round (the same exam again at a later day); default = the exam's own. */
+export async function createAssignment(employeeId, examId, dueDate = null, milestone = null) {
   const exam = await one('SELECT * FROM exams WHERE id=$1', [examId]);
   if (!exam) throw new Error('ไม่พบแบบทดสอบ');
+  const ms = Number(milestone) || exam.milestone_day;
+  const existing = await one('SELECT * FROM assignments WHERE employee_id=$1 AND exam_id=$2 AND milestone_day=$3', [employeeId, examId, ms]);
+  if (existing) return { assignment: existing, created: false };
   // Questions still waiting for an answer (imported without one) are never drawn.
   const pool = await q("SELECT id, qtype, choices, extra FROM questions WHERE exam_id=$1 AND active AND NOT (qtype='mc' AND correct_index IS NULL)", [examId]);
   // "mc_count" draws from the auto-graded kinds, "essay_count" from the ones HR grades.
@@ -52,18 +53,18 @@ export async function createAssignment(employeeId, examId, dueDate = null) {
   if (!dueDate) {
     const emp = await one('SELECT start_date::text AS sd FROM employees WHERE id=$1', [employeeId]);
     if (!emp) throw new Error('ไม่พบพนักงาน');
-    dueDate = (await getCalendar()).plan(emp.sd, exam)?.due || bkkToday();
+    dueDate = (await getCalendar()).plan(emp.sd, { ...exam, milestone_day: ms })?.due || bkkToday();
   }
   const today = bkkToday();
   if (dueDate < today) dueDate = today;
   const row = await one(
     `INSERT INTO assignments (employee_id, exam_id, milestone_day, token, layout, set_signature, due_date)
      VALUES ($1,$2,$3,$4,$5,$6,$7::date)
-     ON CONFLICT (employee_id, exam_id) DO NOTHING RETURNING *`,
-    [employeeId, examId, exam.milestone_day, randomToken(), JSON.stringify(layout), sig, dueDate]
+     ON CONFLICT (employee_id, exam_id, milestone_day) DO NOTHING RETURNING *`,
+    [employeeId, examId, ms, randomToken(), JSON.stringify(layout), sig, dueDate]
   );
   if (!row) {
-    const again = await one('SELECT * FROM assignments WHERE employee_id=$1 AND exam_id=$2', [employeeId, examId]);
+    const again = await one('SELECT * FROM assignments WHERE employee_id=$1 AND exam_id=$2 AND milestone_day=$3', [employeeId, examId, ms]);
     return { assignment: again, created: false };
   }
   return { assignment: row, created: true };
@@ -431,13 +432,13 @@ export async function runDaily({ dryRun = false } = {}) {
   const due = rows
     .filter((r) => !r.a && r.x.auto_send !== false && r.x.mode !== 'hr' && (r.x.count_mode !== 'work' || cal.isWork(today)))
     .filter((r) => today >= r.plan.send && today <= addDays(r.plan.report, grace))
-    .map((r) => ({ employee_id: r.e.id, full_name: r.e.full_name, exam_id: r.x.id, title: r.x.title, due: r.plan.due }));
+    .map((r) => ({ employee_id: r.e.id, full_name: r.e.full_name, exam_id: r.x.id, title: r.x.ext ? `${r.x.title} (ยืดทดลองงาน ${r.x.milestone_day} วัน)` : r.x.title, due: r.plan.due, ms: r.x.ext ? r.x.milestone_day : null }));
   const toSend = [];
   for (const d of due) {
     summary.items.push(`${d.full_name}: ${d.title}`);
     if (dryRun) continue;
     try {
-      const { assignment, created } = await createAssignment(d.employee_id, d.exam_id, d.due);
+      const { assignment, created } = await createAssignment(d.employee_id, d.exam_id, d.due, d.ms);
       if (created) summary.created++;
       toSend.push(assignment.id);
     } catch (e) {
@@ -607,7 +608,7 @@ export async function recordResults(examId, rows, grader = 'HR') {
                                 started_at, submitted_at, graded_at, graded_by, total_score, max_score, passed, grader_note)
        VALUES ($1,$2,$3,$4,'[]'::jsonb,'hr','graded',COALESCE($5::date, (now() AT TIME ZONE 'Asia/Bangkok')::date),
                now(), now(), now(), $6, $7, $8, $9, $10)
-       ON CONFLICT (employee_id, exam_id) DO UPDATE SET status='graded', graded_at=now(), graded_by=$6,
+       ON CONFLICT (employee_id, exam_id, milestone_day) DO UPDATE SET status='graded', graded_at=now(), graded_by=$6,
          total_score=$7, max_score=$8, passed=$9, grader_note=$10, submitted_at=COALESCE(assignments.submitted_at, now())`,
       [r.employee_id, exam.id, exam.milestone_day, randomToken(), exam.exam_on, grader, score, full, passed, note]
     );

@@ -58,7 +58,7 @@ function ensureSchema() {
       const s = sql();
       const v = await s.query("SELECT value FROM settings WHERE key='schema_v'").catch(() => []);
       const ver = Number(v[0]?.value || 0);
-      if (ver >= 20) return;
+      if (ver >= 21) return;
       if (ver < 3) {
         await s.query('CREATE TABLE IF NOT EXISTS holidays (d DATE PRIMARY KEY, name TEXT NOT NULL)');
         await s.query("ALTER TABLE exams ADD COLUMN IF NOT EXISTS count_mode TEXT NOT NULL DEFAULT 'calendar'");
@@ -204,6 +204,23 @@ function ensureSchema() {
         // v20: คำนำหน้าชื่อ (นาย / นาง / นางสาว / ดร. …) kept apart from the name.
         await s.query('ALTER TABLE employees ADD COLUMN IF NOT EXISTS name_title TEXT');
         await s.query("INSERT INTO settings(key,value) VALUES('schema_v','20') ON CONFLICT(key) DO UPDATE SET value='20'");
+      }
+      if (ver < 21) {
+        // v21: probation extensions. An extra final round gives the same exam again under a new milestone,
+        // so one exam may be given twice to a person (once per milestone); its form number is its own day.
+        await s.query(`CREATE TABLE IF NOT EXISTS probation_ext (
+          id SERIAL PRIMARY KEY,
+          employee_id INT NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+          days INT NOT NULL CHECK (days > 0),
+          mode TEXT NOT NULL CHECK (mode IN ('shift','round')),
+          stage INT,
+          note TEXT,
+          created_by TEXT,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+        await s.query('ALTER TABLE assignments DROP CONSTRAINT IF EXISTS assignments_employee_id_exam_id_key');
+        await s.query('CREATE UNIQUE INDEX IF NOT EXISTS assignments_emp_exam_ms ON assignments (employee_id, exam_id, milestone_day)');
+        await s.query('ALTER TABLE eval_docs DROP CONSTRAINT IF EXISTS eval_docs_form_check');
+        await s.query("INSERT INTO settings(key,value) VALUES('schema_v','21') ON CONFLICT(key) DO UPDATE SET value='21'");
       }
     })().catch((e) => { _schema = null; throw e; });
   }

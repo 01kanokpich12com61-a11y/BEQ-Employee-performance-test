@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import { getAdmin, isManager } from '@/lib/auth';
 import { one, q } from '@/lib/db';
-import { EVAL_STAGES, ATTEND } from '@/lib/evaluation';
+import { isEvalStage, ATTEND } from '@/lib/evaluation';
 import { loadEval, deptOf, canAct, canDecide, FLOW_LABEL, nextStep, flowPos, ratesAt, pendingHeads } from '@/lib/evalFlow';
 import { entries, LEVEL_OF, LEVEL_TH } from '@/lib/evalEntries';
 import { thDate } from '@/lib/util';
@@ -14,7 +14,7 @@ export default async function ReviewPage({ params }) {
   const me = await getAdmin();
   const { emp: e, stage: s } = await params;
   const employeeId = Number(e), stage = Number(s);
-  if (!Number.isInteger(employeeId) || !EVAL_STAGES.includes(stage)) notFound();
+  if (!Number.isInteger(employeeId) || !isEvalStage(stage)) notFound();
   const emp = await one(`SELECT id, emp_code, name_title, full_name, nickname, department, position, start_date::text start_date FROM employees WHERE id=$1`, [employeeId]);
   if (!emp) notFound();
   const [v, dept, exam] = await Promise.all([

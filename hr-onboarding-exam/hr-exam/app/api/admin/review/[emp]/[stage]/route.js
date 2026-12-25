@@ -1,6 +1,6 @@
 import { ok, bad, body } from '@/lib/http';
 import { getAdmin, isManager } from '@/lib/auth';
-import { EVAL_STAGES } from '@/lib/evaluation';
+import { isEvalStage } from '@/lib/evaluation';
 import { loadEval, deptOf, canAct, canDecide, completeStep, skipStep } from '@/lib/evalFlow';
 
 // หัวหน้าชั้นต้น / ชั้นสูงสุด / HR complete their step of an employee's evaluation; HR, COO and CEO may skip a stuck step.
@@ -9,7 +9,7 @@ export async function POST(req, { params }) {
   if (!me) return bad('กรุณาเข้าสู่ระบบ', 401);
   const { emp, stage } = await params;
   const employeeId = Number(emp), st = Number(stage);
-  if (!Number.isInteger(employeeId) || !EVAL_STAGES.includes(st)) return bad('ไม่พบแบบประเมิน', 404);
+  if (!Number.isInteger(employeeId) || !isEvalStage(st)) return bad('ไม่พบแบบประเมิน', 404);
   const v = await loadEval(employeeId, st);
   if (!v?.flow) return bad('แบบประเมินนี้ยังไม่เริ่ม (พนักงานต้องส่งแบบทดสอบก่อน)');
   const b = await body(req);

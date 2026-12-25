@@ -1,5 +1,11 @@
 // Probation evaluation form (แบบประเมินผลการทดลองงาน) that HR fills in after each exam and prints.
 export const EVAL_STAGES = [7, 30, 60, 90, 119];
+// After a probation extension there may be an extra final round, numbered by its day (119 + days extended).
+export const FINAL = 119;
+export const MAX_EXT = 240; // the extra round stays below the yearly rounds (360+)
+export const isExtStage = (s) => Number(s) > FINAL && Number(s) <= FINAL + MAX_EXT;
+/** A probation stage that has an evaluation: 7/30/60/90/119, or an extra round after an extension. */
+export const isEvalStage = (s) => EVAL_STAGES.includes(Number(s)) || isExtStage(s);
 
 export const CRITERIA = [
   'การรักษาและปฏิบัติตามกฎข้อบังคับของบริษัท',
@@ -44,7 +50,7 @@ const numOrNull = (v) => {
 
 export function cleanEvaluation(b) {
   const stage = Number(b.stage);
-  if (!EVAL_STAGES.includes(stage)) return { error: 'ระยะประเมินไม่ถูกต้อง' };
+  if (!isEvalStage(stage)) return { error: 'ระยะประเมินไม่ถูกต้อง' };
   const out = { stage };
   for (const [k] of ATTEND) {
     const v = numOrNull(b[k]);

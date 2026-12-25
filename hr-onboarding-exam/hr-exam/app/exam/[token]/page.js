@@ -4,7 +4,7 @@ import { thDate, thDateTime, bkkToday } from '@/lib/util';
 import { getCalendar, stopStateByDate, daysBetween, examsForEmployee, ACTIVE_EXAMS_SQL, forEmployee } from '@/lib/schedule';
 import ExamClient from './ExamClient';
 import EvalFlowBox from '@/components/EvalFlowBox';
-import { EVAL_STAGES } from '@/lib/evaluation';
+import { isEvalStage } from '@/lib/evaluation';
 import { stageLabel, isPeriodic } from '@/lib/stage';
 const unitLabel = (x) => (x.milestone_day >= 360 ? stageLabel(x.milestone_day) : `${x.milestone_day} ${x.count_mode === 'work' ? 'วันทำงาน' : 'วัน'}`);
 
@@ -42,7 +42,7 @@ export default async function ExamPage({ params }) {
         <p>{a.title}</p>
         <p>ส่งเมื่อ {thDateTime(a.submitted_at)}</p>
         <p>ฝ่าย HR จะตรวจและแจ้งผลให้ทราบภายหลัง</p>
-        {EVAL_STAGES.includes(a.milestone_day) && <EvalFlowBox token={token} />}
+        {isEvalStage(a.milestone_day) && <EvalFlowBox token={token} />}
       </Card>
     );
   }
@@ -59,11 +59,11 @@ export default async function ExamPage({ params }) {
   const todayIso = bkkToday();
   const diff = daysBetween(sd, todayIso);
   const today = diff < 0 ? diff : diff + 1;
-  const byExam = Object.fromEntries(mine.map((m) => [m.exam_id, m]));
+  const byExam = Object.fromEntries(mine.map((m) => [`${m.exam_id}:${m.milestone_day}`, m]));
   const stops = exams.filter((x) => x.milestone_day < 360).map((x) => ({
     day: x.milestone_day,
     unit: x.count_mode === 'work' ? 'วันทำงาน' : 'วัน',
-    state: x.id === a.exam_id ? 'current' : forEmployee(stopStateByDate(byExam[x.id], cal.plan(sd, x), todayIso)),
+    state: x.id === a.exam_id && x.milestone_day === a.milestone_day ? 'current' : forEmployee(stopStateByDate(byExam[`${x.id}:${x.milestone_day}`], cal.plan(sd, x), todayIso)),
   }));
   const mine1 = exams.find((x) => x.id === a.exam_id);
   const report = mine1 ? cal.plan(sd, mine1)?.report || null : null;
@@ -72,7 +72,7 @@ export default async function ExamPage({ params }) {
       token={token}
       journey={{ stops, today }}
       info={{
-        evalStage: EVAL_STAGES.includes(a.milestone_day),
+        evalStage: isEvalStage(a.milestone_day),
         company, title: a.title, unit: mine1?.count_mode === 'work' ? 'วันทำงาน' : 'วัน', label: mine1 ? unitLabel(mine1) : '', reportOn: report ? thDate(report) : null, reportTomorrow: report ? daysBetween(todayIso, report) === 1 : false, description: a.description, name: a.full_name, code: a.emp_code, milestone: a.milestone_day,
         due: thDate(a.due), dueToday: a.due === bkkToday(), overdue: a.due < bkkToday(), timeLimit: a.time_limit_min, startedAt: a.started_at ? new Date(a.started_at).toISOString() : null,
         mcCount: questions.filter((x) => ['mc', 'match', 'select'].includes(x.type)).length, essayCount: questions.filter((x) => ['essay', 'draw'].includes(x.type)).length,
