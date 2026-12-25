@@ -818,3 +818,5 @@ table.t tr.emp-group td { background: #f3f7f4; font-weight: 600; color: #1f3a2e;
 table.t tr.emp-group:hover td { background: #f3f7f4; }
 table.resp tr.emp-group { border: 0; background: none; padding: 12px 2px 4px; margin: 0; }
 table.resp tr.emp-group td { text-align: left; }
+.f-check { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; margin: 4px 0 12px; border: 1px solid #e3ebe5; border-radius: 12px; background: #fafcfb; cursor: pointer; }
+.f-check input { width: 18px; height: 18px; margin-top: 2px; accent-color: #2e7d4f; flex: none; }

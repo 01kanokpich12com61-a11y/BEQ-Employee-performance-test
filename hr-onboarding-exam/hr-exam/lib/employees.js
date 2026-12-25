@@ -42,24 +42,38 @@ export function cleanEmployee(src) {
       phone: s(pick('phone', 'เบอร์โทร', 'เบอร์โทรศัพท์', 'โทรศัพท์', 'มือถือ', 'เบอร์', 'Phone', 'Tel', 'Mobile')),
       email: s(pick('email', 'อีเมล', 'อีเมล์', 'Email', 'E-mail')),
       start_date,
+      // ผู้บริหาร / ไม่ต้องสอบ: true, false, or undefined when the column is not in the file (keep what is saved)
+      no_exam: yesNo(src.no_exam !== undefined ? src.no_exam : pick('ไม่ต้องสอบ', 'ผู้บริหาร', 'ยกเว้นสอบ', 'no exam', 'executive')),
     },
   };
+}
+
+function yesNo(v) {
+  if (v === undefined || v === null || v === '') return undefined;
+  if (typeof v === 'boolean') return v;
+  return /^(1|y|yes|true|ใช่|ไม่ต้อง|ไม่ต้องสอบ|ยกเว้น|ผู้บริหาร|x|✓|✔)$/i.test(String(v).trim());
 }
 
 export async function upsertEmployee(d) {
   const existing = await one('SELECT id FROM employees WHERE emp_code=$1', [d.emp_code]);
   if (existing) {
     await q(
-      `UPDATE employees SET full_name=$2, department=$3, position=$4, phone=$5, email=$6, start_date=$7, updated_at=now()
+      `UPDATE employees SET full_name=$2, department=$3, position=$4, phone=$5, email=$6, start_date=$7, no_exam=COALESCE($8, no_exam), updated_at=now()
         WHERE id=$1`,
-      [existing.id, d.full_name, d.department, d.position, d.phone, d.email, d.start_date]
+      [existing.id, d.full_name, d.department, d.position, d.phone, d.email, d.start_date, d.no_exam ?? null]
     );
+    if (d.no_exam) await cancelOpenExams(existing.id);
     return { id: existing.id, created: false };
   }
   const r = await one(
-    `INSERT INTO employees (emp_code, full_name, department, position, phone, email, start_date, link_code)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
-    [d.emp_code, d.full_name, d.department, d.position, d.phone, d.email, d.start_date, await uniqueLinkCode()]
+    `INSERT INTO employees (emp_code, full_name, department, position, phone, email, start_date, link_code, no_exam)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
+    [d.emp_code, d.full_name, d.department, d.position, d.phone, d.email, d.start_date, await uniqueLinkCode(), !!d.no_exam]
   );
   return { id: r.id, created: true };
+}
+
+/** Someone marked ไม่ต้องสอบ: exams not yet opened are called off (anything started or handed in is kept). */
+export async function cancelOpenExams(employeeId) {
+  await q("UPDATE assignments SET status='expired' WHERE employee_id=$1 AND status IN ('pending','sent')", [employeeId]);
 }

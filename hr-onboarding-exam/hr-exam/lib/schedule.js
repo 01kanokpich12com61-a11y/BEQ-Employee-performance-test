@@ -64,7 +64,7 @@ export async function loadPlans({ activeOnly = true, employeeIds = null } = {}) 
   const [cal, emps, exams, asg] = await Promise.all([
     getCalendar(),
     q(
-      `SELECT id, emp_code, full_name, department, position, line_user_id, active, start_date::text AS sd
+      `SELECT id, emp_code, full_name, department, position, line_user_id, active, no_exam, start_date::text AS sd
          FROM employees
         WHERE start_date <= $1::date + 60 ${activeOnly ? 'AND active' : ''}
           ${employeeIds ? 'AND id = ANY($2::int[])' : ''}
@@ -82,6 +82,7 @@ export async function loadPlans({ activeOnly = true, employeeIds = null } = {}) 
   for (const e of emps) {
     for (const picked of pickExams(exams, e.department)) {
       const a = byKey[`${e.id}:${picked.id}`] || byMilestone[`${e.id}:${picked.milestone_day}`];
+      if (e.no_exam && (!a || a.status === 'expired')) continue; // ผู้บริหาร / ไม่ต้องสอบ: nothing is sent or chased
       const x = (a && examById[a.exam_id]) || picked;
       const plan = cal.plan(e.sd, x);
       if (!plan) continue; // quarterly round without an exam date yet

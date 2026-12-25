@@ -11,7 +11,7 @@ export default async function EmployeesPage() {
   await requireFull();
   const [emps, exams, asg, cal] = await Promise.all([
     q(`SELECT id, emp_code, full_name, department, position, phone, email, start_date::text start_date,
-              line_user_id IS NOT NULL linked, line_display_name, link_code, active,
+              line_user_id IS NOT NULL linked, line_display_name, link_code, active, no_exam,
               ((now() AT TIME ZONE 'Asia/Bangkok')::date - start_date) days
          FROM employees ORDER BY active DESC, start_date DESC, emp_code`),
     q(ACTIVE_EXAMS_SQL),
@@ -29,7 +29,7 @@ export default async function EmployeesPage() {
   const rows = emps.map((e) => {
     const mine = byEmp[e.id] || {};
     const list = asg.filter((a) => a.employee_id === e.id);
-    const stops = examsForEmployee(exams, e.department, list).filter((x) => x.milestone_day < 360).map((x) => {
+    const stops = e.no_exam ? [] : examsForEmployee(exams, e.department, list).filter((x) => x.milestone_day < 360).map((x) => {
       const p = cal.plan(e.start_date, x);
       return { day: x.milestone_day, send: p.send, report: p.report, state: stopStateByDate(mine[x.id], p, today) };
     });

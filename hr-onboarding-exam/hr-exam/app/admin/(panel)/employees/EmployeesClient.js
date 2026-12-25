@@ -83,7 +83,7 @@ export default function EmployeesClient({ employees, exams, departments = [] }) 
                       : <button className="btn ghost sm" onClick={() => setCodeFor(e)}>รหัส {e.link_code}</button>}
                   </td>
                   <td data-label="เส้นทาง">
-                    <Journey size="sm" today={e.days} stops={e.stops} />
+                    {e.no_exam ? <span className="pill">ผู้บริหาร · ไม่ต้องสอบ</span> : <Journey size="sm" today={e.days} stops={e.stops} />}
                   </td>
                   <td className="nowrap">
                     <button className="btn ghost sm" onClick={() => setEdit({ ...e })}>แก้ไข</button>{' '}
@@ -111,7 +111,7 @@ export default function EmployeesClient({ employees, exams, departments = [] }) 
               { 'รหัสพนักงาน': 'EMP001', 'ชื่อ-นามสกุล': 'สมชาย ใจดี', 'แผนก': 'ฝ่ายผลิต', 'ตำแหน่ง': 'พนักงานฝ่ายผลิต', 'เบอร์โทร': '0812345678', 'อีเมล': '', 'วันเริ่มงาน': '01/12/2569' },
               { 'รหัสพนักงาน': 'EMP002', 'ชื่อ-นามสกุล': 'สมหญิง รักงาน', 'แผนก': 'ฝ่ายขาย', 'ตำแหน่ง': 'พนักงานขาย', 'เบอร์โทร': '0898765432', 'อีเมล': 'somying@example.com', 'วันเริ่มงาน': '08/12/2569' },
             ]}
-            help={<>คอลัมน์ที่ต้องมี: <b>รหัสพนักงาน, ชื่อ-นามสกุล, วันเริ่มงาน</b> (ไม่บังคับ: แผนก, ตำแหน่ง, เบอร์โทร, อีเมล) · วันที่ใช้ วว/ดด/ปปปป (พ.ศ. หรือ ค.ศ.) เช่น 26/10/2569 · ถ้ารหัสพนักงานซ้ำกับที่มีอยู่ ระบบจะอัปเดตข้อมูลให้</>}
+            help={<>คอลัมน์ที่ต้องมี: <b>รหัสพนักงาน, ชื่อ-นามสกุล, วันเริ่มงาน</b> (ไม่บังคับ: แผนก, ตำแหน่ง, เบอร์โทร, อีเมล, ไม่ต้องสอบ — ใส่ "ใช่" สำหรับผู้บริหาร) · วันที่ใช้ วว/ดด/ปปปป (พ.ศ. หรือ ค.ศ.) เช่น 26/10/2569 · ถ้ารหัสพนักงานซ้ำกับที่มีอยู่ ระบบจะอัปเดตข้อมูลให้</>}
           />
           <div className="actions"><button className="btn ghost" onClick={() => setImporting(false)}>ปิด</button></div>
         </Modal>
@@ -161,6 +161,10 @@ function EmployeeForm({ emp, departments = [], onClose, onSaved }) {
           <label className="f"><span>เบอร์โทร</span><input type="text" value={f.phone || ''} onChange={set('phone')} /></label>
           <label className="f"><span>อีเมล</span><input type="email" value={f.email || ''} onChange={set('email')} /></label>
         </div>
+        <label className="f-check">
+          <input type="checkbox" checked={!!f.no_exam} onChange={(e) => setF({ ...f, no_exam: e.target.checked })} />
+          <span><b>ผู้บริหาร · ไม่ต้องสอบ</b><br /><span className="muted small">ไม่ส่งแบบทดสอบและไม่มีแบบประเมินทดลองงาน · ข้อสอบที่ส่งไปแล้วแต่ยังไม่เปิดทำจะถูกยกเลิก</span></span>
+        </label>
         {!isNew && (
           <div className="alert info small">
             LINE: {emp.linked ? <>ผูกแล้ว {emp.line_display_name && `(${emp.line_display_name})`}</> : <>ยังไม่ผูก · รหัสผูก <b>{emp.link_code}</b></>}

@@ -58,7 +58,7 @@ function ensureSchema() {
       const s = sql();
       const v = await s.query("SELECT value FROM settings WHERE key='schema_v'").catch(() => []);
       const ver = Number(v[0]?.value || 0);
-      if (ver >= 18) return;
+      if (ver >= 19) return;
       if (ver < 3) {
         await s.query('CREATE TABLE IF NOT EXISTS holidays (d DATE PRIMARY KEY, name TEXT NOT NULL)');
         await s.query("ALTER TABLE exams ADD COLUMN IF NOT EXISTS count_mode TEXT NOT NULL DEFAULT 'calendar'");
@@ -194,6 +194,11 @@ function ensureSchema() {
         await s.query("ALTER TABLE evaluations ADD COLUMN IF NOT EXISTS results JSONB NOT NULL DEFAULT '{}'");
         await s.query("ALTER TABLE evaluations ADD COLUMN IF NOT EXISTS signs JSONB NOT NULL DEFAULT '{}'");
         await s.query("INSERT INTO settings(key,value) VALUES('schema_v','18') ON CONFLICT(key) DO UPDATE SET value='18'");
+      }
+      if (ver < 19) {
+        // v19: executives (and anyone HR marks) get no exams and so no probation evaluation.
+        await s.query('ALTER TABLE employees ADD COLUMN IF NOT EXISTS no_exam BOOLEAN NOT NULL DEFAULT false');
+        await s.query("INSERT INTO settings(key,value) VALUES('schema_v','19') ON CONFLICT(key) DO UPDATE SET value='19'");
       }
     })().catch((e) => { _schema = null; throw e; });
   }

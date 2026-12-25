@@ -1,6 +1,6 @@
 import { guard } from '@/lib/auth';
 import { ok, bad, body, dbError } from '@/lib/http';
-import { cleanEmployee, uniqueLinkCode } from '@/lib/employees';
+import { cleanEmployee, uniqueLinkCode, cancelOpenExams } from '@/lib/employees';
 import { q, one } from '@/lib/db';
 
 export async function PUT(req, { params }) {
@@ -25,9 +25,11 @@ export async function PUT(req, { params }) {
     const clash = await one('SELECT id FROM employees WHERE emp_code=$1 AND id<>$2', [data.emp_code, id]);
     if (clash) return bad('รหัสพนักงานนี้มีอยู่แล้ว');
     await q(
-      `UPDATE employees SET emp_code=$2, full_name=$3, department=$4, position=$5, phone=$6, email=$7, start_date=$8, updated_at=now() WHERE id=$1`,
-      [id, data.emp_code, data.full_name, data.department, data.position, data.phone, data.email, data.start_date]
+      `UPDATE employees SET emp_code=$2, full_name=$3, department=$4, position=$5, phone=$6, email=$7, start_date=$8,
+              no_exam=COALESCE($9, no_exam), updated_at=now() WHERE id=$1`,
+      [id, data.emp_code, data.full_name, data.department, data.position, data.phone, data.email, data.start_date, data.no_exam ?? null]
     );
+    if (data.no_exam) await cancelOpenExams(Number(id));
     return ok();
   } catch (e) { return dbError(e); }
 }
