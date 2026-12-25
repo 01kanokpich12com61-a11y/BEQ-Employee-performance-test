@@ -116,7 +116,6 @@ export default async function Dashboard() {
   const readySets = examSets.filter((b) => b.mc + b.es > 0);
   const firstEmpty = examSets.find((b) => b.mc + b.es === 0);
   const emptyDept = firstEmpty && depts.find((d) => d.name === firstEmpty.department);
-  const defaultPw = process.env.ADMIN_PASSWORD === 'hr12345';
   const steps = [
     { done: !!setup.company?.trim(), t: 'ใส่ชื่อบริษัท', d: 'แสดงบนหน้าแรกและหัวแบบประเมิน', href: '/admin/settings', go: 'ตั้งค่า' },
     { done: lineConfigured(), t: 'เชื่อม LINE Official Account', d: 'ระบบใช้ส่งข้อสอบและเตือนพนักงานอัตโนมัติ', href: '/admin/settings', go: 'เชื่อม LINE' },
@@ -128,7 +127,6 @@ export default async function Dashboard() {
     { done: stats.employees > 0 && stats.unlinked === 0, t: 'ให้พนักงานผูก LINE', d: stats.unlinked ? `ยังไม่ผูก ${stats.unlinked} คน · แจกรหัสผูก LINE ตอนปฐมนิเทศ` : 'ผูกครบทุกคนแล้ว', href: '/admin/employees', go: 'ดูรหัสผูก' },
     { done: setup.holidays > 0, t: 'ตรวจวันหยุดบริษัท', d: setup.holidays ? `มีวันหยุดข้างหน้า ${setup.holidays} วัน` : 'ยังไม่มีวันหยุดในปีนี้', href: '/admin/holidays', go: 'วันหยุด' },
     { done: setup.users > 0, t: 'สร้างบัญชีให้ HR, COO และ CEO', d: setup.users ? `มีบัญชีแล้ว ${setup.users} คน` : 'แต่ละคนเข้าด้วยชื่อผู้ใช้ของตัวเอง ระบบบันทึกได้ว่าใครตรวจอะไร', href: ['admin', 'hr', 'coo', 'ceo'].includes(me?.role) ? '/admin/users' : undefined, go: 'เพิ่มผู้ใช้' },
-    { done: !defaultPw, t: 'เปลี่ยนรหัสหลัก (admin)', d: defaultPw ? 'ยังเป็นรหัสเริ่มต้น hr12345 เปลี่ยนที่ Vercel → Settings → Environment Variables → ADMIN_PASSWORD แล้วกด Redeploy' : 'เปลี่ยนจากรหัสเริ่มต้นแล้ว' },
   ];
   const required = steps.filter((x) => !x.optional);
   const doneCount = required.filter((x) => x.done).length;
