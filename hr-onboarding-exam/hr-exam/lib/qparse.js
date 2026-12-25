@@ -21,6 +21,7 @@ export function normalizeThai(s) {
     .replace(/\u0e4d([\u0e48-\u0e4b]?)\u0e32/g, '$1\u0e33') // nikhahit (+ tone) + sara aa -> (tone +) sara am
     .replace(/\u0e40\u0e40/g, '\u0e41') // two sara e -> sara ae
     .replace(/[\u200b\u00ad\ufeff]/g, '')
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffd]/g, '\ufffd') // unreadable glyphs from some PDFs: one marker
     .replace(/\u00a0/g, ' ')
     .replace(/\r\n?/g, '\n')
     .replace(/[ \t]+/g, ' ');
@@ -48,78 +49,206 @@ function startsChoice(line) {
   return { idx: letterIndex(m[1]), text: m[2].trim() };
 }
 
+// Marks that show the right choice in the paper itself: "* ข. …", "ข. … ✓", "(ถูก)", "[x]".
+const MARK_HEAD = /^\s*(?:\*+|[✓✔√☑■●]|\[\s*[xX✓✔]\s*\])\s*/;
+const MARK_TAIL = /\s*(?:\*+|[✓✔√☑]|\((?:ถูก|ตอบ|เฉลย|correct|answer)\)|\[\s*[xX✓✔]\s*\]|<-+|←+)\s*$/i;
+// One answer for the current question: "เฉลย ข" / "ตอบ: ค" / "คำตอบที่ถูก (ง)" / "Answer: b"
+const ONE_ANS = /^(?:เฉลย|ตอบ|คำตอบ(?:ที่ถูก(?:ต้อง)?)?|answer|ans)\s*[:：.\-=]?\s*(?:ข้อ\s*)?\(?\s*([ก-ฉ]|[a-fA-F])\s*[.)]?\s*(?:$|\s)/i;
+// A written answer / marking guide for an essay question: "แนวคำตอบ: …", "เฉลย: …"
+const GUIDE = /^(?:แนว(?:ทาง)?(?:การ)?คำตอบ|แนวการตอบ|เกณฑ์(?:การ)?ให้คะแนน|เฉลย|คำตอบ)\s*[:：]\s*(.+)$/;
+
+/** Which style sets one choice apart from the rest (highlight, red, underline, bold), or -1. */
+function styledAnswer(styles) {
+  const n = styles.filter((x) => x !== null).length;
+  if (n < 2) return null;
+  for (const f of ['h', 'r', 'u', 'b']) {
+    const hit = styles.map((x, i) => (x && x.includes(f) ? i : -1)).filter((i) => i >= 0);
+    if (hit.length === 1) return { i: hit[0], f };
+  }
+  return null;
+}
+// The style most of a stretch of text has: flags held by over half of its non-space characters.
+function styleOf(st, from, to, text) {
+  const cnt = {}; let total = 0;
+  for (let i = from; i < to; i++) {
+    if (!text[i] || /\s/.test(text[i])) continue;
+    total++;
+    for (const f of st?.[i] || '') if (f !== '-') cnt[f] = (cnt[f] || 0) + 1;
+  }
+  if (!total) return '';
+  return Object.keys(cnt).filter((f) => cnt[f] > total / 2).join('');
+}
+
 export function parseExamText(raw) {
-  const text = normalizeThai(raw);
-  const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+  return parseExamLines(String(raw || '').split(/\r?\n/).map((text) => ({ text })));
+}
+
+/**
+ * lines: [{ text, st?, img? }] from a PDF / Word / pasted text (st = style flags per character, img = picture).
+ * Returns questions with pictures (question picture and picture choices) and the answer when the paper shows it:
+ * an answer key, "เฉลย ข" under a question, a mark beside a choice, or one choice styled differently.
+ */
+export function parseExamLines(input) {
   const questions = [];
   const key = {};
   let cur = null;
   let lastNo = 0;
   let inKey = false;
+  let pendingImg = null; // a picture after the last choice: usually the next question's
 
-  const pushChoiceRun = (line) => {
-    // A line may hold several choices: "ก. แดง ข. เขียว ค. ฟ้า ง. ดำ"
-    for (const part of line.split(C_SPLIT)) {
-      const c = startsChoice(part.trim());
-      if (c && cur) {
-        cur.choices[c.idx] = c.text;
-        cur._last = c.idx;
-      } else if (cur) {
-        appendText(part.trim());
-      }
+  const join = (a, b) => (!a ? b : /[\u0e00-\u0e7f]$/.test(a) && /^[\u0e00-\u0e7f]/.test(b) ? a + b : `${a} ${b}`);
+  const setChoice = (idx, txt, sty) => {
+    let t = txt;
+    let marked = false;
+    if (MARK_HEAD.test(t)) { t = t.replace(MARK_HEAD, ''); marked = true; }
+    if (MARK_TAIL.test(t)) { t = t.replace(MARK_TAIL, ''); marked = true; }
+    cur.choices[idx] = t.trim();
+    cur.styles[idx] = sty || '';
+    if (marked) cur.marked = idx;
+    cur._last = idx;
+  };
+  const appendText = (t, sty) => {
+    if (!t || !cur) return;
+    if (cur._last !== null && cur._last !== undefined) {
+      let x = join(cur.choices[cur._last] || '', t);
+      if (MARK_TAIL.test(x)) { x = x.replace(MARK_TAIL, ''); cur.marked = cur._last; }
+      cur.choices[cur._last] = x.trim();
+    } else cur.body = join(cur.body, t).trim();
+  };
+  // A line may hold several choices: "ก. แดง ข. เขียว ค. ฟ้า ง. ดำ"
+  const pushChoiceRun = (line, st, base = 0, full = line) => {
+    const re = new RegExp(C_SPLIT.source, 'g');
+    const cuts = [0];
+    let m;
+    while ((m = re.exec(line))) if (m.index > 0) cuts.push(m.index);
+    cuts.push(line.length);
+    for (let k = 0; k < cuts.length - 1; k++) {
+      const raw = line.slice(cuts[k], cuts[k + 1]);
+      const part = raw.trim();
+      const c = startsChoice(part);
+      const lead = raw.length - raw.trimStart().length;
+      if (c && cur) setChoice(c.idx, c.text, styleOf(st, base + cuts[k] + lead + (part.length - c.text.length), base + cuts[k + 1], full));
+      else if (cur) appendText(part);
     }
   };
-  // A wrapped Thai line continues the word without a space; other text gets one.
-  const join = (a, b) => (!a ? b : /[\u0e00-\u0e7f]$/.test(a) && /^[\u0e00-\u0e7f]/.test(b) ? a + b : `${a} ${b}`);
-  const appendText = (t) => {
-    if (!t || !cur) return;
-    if (cur._last !== undefined && cur._last !== null) cur.choices[cur._last] = join(cur.choices[cur._last] || '', t).trim();
-    else cur.body = join(cur.body, t).trim();
+  const addImg = (img, toChoice) => {
+    if (!img || !cur) return false;
+    if (toChoice !== null && toChoice !== undefined) {
+      if (!cur.cimg[toChoice]) { cur.cimg[toChoice] = img; return true; }
+    }
+    if (!cur.media) { cur.media = img; return true; }
+    if (cur.mediaLead) {
+      // the picture met before this question's number belonged to the question before it
+      const prev = questions[questions.length - 2];
+      if (prev && !prev.media) prev.media = cur.media; else if (prev) prev.extraImg = (prev.extraImg || 0) + 1;
+      cur.media = img; cur.mediaLead = false; return true;
+    }
+    cur.extraImg = (cur.extraImg || 0) + 1;
+    return true;
   };
 
-  for (const line of lines) {
+  for (const ln of input) {
+    const text0 = normalizeThai(ln.text || '');
+    const lead = text0.length - text0.trimStart().length;
+    const line = text0.trim();
+    const st = ln.st ? ln.st.slice(lead) : null;
+    const img = ln.img || null;
+
+    if (!line) {
+      if (!img) continue;
+      if (!cur) { pendingImg = img; continue; }
+      // a picture alone: the empty choice just before it, the question while no choices yet, else the next question
+      const empty = cur._last !== null && cur._last !== undefined && !cur.choices[cur._last] && !cur.cimg[cur._last];
+      if (empty) addImg(img, cur._last);
+      else if (cur._last === null || cur._last === undefined) addImg(img, null);
+      else pendingImg = img;
+      continue;
+    }
+
     const kh = line.match(KEY_HEAD);
     if (kh) {
-      inKey = true;
-      for (const m of kh[1].matchAll(KEY_PAIR)) key[Number(m[1])] = letterIndex(m[2]);
-      continue;
+      const pairs = [...kh[1].matchAll(KEY_PAIR)];
+      const one = line.match(ONE_ANS);
+      const guide = line.match(GUIDE);
+      if (pairs.length) { inKey = true; for (const m2 of pairs) key[Number(m2[1])] = letterIndex(m2[2]); continue; }
+      if (one && cur && !inKey) { cur.ans = letterIndex(one[1]); continue; }
+      if (guide && cur && !inKey && !cur.choices.some(Boolean)) { cur.guide = join(cur.guide || '', guide[1]); continue; }
+      if (!kh[1].trim()) { inKey = true; continue; }
     }
     if (inKey) {
       const pairs = [...line.matchAll(KEY_PAIR)];
-      if (pairs.length) { for (const m of pairs) key[Number(m[1])] = letterIndex(m[2]); continue; }
+      if (pairs.length) { for (const m2 of pairs) key[Number(m2[1])] = letterIndex(m2[2]); continue; }
     }
+    const one = !inKey && cur && line.match(ONE_ANS);
+    if (one) { cur.ans = letterIndex(one[1]); continue; }
+    const guide = !inKey && cur && line.match(GUIDE);
+    if (guide) { cur.guide = join(cur.guide || '', guide[1]); continue; }
 
     const qm = line.match(Q_RE);
     const no = qm ? Number(qm[1] || qm[3]) : 0;
     // Accept a new number only when it continues the sequence (so "2.5 กิโลกรัม" inside a question is not a question).
     if (qm && !inKey && (questions.length === 0 ? no <= 5 : no === lastNo + 1)) {
-      cur = { no, body: (qm[2] ?? qm[4] ?? '').trim(), choices: [], _last: null };
+      cur = { no, body: (qm[2] ?? qm[4] ?? '').trim(), choices: [], styles: [], cimg: [], _last: null, media: null };
       questions.push(cur);
       lastNo = no;
+      if (pendingImg) { cur.media = pendingImg; cur.mediaLead = true; pendingImg = null; }
       // Choices that start on the question line: "1. สีของใบไม้ ก. แดง ข. เขียว"
-      const split = cur.body.split(/\s+(?=\(?\s*(?:ก|a|A)\s*[.)]\s)/);
-      if (split.length > 1) { cur.body = split[0].trim(); pushChoiceRun(split.slice(1).join(' ')); }
+      const at = cur.body.search(/\s(?=\(?\s*(?:ก|a|A)\s*[.)]\s)/);
+      if (at > 0) {
+        const rest = cur.body.slice(at + 1);
+        cur.body = cur.body.slice(0, at).trim();
+        pushChoiceRun(rest, st, line.length - rest.length, line);
+      }
+      if (img) addImg(img, cur._last);
       continue;
     }
     if (!cur) continue; // title, instructions before question 1
-    if (startsChoice(line)) pushChoiceRun(line);
+    if (pendingImg) { addImg(pendingImg, null); pendingImg = null; } // it was this question's after all
+    const mh = line.match(MARK_HEAD);
+    if (mh && startsChoice(line.slice(mh[0].length))) {
+      // "✓ ค. …": the mark comes before the choice letter
+      const rest = line.slice(mh[0].length);
+      pushChoiceRun(rest, st, mh[0].length, line);
+      const c = startsChoice(rest); if (c) cur.marked = c.idx;
+    } else if (startsChoice(line)) pushChoiceRun(line, st, 0, line);
     else appendText(line);
+    if (img) addImg(img, cur._last);
   }
+  if (pendingImg && cur) addImg(pendingImg, null);
 
   return questions.map((q) => {
-    const choices = q.choices.map((c) => (c || '').trim());
-    const filled = choices.filter(Boolean);
+    const n = Math.max(q.choices.length, q.cimg.length);
+    const choices = Array.from({ length: n }, (_, i) => (q.choices[i] || '').trim());
+    const filled = choices.filter((c, i) => c || q.cimg[i]);
     const isMc = filled.length >= 2;
-    const ans = key[q.no];
+    let ans = key[q.no], from = ans !== undefined ? 'เฉลยท้ายไฟล์' : '';
+    if (ans === undefined && q.ans !== undefined) { ans = q.ans; from = 'เฉลยใต้ข้อ'; }
+    if (ans === undefined && q.marked !== undefined) { ans = q.marked; from = 'เครื่องหมาย * / ✓ ที่ตัวเลือก'; }
+    if (ans === undefined && isMc) {
+      const sty = choices.map((c, i) => (c || q.cimg[i] ? q.styles[i] || '' : null));
+      const s = styledAnswer(sty);
+      if (s) { ans = s.i; from = { h: 'ตัวเลือกที่ไฮไลต์', r: 'ตัวเลือกตัวสีแดง', u: 'ตัวเลือกที่ขีดเส้นใต้', b: 'ตัวเลือกตัวหนา' }[s.f]; }
+    }
+    const broken = /\ufffd/.test(q.body + choices.join('') + (q.guide || ''));
+    const clean = (t) => String(t || '').replace(/\ufffd/g, '');
+    q.body = clean(q.body); q.guide = clean(q.guide);
+    for (let i = 0; i < choices.length; i++) choices[i] = clean(choices[i]);
+    const warn = broken ? 'ตัวอักษรบางตัวในไฟล์ PDF อ่านไม่ออก (มักเป็นสระ/วรรณยุกต์ซ้อน) ตรวจคำในข้อนี้อีกครั้ง หรือใช้ไฟล์ Word แทน'
+      : filled.length !== choices.length ? 'ตัวเลือกขาดบางข้อ ตรวจสอบอีกครั้ง'
+      : !q.body && !q.media ? 'ไม่พบข้อความคำถาม'
+      : q.extraImg ? `มีรูปมากกว่า 1 รูป ใช้รูปแรก (${q.extraImg} รูปถูกข้าม)` : null;
     return {
       no: q.no,
       qtype: isMc ? 'mc' : 'essay',
       body: q.body,
       choices: isMc ? choices : [],
+      choiceImgs: isMc ? choices.map((_, i) => q.cimg[i] || null) : [],
+      media: q.media || null,
       correct_index: isMc && ans !== undefined && ans >= 0 && ans < choices.length ? ans : null,
+      answerFrom: isMc && ans !== undefined && ans >= 0 && ans < choices.length ? from : '',
+      guideline: !isMc && q.guide ? q.guide : '',
       points: isMc ? 1 : 5,
-      // Choices with a gap (e.g. ก, ข, ง) are a sign the text came out wrong: flag for review.
-      warn: filled.length !== choices.length ? 'ตัวเลือกขาดบางข้อ ตรวจสอบอีกครั้ง' : !q.body ? 'ไม่พบข้อความคำถาม' : null,
+      warn,
     };
   });
 }

@@ -74,7 +74,7 @@ export default function ExamClient({ exam, dept, questions, holidays = [], roste
         <div className="spacer" />
         <button className="btn ghost" disabled={!!busy} onClick={removeExam}>{busy === 'exam' ? 'กำลังลบ…' : 'ลบชุดนี้'}</button>
         <button className="btn ghost" onClick={() => setSettings(true)}>ตั้งค่าชุดสอบ</button>
-        {exam.mode !== 'hr' && <button className="btn ghost" onClick={() => setPdf(true)}>นำเข้าไฟล์ (PDF / Excel)</button>}
+        {exam.mode !== 'hr' && <button className="btn ghost" onClick={() => setPdf(true)}>นำเข้าไฟล์ (Word / PDF / Excel)</button>}
         {exam.mode !== 'hr' && <button className="btn" onClick={() => setEdit({ qtype: 'mc', body: '', choices: ['', '', '', ''], correct_index: 0, points: 1, guideline: '' })}>+ เพิ่มข้อสอบ</button>}
       </div>
 
