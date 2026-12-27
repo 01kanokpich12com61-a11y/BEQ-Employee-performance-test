@@ -8,6 +8,7 @@
     "start": "next start"
   },
   "dependencies": {
+    "@fontsource-variable/anuphan": "^6.0.0",
     "@fontsource/prompt": "^5.3.1",
     "@fontsource/sarabun": "^5.3.1",
     "@fontsource/sora": "^5.3.1",

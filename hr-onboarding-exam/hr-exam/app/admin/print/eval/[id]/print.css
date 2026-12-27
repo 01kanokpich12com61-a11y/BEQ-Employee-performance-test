@@ -1,5 +1,5 @@
 .pf-root { --lh: 6.2mm; --blue: #c6d9f1; background: #e9ecea; min-height: 100vh; padding: 64px 0 24px; font-family: 'Sarabun', sans-serif; color: #000; }
-.pf-bar { position: fixed; inset: 0 0 auto 0; z-index: 5; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 10px 20px; background: #0a3d2e; color: #fff; font: 14px/1.4 'Prompt', sans-serif; }
+.pf-bar { position: fixed; inset: 0 0 auto 0; z-index: 5; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 10px 20px; background: #0a3d2e; color: #fff; font: 14px/1.4 'Anuphan Variable', sans-serif; }
 .pf-bar a { color: #fff; text-decoration: none; padding: 5px 12px; border-radius: 999px; background: rgba(255,255,255,.12); }
 .pf-bar a.on { background: #fff; color: #0a3d2e; }
 .pf-bar .pf-sp { flex: 1; }

@@ -2,19 +2,27 @@
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
-import Nav from './Nav';
+import Nav, { I } from './Nav';
 import Logout from './Logout';
 
 export default function Shell({ pendingEval = 0, pendingGrading = 0, company = '', me, children }) {
   const [open, setOpen] = useState(false);
   const path = usePathname();
   useEffect(() => { setOpen(false); }, [path]);
+  const grader = me?.role === 'grader';
+  const tabs = [
+    ...(grader ? [] : [['/admin', 'ภาพรวม', 'home', 0], ['/admin/employees', 'พนักงาน', 'users', 0]]),
+    ['/admin/grading', 'ตรวจ', 'check', pendingGrading],
+    ['/admin/review', 'ประเมิน', 'sign', pendingEval],
+  ];
   return (
     <div className="shell">
       <div className="mtop">
-        <button type="button" aria-label="เปิดเมนู" onClick={() => setOpen(true)}>☰</button>
+        <img className="mtop-mark" src="/brand-logo.png" alt="" width="28" height="28" />
         <b>แบบทดสอบพนักงาน</b>
-        {pendingGrading > 0 && <span className="badge" title="รอตรวจ">{pendingGrading}</span>}
+        <button type="button" aria-label="เปิดเมนู" onClick={() => setOpen(true)}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M4 7h16M4 12h16M4 17h10" /></svg>
+        </button>
       </div>
       <div className={`drawer-bg ${open ? 'open' : ''}`} onClick={() => setOpen(false)} />
       <aside className={`side ${open ? 'open' : ''}`}>
@@ -36,6 +44,22 @@ export default function Shell({ pendingEval = 0, pendingGrading = 0, company = '
         </div>
       </aside>
       <main className="main">{children}</main>
+      <nav className="tabbar" aria-label="เมนูหลัก">
+        {tabs.map(([href, label, icon, n]) => {
+          const on = href === '/admin' ? path === '/admin' : path.startsWith(href);
+          return (
+            <Link key={href} href={href} className={on ? 'on' : ''} aria-current={on ? 'page' : undefined}>
+              <span className="tb-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{I[icon]}</svg></span>
+              {label}
+              {n > 0 && <span className="tb-badge">{n > 99 ? '99+' : n}</span>}
+            </Link>
+          );
+        })}
+        <button type="button" onClick={() => setOpen(true)} className={open ? 'on' : ''}>
+          <span className="tb-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><circle cx="5" cy="12" r="1.4" /><circle cx="12" cy="12" r="1.4" /><circle cx="19" cy="12" r="1.4" /></svg></span>
+          เมนู
+        </button>
+      </nav>
     </div>
   );
 }
