@@ -511,3 +511,24 @@ table.t th { color: #6f7f75 !important; }
   .tabbar .on .tb-ico { background: linear-gradient(180deg, #f3e6c6, #d9bf86); color: #0b3a25; }
   .side.open { background: linear-gradient(180deg, #0f4a30, #082d1c) !important; }
 }
+
+/* tabs: a clear segmented control — the chosen tab is a solid emerald pill */
+.tabs { display: flex; align-items: center; gap: 4px; padding: 5px; margin-bottom: 16px; border: 1px solid rgba(16,34,25,.08) !important;
+  background: #eef2ec; border-radius: 14px; flex-wrap: wrap; }
+.tabs a { border: 0 !important; margin: 0 !important; padding: 0 14px !important; min-height: 36px; display: inline-flex; align-items: center;
+  border-radius: 10px !important; color: var(--ink-2) !important; font-weight: 500; font-size: 14px; white-space: nowrap; transition: background .15s, color .15s; }
+.tabs a:hover { background: rgba(255,255,255,.75); color: var(--ink) !important; }
+.tabs a.on, .tabs a.on:hover { background: linear-gradient(180deg, var(--brand-3), var(--brand)) !important; color: #fff !important; font-weight: 600;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.15), 0 4px 12px -6px rgba(12,58,38,.7); }
+.tabs input[type=search] { min-height: 36px !important; margin: 0 !important; }
+@media (max-width: 860px) {
+  .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs a { min-height: 40px; }
+  .tabs > div[style] { display: none; }
+}
+.seg button.on, .seg a.on { background: linear-gradient(180deg, var(--brand-3), var(--brand)) !important; color: #fff !important; font-weight: 600; box-shadow: 0 4px 12px -6px rgba(12,58,38,.7) !important; }
+@media (max-width: 860px) {
+  .tabs:has(input) { flex-wrap: wrap; overflow: visible; }
+  .tabs:has(input) input[type=search] { flex: 1 1 100%; max-width: none !important; }
+}
