@@ -598,3 +598,64 @@ td.nowrap .more, .row .more { margin-left: 4px; }
   table.resp tbody tr > td[data-label="เส้นทาง"], table.resp tbody tr > td[data-label="ขั้นตอน"], table.resp tbody tr > td[data-label="สถานะ"], table.resp tbody tr > td[data-label="ส่ง / กำหนด"] { grid-column: 1 / -1; }
 }
 @media (max-width: 860px) { table.resp tbody tr > td.cell-main { order: -1; } }
+
+/* =====================================================================
+   PRO · PART 6 — chosen palette "A: Emerald & Ivory"
+   Warm ivory ground, deep emerald frame, champagne gold for "you are here".
+   ===================================================================== */
+:root {
+  --bg: #f7f4ec; --card: #fffdf8; --line: #ece4d3; --line-2: #e2d8c3;
+  --brand: #123f2c; --brand-2: #0c2f20; --brand-3: #1b5a3e;
+  --brand-soft: #eaf1ea; --brand-tint: #f5f1e6;
+  --gold: #c8a96a; --gold-2: #e0c68e; --gold-soft: #f6ecd6;
+  --sel-bg: linear-gradient(180deg, #f4e7c5, #e0c68e); --sel-ink: #123f2c;
+}
+html, body { background: #f7f4ec !important; }
+.shell { background: radial-gradient(1100px 520px at 100% -10%, rgba(200,169,106,.10), transparent 70%), #f7f4ec !important; }
+.card, .stat, .help, .sgc, .td-i, .acc-grid > .card, .modal, .hp-card, .ex-sheet, .xg, .sc-i, .hm-row, .more-pop {
+  background: #fffdf8 !important; border-color: #ece4d3 !important;
+}
+.card, .stat { box-shadow: 0 1px 2px rgba(60,45,15,.04), 0 12px 30px -20px rgba(60,45,15,.22) !important; }
+.td-i.hot { background: linear-gradient(180deg, #eef4ee, #fffdf8) !important; border-color: rgba(18,63,44,.3) !important; }
+.stat.hl { background: #f6ecd6 !important; border-color: #e6d3a8 !important; }
+table.t th { color: #857a63 !important; border-bottom-color: #ece4d3 !important; }
+table.t td { border-bottom-color: #f0eadc !important; }
+@media (hover: hover) { table.t tbody tr:hover td { background: #faf6ec !important; } }
+input[type=text], input[type=password], input[type=number], input[type=date], input[type=email], input[type=search], input[type=tel], input:not([type]), select, textarea {
+  background-color: #fffdf8 !important; border-color: #e2d8c3 !important;
+}
+input:hover, select:hover, textarea:hover { border-color: #d3c6a8 !important; }
+.tabs { background: #f3eee2 !important; border-color: #ece4d3 !important; }
+.tabs a:hover { background: rgba(255,253,248,.9); }
+.btn { background: linear-gradient(180deg, #1b5a3e, #123f2c) !important; }
+.btn.ghost, .btn.danger { background: #fffdf8 !important; border-color: #e2d8c3 !important; }
+.btn.ghost:hover { background: #f5f1e6 !important; border-color: #cdbf9e !important; }
+.more > summary { background: #fffdf8; border-color: #e2d8c3; }
+.help-i { background: #f6ecd6; color: #7a5c1e; }
+.sgc-ring { background: radial-gradient(circle closest-side, #fffdf8 78%, transparent 80% 100%), conic-gradient(var(--brand-3) var(--p), #efe7d6 0) !important; }
+.sgc-bar { background: #efe7d6; }
+.pill.pending, .pill.expired, .pill:not(.ok):not(.warn):not(.bad):not(.sent):not(.in_progress):not(.graded):not(.submitted) { background: #f1ece0 !important; color: #6b634f !important; }
+
+/* sidebar */
+.side { background: radial-gradient(420px 300px at 0% 0%, rgba(224,198,142,.10), transparent 70%), linear-gradient(180deg, #123f2c, #0c2f20) !important; }
+.side nav a.active { background: var(--sel-bg) !important; color: #123f2c !important; }
+.side nav a.active .nav-ico { color: #123f2c !important; }
+
+/* employee side */
+.hp::before, .ex-page::before, .hp-done::before {
+  background: radial-gradient(900px 520px at 85% -15%, rgba(27,90,62,.08), transparent 70%),
+              radial-gradient(700px 420px at 0% 0%, rgba(200,169,106,.14), transparent 70%), #f7f4ec !important;
+}
+.xq::before { background: #f7f4ec !important; }
+.xq-top, .xq-bar { background: rgba(255,253,248,.98) !important; border-color: #ece4d3 !important; }
+.xq-choice { background: #fffdf8 !important; border-color: #ece4d3 !important; }
+.xq-choice.on { background: #eef4ee !important; border-color: var(--brand-3) !important; box-shadow: 0 0 0 1px var(--brand-3) inset !important; }
+.xq-letter { background: #f3eee2 !important; }
+
+@media (max-width: 860px) {
+  .mtop { background: linear-gradient(180deg, #164a34, #123f2c) !important; }
+  .tabbar { background: #fffdf8 !important; border-top-color: #ece4d3 !important; }
+  .tabbar .on .tb-ico { background: var(--sel-bg) !important; color: #123f2c; }
+  .side.open { background: linear-gradient(180deg, #123f2c, #0c2f20) !important; }
+  table.resp tr { background: #fffdf8 !important; border-color: #ece4d3 !important; }
+}
