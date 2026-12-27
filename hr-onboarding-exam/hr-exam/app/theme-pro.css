@@ -237,3 +237,157 @@ table.t td.cell-main { font-weight: 600; color: var(--ink); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
 }
+
+/* =====================================================================
+   PRO · PART 2 — the whole site, page by page
+   Remaps the older emerald tokens so every leftover rule picks up the
+   refined palette, then cleans the employee side (home, login, exam).
+   ===================================================================== */
+:root, .hp, .xq, .ex-page {
+  --plasma: #c7a35f;            /* champagne gold (was a loud yellow) */
+  --emerald: #1a6845;
+  --emerald-d: #124d33;
+  --forest: #0c3a26;
+  --aqua: #b9975b;
+  --rim: rgba(16, 34, 25, .09);
+  --rim-hi: rgba(18, 77, 51, .32);
+  --glass: #ffffff;
+  --lime: #e9dcbc;
+  --float: 0 1px 2px rgba(16,34,25,.05), 0 24px 60px -28px rgba(16,34,25,.28);
+  --bg: #f5f6f1;
+  --line: rgba(16, 34, 25, .09);
+  --ink: #102219;
+  --muted: #5d6c63;
+  --brand: #124d33;
+  --brand-soft: #edf4ef;
+  --ok: #17603f; --ok-soft: #e9f4ee;
+}
+
+/* ---- calm backgrounds everywhere: ivory with one faint emerald light ---- */
+.shell { background: radial-gradient(1200px 520px at 100% -20%, rgba(26,104,69,.05), transparent 70%), var(--bg) !important; }
+.hp::before, .xq::before, .ex-page::before, .hp-done::before {
+  background:
+    radial-gradient(900px 520px at 85% -15%, rgba(26,104,69,.08), transparent 70%),
+    radial-gradient(700px 420px at 0% 0%, rgba(199,163,95,.08), transparent 70%),
+    var(--bg) !important;
+}
+.hp::after, .xq::after, .ex-page::after { display: none !important; }
+
+/* ---- employee home ---- */
+.hp-num {
+  font-weight: 250 !important; letter-spacing: -.06em;
+  background: linear-gradient(170deg, #0c3a26 10%, #1a6845 55%, #b9975b 100%) !important;
+  -webkit-background-clip: text !important; background-clip: text !important; color: transparent !important;
+  filter: none !important;
+}
+.hp-big::before { animation: none !important; opacity: .35 !important;
+  background: conic-gradient(from 210deg, transparent 0 20%, rgba(26,104,69,.8) 32%, transparent 46% 70%, rgba(199,163,95,.8) 80%, transparent 90%) !important; }
+.hp-big::after { background: radial-gradient(circle, rgba(199,163,95,.12), transparent 66%) !important; }
+.hp-unit, .hp-h1 { font-weight: 550 !important; }
+.hp-lead { font-weight: 400 !important; color: var(--muted) !important; line-height: 1.75; }
+.hp-eyebrow { color: var(--emerald) !important; font-weight: 600 !important; }
+.hp-hrbtn { background: #fff !important; border: 1px solid var(--line) !important; box-shadow: var(--sh-1) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; color: var(--brand) !important; }
+.hp-hrbtn:hover { border-color: var(--rim-hi) !important; box-shadow: var(--ring) !important; }
+
+.hp-card, .ex-sheet, .xs, .modal {
+  background: #fff !important; border: 1px solid var(--line) !important; border-radius: 24px !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  box-shadow: 0 1px 2px rgba(16,34,25,.04), 0 30px 70px -36px rgba(16,34,25,.32) !important;
+}
+.hp-card::before, .ex-sheet::before { left: 24px !important; right: auto !important; width: 44px; height: 3px !important; top: -1.5px !important;
+  background: linear-gradient(90deg, var(--emerald), var(--plasma)) !important; border-radius: 3px !important; }
+.hp-h2 { font-weight: 600 !important; letter-spacing: -.005em; }
+.hp-footer { color: var(--faint) !important; }
+
+.hp input, .hp textarea, .xq textarea, .xq input, .ex-page textarea {
+  background: #fff !important; border: 1px solid #d8e1db !important; border-radius: 12px !important; min-height: 46px;
+}
+.hp input:focus, .hp textarea:focus, .xq textarea:focus, .xq input:focus, .ex-page textarea:focus {
+  border-color: var(--brand-3) !important; box-shadow: var(--ring) !important;
+}
+.xbtn { font-weight: 600 !important; border-radius: 14px !important; }
+.hp .xbtn.primary:not(:disabled), .xq .xbtn.primary:not(:disabled), .ex-page .xbtn.primary:not(:disabled) {
+  background: linear-gradient(180deg, var(--brand-3), var(--brand)) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.16), 0 1px 2px rgba(12,58,38,.25), 0 12px 26px -14px rgba(12,58,38,.7) !important;
+}
+.hp .xbtn.primary:not(:disabled):hover, .xq .xbtn.primary:not(:disabled):hover, .ex-page .xbtn.primary:not(:disabled):hover {
+  filter: brightness(1.06); transform: none !important;
+  background: linear-gradient(180deg, var(--brand-3), var(--brand)) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.16), 0 1px 2px rgba(12,58,38,.25), 0 14px 30px -14px rgba(12,58,38,.8) !important;
+}
+.hp .xbtn.primary:disabled, .xq .xbtn.primary:disabled, .ex-page .xbtn.primary:disabled { background: #eef1ee !important; color: #9aa7a0 !important; }
+.hp .xbtn.ghost, .xq .xbtn.ghost, .ex-page .xbtn.ghost { background: #fff !important; border: 1px solid var(--line-2) !important; color: var(--brand) !important; }
+.hp .xbtn.ghost:hover:not(:disabled), .xq .xbtn.ghost:hover:not(:disabled), .ex-page .xbtn.ghost:hover:not(:disabled) { background: var(--brand-tint) !important; box-shadow: none !important; border-color: var(--rim-hi) !important; }
+
+.hm-exam { background: #fff !important; border: 1px solid var(--rim-hi) !important; box-shadow: var(--sh-2) !important; }
+.hm-exam:hover { transform: translateY(-1px); box-shadow: 0 0 0 4px rgba(18,77,51,.08), var(--sh-2) !important; }
+.hm-day, .hm-go { background: linear-gradient(180deg, var(--brand-3), var(--brand)) !important; box-shadow: none !important; }
+.hm-row { background: #fff !important; border: 1px solid var(--line) !important; }
+
+/* probation path */
+.sc-beam { background: rgba(16,34,25,.08) !important; }
+.sc-beam > i { background: linear-gradient(90deg, var(--emerald), var(--plasma)) !important; box-shadow: none !important; }
+.sc-beam > i::after { box-shadow: 0 0 0 4px rgba(26,104,69,.14) !important; }
+.sc-i { background: #fff !important; border: 1px solid var(--line) !important; box-shadow: var(--sh-1) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+.sc-i small { background: #f1f4f1 !important; }
+.sc-i.is-done { background: linear-gradient(180deg, var(--brand-3), var(--brand)) !important; border-color: transparent !important; }
+.sc-i.is-current, .sc-i.is-open, .sc-i.is-waiting { background: #fff !important; border-color: var(--emerald) !important; box-shadow: 0 0 0 4px rgba(26,104,69,.1) !important; }
+.sc-i.is-current::before, .sc-i.is-open::before { animation: none !important; background: linear-gradient(90deg, var(--emerald), var(--plasma)) !important; opacity: 1; }
+.sc-i.is-open small, .sc-i.is-current small { background: var(--brand) !important; }
+
+/* done / status */
+.xd-check, .ex-emoji { background: var(--brand-soft) !important; color: var(--brand) !important; box-shadow: 0 0 0 8px rgba(18,77,51,.05) !important; }
+.xi-facts > div { background: #fff !important; border: 1px solid var(--line) !important; }
+
+/* ---- exam screen ---- */
+.xq-count { border: 1px solid var(--line) !important; }
+.xq-timer { background: var(--brand-tint) !important; border: 1px solid rgba(18,77,51,.15) !important; }
+.xq-timer.low { animation: none !important; }
+.xq-seg span { background: rgba(16,34,25,.08) !important; height: 4px; border-radius: 4px; }
+.xq-seg span.done { background: var(--emerald) !important; }
+.xq-seg span.cur { background: var(--plasma) !important; box-shadow: none !important; }
+.xq-type { color: var(--emerald) !important; font-weight: 600; }
+.xq-type span { background: #f1f4f1 !important; }
+.xq-body { font-weight: 550; letter-spacing: -.005em; }
+.xq-choice { background: #fff !important; border: 1px solid var(--line) !important; border-radius: 16px !important; box-shadow: var(--sh-1) !important; min-height: 56px; }
+.xq-choice:hover { border-color: var(--rim-hi) !important; }
+.xq-choice.on { background: var(--brand-tint) !important; border-color: var(--emerald) !important; box-shadow: 0 0 0 1px var(--emerald) inset !important; }
+.xq-letter { background: #f1f4f1 !important; border: 0 !important; color: var(--ink-2) !important; font-weight: 600; }
+.xq-choice.on .xq-letter { background: linear-gradient(180deg, var(--brand-3), var(--brand)) !important; }
+.xg { background: #fff !important; border: 1px solid var(--line) !important; box-shadow: var(--sh-1) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; border-radius: 20px !important; }
+.xg-n { border: 1px solid var(--line-2) !important; border-radius: 10px !important; }
+.xg-n.done { background: var(--brand) !important; }
+.xg-n.cur { box-shadow: 0 0 0 1px var(--emerald) inset, var(--ring) !important; }
+.xs-bg { background: rgba(10,30,20,.42) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+
+/* ---- HR side: page-specific parts ---- */
+/* dashboard: setup checklist, today tasks, stats, ring */
+.card[class*="setup"], .su-card, .hp-setup { border-top: 0 !important; }
+.td-i { background: #fff !important; border: 1px solid var(--line) !important; box-shadow: none !important; border-radius: 14px !important; }
+.td-i:hover { border-color: var(--rim-hi) !important; box-shadow: var(--sh-2) !important; transform: none !important; }
+.stat .n { color: var(--ink) !important; }
+.stat.hl { background: var(--gold-soft) !important; border-color: rgba(185,151,91,.35) !important; }
+
+/* tabs and segmented filters */
+.tabs, .seg { gap: 4px; }
+.tabs a, .tabs button, .seg button, .seg a { border-radius: 10px !important; font-weight: 550; }
+.tabs .on, .tabs .active, .seg .on, .seg .active { color: var(--brand) !important; }
+
+/* chips and day pills used across exam bank and eval */
+.chip, .chips > * { border-radius: 999px; }
+
+/* quiet the old top-of-card gold gradient lines */
+.card::before { background: linear-gradient(90deg, var(--emerald), var(--plasma)) !important; opacity: .9; }
+
+/* empty states */
+.empty { color: var(--muted); text-align: center; padding: 28px 12px; }
+
+/* print toolbar (screen only) */
+.pf-bar { background: #0c3a26 !important; font-family: var(--font) !important; box-shadow: 0 8px 24px -16px rgba(0,0,0,.5); }
+.pf-bar button { background: var(--gold-2) !important; color: #0c3a26 !important; border-radius: 10px !important; }
+
+@media (max-width: 860px) {
+  .hp-card, .ex-sheet { border-radius: 22px !important; }
+  .xq-choice { min-height: 58px; }
+  .hp-num { letter-spacing: -.055em; }
+}
