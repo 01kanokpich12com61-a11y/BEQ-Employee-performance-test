@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import MoreMenu from '@/components/MoreMenu';
 import Help from '@/components/Help';
 import { useRouter } from 'next/navigation';
 import { api, Modal } from '@/components/ui';
@@ -67,8 +68,12 @@ export default function UsersClient({ users, roles, meId }) {
                 <td data-label="เข้าล่าสุด" className="small">{u.last_login_at ? thDateTime(u.last_login_at) : 'ยังไม่เคยเข้า'}</td>
                 <td><div className="row" style={{ justifyContent: 'flex-end' }}>
                   <button className="btn ghost sm" onClick={() => open(u)}>แก้ / ตั้งรหัสใหม่</button>
-                  {u.id !== meId && <button className="btn ghost sm" onClick={() => toggle(u)}>{u.active ? 'ปิดบัญชี' : 'เปิดบัญชี'}</button>}
-                  {u.id !== meId && <button className="btn danger sm" onClick={() => remove(u)}>ลบ</button>}
+                  {u.id !== meId && (
+                    <MoreMenu>
+                      <button className="btn ghost sm" onClick={() => toggle(u)}>{u.active ? 'ปิดบัญชี' : 'เปิดบัญชี'}</button>
+                      <button className="btn danger sm" onClick={() => remove(u)}>ลบบัญชี</button>
+                    </MoreMenu>
+                  )}
                 </div></td>
               </tr>
             ))}

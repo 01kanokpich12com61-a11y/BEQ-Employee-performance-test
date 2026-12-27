@@ -1,4 +1,5 @@
 import { requireFull } from '@/lib/auth';
+import MoreMenu from '@/components/MoreMenu';
 import Link from 'next/link';
 import { q } from '@/lib/db';
 import { thDate, thDateTime, fmtScore, STATUS_TH, examLink, bkkToday } from '@/lib/util';
@@ -90,9 +91,13 @@ export default async function AssignmentsPage({ searchParams }) {
                     <td className="nowrap">
                       <div className="row" style={{ justifyContent: 'flex-end' }}>
                         {open && <ActionButton url={`/api/admin/assignments/${a.id}`} data={{ action: a.sent_at ? 'remind' : 'send' }} done={a.sent_at ? 'ส่งข้อความเตือนแล้ว' : 'ส่ง LINE แล้ว'}>{a.sent_at ? 'เตือนทาง LINE' : 'ส่ง LINE'}</ActionButton>}
-                        {open && <CopyButton text={examLink(a.token)} />}
                         {['submitted', 'graded'].includes(a.status) && <Link className="btn ghost sm" href={`/admin/grading/${a.id}`}>{a.status === 'submitted' ? 'ตรวจ' : 'ดูคำตอบ'}</Link>}
-                        {open && <ActionButton url={`/api/admin/assignments/${a.id}`} data={{ action: 'cancel' }} confirm="ยกเลิกแบบทดสอบนี้? ลิงก์เดิมจะใช้ไม่ได้">ยกเลิก</ActionButton>}
+                        {open && (
+                          <MoreMenu>
+                            <CopyButton text={examLink(a.token)} />
+                            <ActionButton url={`/api/admin/assignments/${a.id}`} data={{ action: 'cancel' }} confirm="ยกเลิกแบบทดสอบนี้? ลิงก์เดิมจะใช้ไม่ได้" className="btn ghost sm danger">ยกเลิกแบบทดสอบ</ActionButton>
+                          </MoreMenu>
+                        )}
                         {a.status === 'expired' && <ActionButton url={`/api/admin/assignments/${a.id}`} data={{ action: 'reopen' }} confirm="เปิดให้ทำใหม่? ระบบจะสร้างลิงก์ใหม่ (ชุดข้อสอบเดิม)">เปิดใหม่</ActionButton>}
                       </div>
                     </td>

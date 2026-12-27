@@ -26,7 +26,7 @@ export default function RunDaily() {
 
   return (
     <>
-      <button className="btn ghost" onClick={check}>▶ ตรวจและส่งแบบทดสอบตอนนี้</button>
+      <button className="btn ghost" onClick={check}><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 9M20 4v5h-5M20 12a8 8 0 0 1-13.7 5.6L4 15M4 20v-5h5" /></svg> ตรวจและส่งแบบทดสอบตอนนี้</button>
       {open && (
         <Modal title="ตรวจรอบส่งแบบทดสอบ" onClose={() => setOpen(false)}>
           {busy && <p className="muted">กำลังตรวจ…</p>}

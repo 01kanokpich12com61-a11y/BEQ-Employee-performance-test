@@ -9,9 +9,7 @@
   },
   "dependencies": {
     "@fontsource-variable/anuphan": "^6.0.0",
-    "@fontsource/prompt": "^5.3.1",
     "@fontsource/sarabun": "^5.3.1",
-    "@fontsource/sora": "^5.3.1",
     "@neondatabase/serverless": "1.2.2",
     "fflate": "^0.8.4",
     "next": "16.5.2",

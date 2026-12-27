@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { PROBATION, monthsToDay } from './stage';
 import { neon } from '@neondatabase/serverless';
 
@@ -238,8 +239,10 @@ export async function one(text, params = []) {
   return rows[0] || null;
 }
 
+/** Settings are read many times per page: one query per key per request. */
+const settingRow = cache(async (key) => one('SELECT value FROM settings WHERE key=$1', [key]));
 export async function getSetting(key, fallback = null) {
-  const r = await one('SELECT value FROM settings WHERE key=$1', [key]);
+  const r = await settingRow(key);
   return r ? r.value : fallback;
 }
 

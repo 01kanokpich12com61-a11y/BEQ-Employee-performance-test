@@ -242,8 +242,8 @@ export default async function Dashboard() {
           {stats.overdue > 0 && <div className="small" style={{ color: 'var(--bad)' }}>เลยกำหนด {stats.overdue} รายการ</div>}
           {stats.unsent > 0 && <div className="small" style={{ color: 'var(--warn)' }}>ส่ง LINE ไม่ได้ {stats.unsent} รายการ</div>}</div>
         <Link href="/admin/grading" className={`stat ${stats.to_grade ? 'hl' : ''}`} style={{ color: 'inherit', textDecoration: 'none' }}>
-          <div className="n">{stats.to_grade}</div><div className="l">รอ HR ตรวจอัตนัย →</div></Link>
-        <div className="stat"><div className="n">{passRate === null ? '-' : passRate + '%'}</div><div className="l">อัตราผ่าน (30 วันล่าสุด, {stats.graded30} คน)</div></div>
+          <div className="n">{stats.to_grade}</div><div className="l stat-go">รอ HR ตรวจอัตนัย <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></div></Link>
+        <div className="stat"><div className={`n ${passRate === null ? 'n-empty' : ''}`}>{passRate === null ? 'ยังไม่มีผล' : passRate + '%'}</div><div className="l">อัตราผ่าน (30 วันล่าสุด, {stats.graded30} คน)</div></div>
       </div>
 
       <div className="grid g2">

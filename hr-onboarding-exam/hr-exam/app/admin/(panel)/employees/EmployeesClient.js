@@ -1,5 +1,6 @@
 'use client';
 import { Fragment, useMemo, useState } from 'react';
+import MoreMenu from '@/components/MoreMenu';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { api, Modal, ImportBox, ActionButton } from '@/components/ui';
@@ -88,9 +89,11 @@ export default function EmployeesClient({ employees, exams, departments = [] }) 
                     {e.no_exam ? <span className="pill">ผู้บริหาร · ไม่ต้องสอบ</span> : <Journey size="sm" today={e.days} stops={e.stops} />}
                   </td>
                   <td className="nowrap">
-                    <button className="btn ghost sm" onClick={() => setEdit({ ...e })}>แก้ไข</button>{' '}
-                    <button className="btn ghost sm" onClick={() => setAssignFor(e)}>ส่งข้อสอบ</button>{' '}
-                    <Link className="btn ghost sm" href={`/admin/eval/${e.id}`}>แบบประเมิน</Link>
+                    <button className="btn ghost sm" onClick={() => setEdit({ ...e })}>แก้ไข</button>
+                    <MoreMenu>
+                      <button className="btn ghost sm" onClick={() => setAssignFor(e)}>ส่งข้อสอบ</button>
+                      <Link className="btn ghost sm" href={`/admin/eval/${e.id}`}>แบบประเมิน</Link>
+                    </MoreMenu>
                   </td>
                 </tr>
               </Fragment>))}

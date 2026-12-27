@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import crypto from 'crypto';
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
@@ -59,7 +60,7 @@ export function verifyPassword(pw, stored) {
 }
 
 /** The logged-in back-office user, or null. */
-export async function getAdmin() {
+export const getAdmin = cache(async function getAdmin() {
   const t = readToken((await cookies()).get(COOKIE)?.value);
   if (!t) return null;
   if (t.uid === 0) {
@@ -69,7 +70,7 @@ export async function getAdmin() {
   const { one } = await import('./db');
   const u = await one('SELECT id, username, display_name, role FROM admin_users WHERE id=$1 AND active AND session_ver=$2', [t.uid, t.ver]);
   return u ? { id: u.id, username: u.username, name: u.display_name, role: u.role } : null;
-}
+});
 
 export async function isAdmin() {
   return !!(await getAdmin());

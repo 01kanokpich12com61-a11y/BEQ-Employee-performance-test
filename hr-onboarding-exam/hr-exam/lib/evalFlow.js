@@ -1,3 +1,4 @@
+import { cache } from 'react';
 // Probation evaluation passed from person to person, per department:
 //   self  พนักงานเขียนความเห็นของตนเองและเซ็น
 // Items 1–10 are scored by both the หัวหน้าชั้นต้น and the หัวหน้าชั้นสูงสุด; the form prints the ชั้นสูงสุด's.
@@ -205,7 +206,8 @@ async function askEmployeeToSign(employeeId, stage) {
  * Evaluations waiting for this person. mine: only those assigned to them (and the HR step for HR/admin);
  * otherwise managers see every evaluation still in progress.
  */
-export async function waitingFor(me, { mine = true } = {}) {
+export const waitingFor = cache(async (me, opts) => waitingForImpl(me, opts));
+async function waitingForImpl(me, { mine = true } = {}) {
   if (!me) return [];
   const manager = isManager(me.role);
   const hrStep = me.role === 'hr' || me.role === 'admin' || me.owner;
