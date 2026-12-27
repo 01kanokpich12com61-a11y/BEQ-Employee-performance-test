@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import Help from '@/components/Help';
 import { useRouter } from 'next/navigation';
 import { api, ActionButton } from '@/components/ui';
 import { thDate } from '@/lib/util';
@@ -28,11 +29,11 @@ export default function HolidaysClient({ holidays, today }) {
   return (
     <>
       <div className="topbar"><h1>วันหยุด</h1></div>
-      <div className="alert info small">
+      <Help lead="ใช้เมื่อชุดข้อสอบตั้งให้นับเฉพาะวันทำงาน">
         ตอนนี้ทุกด่านนับ<b>ทุกวัน</b> รวมเสาร์–อาทิตย์และวันหยุด รายการนี้จึงยังไม่มีผลกับการส่ง
         จะมีผลเมื่อตั้งแบบทดสอบชุดไหนให้ "นับเฉพาะวันทำงาน" (ตั้งได้ในเมนู คลังข้อสอบ → ตั้งค่า) ระบบจะข้ามวันในรายการนี้และเสาร์–อาทิตย์ให้อัตโนมัติ
         ค่าเริ่มต้นใส่วันหยุดตามประกาศธนาคารแห่งประเทศไทยปี 2570 ไว้ให้
-      </div>
+      </Help>
 
       <div className="card">
         <h2>เพิ่มวันหยุด</h2>

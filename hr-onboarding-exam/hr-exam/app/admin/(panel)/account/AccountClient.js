@@ -17,8 +17,9 @@ export default function AccountClient({ me, line }) {
   return (
     <>
       <div className="topbar"><h1>บัญชีของฉัน</h1></div>
+      <div className="acc-grid">
       {line && (
-        <div className="card" style={{ maxWidth: 560 }}>
+        <div className="card">
           <h2>รับแจ้งเตือนทาง LINE</h2>
           {line.linked ? (
             <p className="small" style={{ margin: 0 }}><span className="pill ok">ผูก LINE แล้ว</span> จะได้สรุปข้อเขียนที่รอคุณตรวจ วันละครั้งตอน 17:00 (เฉพาะวันที่มีงาน)</p>
@@ -30,9 +31,9 @@ export default function AccountClient({ me, line }) {
           )}
         </div>
       )}
-      <div className="card" style={{ maxWidth: 560 }}>
-        <h2>{me.name}</h2>
-        <p className="muted small" style={{ marginTop: -6 }}>ชื่อผู้ใช้ <code>{me.username}</code> · {me.role}</p>
+      <div className="card">
+        <div className="acc-head"><span className="acc-av" aria-hidden="true">{(me.name || '?').trim().slice(0, 1)}</span><div><h2 style={{ margin: 0 }}>{me.name}</h2>
+        <p className="muted small" style={{ margin: 0 }}>ชื่อผู้ใช้ <code>{me.username}</code> · {me.role}</p></div></div>
         {me.owner ? (
           <div className="alert info">นี่คือบัญชีรหัสหลัก เปลี่ยนรหัสได้ที่ Vercel → Settings → Environment Variables → ADMIN_PASSWORD แล้วกด Redeploy
             · แนะนำให้สร้างบัญชีส่วนตัวในเมนู "ผู้ใช้หลังบ้าน" แล้วใช้บัญชีนั้นทำงานประจำวัน</div>
@@ -46,6 +47,7 @@ export default function AccountClient({ me, line }) {
             <button className="btn" disabled={busy}>{busy ? 'กำลังบันทึก…' : 'เปลี่ยนรหัสผ่าน'}</button>
           </form>
         )}
+      </div>
       </div>
     </>
   );

@@ -391,3 +391,59 @@ table.t td.cell-main { font-weight: 600; color: var(--ink); }
   .xq-choice { min-height: 58px; }
   .hp-num { letter-spacing: -.055em; }
 }
+
+/* =====================================================================
+   PRO · PART 3 — calmer pages
+   ===================================================================== */
+/* one-line help that opens on tap */
+.help { margin: -6px 0 18px; border: 1px solid var(--line); background: #fff; border-radius: 14px; box-shadow: var(--sh-1); }
+.help > summary { list-style: none; display: flex; align-items: center; gap: 10px; padding: 10px 14px; cursor: pointer; font-size: 14px; color: var(--ink-2); min-height: 44px; }
+.help > summary::-webkit-details-marker { display: none; }
+.help-i { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--brand-soft); color: var(--brand); font-weight: 700; font-size: 12px; font-style: italic; font-family: Georgia, serif; }
+.help-lead { flex: 1; min-width: 0; }
+.help-more { flex: none; font-size: 13px; font-weight: 600; color: var(--brand); display: inline-flex; align-items: center; gap: 4px; }
+.help-more::after { content: ''; width: 7px; height: 7px; border-right: 1.8px solid currentColor; border-bottom: 1.8px solid currentColor; rotate: 45deg; translate: 0 -2px; transition: rotate .2s, translate .2s; }
+.help[open] .help-more::after { rotate: 225deg; translate: 0 2px; }
+.help-body { padding: 2px 14px 14px 46px; font-size: 13.5px; color: var(--muted); line-height: 1.7; }
+@media (max-width: 860px) { .help-lead { font-size: 13.5px; } .help-body { padding-left: 14px; } }
+
+/* setup checklist as one quiet bar (opens to the full list) */
+.sgc { padding: 0 !important; overflow: hidden; background: #fff !important; }
+.sgc::before { display: none !important; }
+.sgc-sum { list-style: none; display: grid; grid-template-columns: auto minmax(0, 1fr) 180px auto; align-items: center; gap: 16px; padding: 14px 20px; cursor: pointer; }
+.sgc-sum::-webkit-details-marker { display: none; }
+.sgc-ring { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
+  background: radial-gradient(circle closest-side, #fff 78%, transparent 80% 100%), conic-gradient(var(--emerald) var(--p), #e7ece8 0); }
+.sgc-ring b { font-size: 14px; font-weight: 700; color: var(--brand); }
+.sgc-txt { display: flex; flex-direction: column; min-width: 0; }
+.sgc-txt b { font-size: 15px; font-weight: 600; color: var(--ink); }
+.sgc-txt small { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sgc-bar { height: 6px; border-radius: 6px; background: #e7ece8; overflow: hidden; }
+.sgc-bar i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, var(--emerald), var(--plasma)); }
+.sgc-more { font-size: 13px; font-weight: 600; color: var(--brand); display: inline-flex; align-items: center; gap: 6px; }
+.sgc-more::after { content: ''; width: 7px; height: 7px; border-right: 1.8px solid currentColor; border-bottom: 1.8px solid currentColor; rotate: 45deg; translate: 0 -2px; transition: rotate .2s; }
+.sgc[open] .sgc-more::after { rotate: 225deg; translate: 0 2px; }
+.sgc[open] .sgc-sum { border-bottom: 1px solid var(--line); }
+.sgc .sg-list { padding: 14px 20px 0; margin: 0; }
+.sgc .sg-foot { padding: 8px 20px 14px; }
+@media (max-width: 860px) {
+  .sgc-sum { grid-template-columns: auto minmax(0, 1fr) auto; padding: 14px 16px; gap: 12px; }
+  .sgc-bar { display: none; }
+  .sgc-more { font-size: 0; } .sgc-more::after { width: 9px; height: 9px; }
+  .sgc .sg-list { padding: 12px 16px 0; }
+}
+
+/* today's tasks lead the dashboard */
+.td .td-head h2 { margin-bottom: 14px; }
+
+/* account: two columns on wide screens */
+.acc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px; max-width: 1080px; align-items: start; }
+.acc-grid > .card { margin: 0; }
+.acc-head { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
+.acc-av { flex: none; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; font-size: 20px; font-weight: 700;
+  background: linear-gradient(160deg, var(--brand-3), var(--brand-2)); color: var(--gold-2); }
+
+/* exam screen: one flat, even background (no tinted band under the header) */
+.xq::before { background: var(--bg) !important; }
+.xq-top { box-shadow: none !important; }
+.acc-grid > .card:last-child { order: -1; }

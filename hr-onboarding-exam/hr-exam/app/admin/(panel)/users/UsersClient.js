@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import Help from '@/components/Help';
 import { useRouter } from 'next/navigation';
 import { api, Modal } from '@/components/ui';
 import { thDateTime } from '@/lib/util';
@@ -48,11 +49,11 @@ export default function UsersClient({ users, roles, meId }) {
         <button className="btn" onClick={() => open('new')}>+ เพิ่มผู้ใช้</button>
       </div>
       {msg && <div className="alert ok">{msg}</div>}
-      <div className="alert info">
+      <Help lead="ผู้ดูแลระบบ, HR, COO, CEO ใช้ได้ทุกเมนู · หัวหน้า/ผู้ตรวจ เห็นเฉพาะงานที่มอบหมาย">
         ผู้ดูแลระบบ, HR, COO และ CEO มีสิทธิ์เท่ากัน ใช้งานได้ทุกเมนู รวมถึงเพิ่ม แก้ หรือปิดบัญชีผู้ใช้ ·
         <b>หัวหน้า / ผู้ตรวจ</b> เห็นเฉพาะข้อเขียนที่มอบหมายให้ตรวจ กำหนดผู้ตรวจได้ที่ คลังข้อสอบ → แผนก หรือชุดข้อสอบ
         ระบบบันทึกชื่อของคนที่ตรวจข้อสอบและบันทึกแบบประเมิน · ชื่อผู้ใช้ <b>admin</b> คือรหัสหลัก (ADMIN_PASSWORD ใน Vercel) ใช้ได้เสมอเผื่อกรณีฉุกเฉิน
-      </div>
+      </Help>
       <div className="card">
         {users.length === 0 ? (
           <div className="empty">ยังไม่มีบัญชี กด "+ เพิ่มผู้ใช้" เพื่อสร้างบัญชีให้ HR, COO และ CEO</div>

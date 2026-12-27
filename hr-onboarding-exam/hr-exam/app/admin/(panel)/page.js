@@ -161,29 +161,6 @@ export default async function Dashboard() {
         <RunDaily />
       </div>
 
-      {showGuide && (
-        <div className="card sg">
-          <div className="sg-head">
-            <div>
-              <h2>เริ่มต้นใช้งาน</h2>
-              <p className="muted small">ทำครบรายการนี้ ระบบจะส่งข้อสอบ เตือน และรายงานให้เองทั้งหมด</p>
-            </div>
-            <div className="sg-prog" style={{ '--p': `${(doneCount / required.length) * 100}%` }} aria-label={`ทำแล้ว ${doneCount} จาก ${required.length}`}>
-              <b>{doneCount}</b><span>/{required.length}</span>
-            </div>
-          </div>
-          <ol className="sg-list">
-            {steps.map((x, i) => (
-              <li key={i} className={x.done ? 'done' : ''}>
-                <span className="sg-mark" aria-hidden="true">{x.done ? <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg> : i + 1}</span>
-                <div className="sg-txt"><b>{x.t}{x.optional && <em> ไม่บังคับ</em>}</b><small>{x.d}</small></div>
-                {!x.done && x.href && <Link className="btn sm" href={x.href}>{x.go}</Link>}
-              </li>
-            ))}
-          </ol>
-          <div className="sg-foot"><HideGuide /></div>
-        </div>
-      )}
 
       <div className="card td">
         <div className="td-head">
@@ -207,6 +184,30 @@ export default async function Dashboard() {
           </div>
         )}
       </div>
+
+      {showGuide && (() => {
+        const next = steps.find((x) => !x.done && x.href);
+        return (
+          <details className="card sg sgc">
+            <summary className="sgc-sum">
+              <span className="sgc-ring" style={{ '--p': `${(doneCount / required.length) * 100}%` }} aria-hidden="true"><b>{doneCount}</b></span>
+              <span className="sgc-txt"><b>เริ่มต้นใช้งาน · ทำแล้ว {doneCount} จาก {required.length}</b><small>{next ? `ขั้นต่อไป: ${next.t}` : 'ทำครบแล้ว'}</small></span>
+              <span className="sgc-bar" aria-hidden="true"><i style={{ width: `${(doneCount / required.length) * 100}%` }} /></span>
+              <span className="sgc-more">ดูรายการ</span>
+            </summary>
+            <ol className="sg-list">
+              {[...steps.filter((x) => !x.done), ...steps.filter((x) => x.done)].map((x) => (
+                <li key={x.t} className={x.done ? 'done' : ''}>
+                  <span className="sg-mark" aria-hidden="true">{x.done ? <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg> : steps.indexOf(x) + 1}</span>
+                  <div className="sg-txt"><b>{x.t}{x.optional && <em> ไม่บังคับ</em>}</b><small>{x.d}</small></div>
+                  {!x.done && x.href && <Link className="btn sm" href={x.href}>{x.go}</Link>}
+                </li>
+              ))}
+            </ol>
+            <div className="sg-foot"><HideGuide /></div>
+          </details>
+        );
+      })()}
 
       {prep.length > 0 && (
         <div className="card prep" id="prep">

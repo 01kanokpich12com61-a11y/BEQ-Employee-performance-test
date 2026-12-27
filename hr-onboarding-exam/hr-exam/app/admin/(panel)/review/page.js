@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import Help from '@/components/Help';
 import { getAdmin, isManager } from '@/lib/auth';
 import { waitingFor, FLOW_LABEL } from '@/lib/evalFlow';
 import { thDateTime } from '@/lib/util';
@@ -31,7 +32,7 @@ export default async function ReviewList() {
   return (
     <>
       <div className="topbar"><h1>ประเมินพนักงาน</h1></div>
-      <p className="muted small" style={{ marginTop: -6 }}>ลำดับ: พนักงานเขียนความเห็นและเซ็น → หัวหน้าชั้นต้นให้คะแนน → หัวหน้าชั้นสูงสุดให้คะแนน → HR ตรวจทานและเซ็น → COO เลือกผลและเซ็น → พนักงานเซ็นรับทราบผล · ทุกคนเซ็นบนจอ</p>
+      <Help lead="ลำดับ: พนักงาน → หัวหน้าชั้นต้น → หัวหน้าชั้นสูงสุด → HR → COO → พนักงานรับทราบ">ลำดับ: พนักงานเขียนความเห็นและเซ็น → หัวหน้าชั้นต้นให้คะแนน → หัวหน้าชั้นสูงสุดให้คะแนน → HR ตรวจทานและเซ็น → COO เลือกผลและเซ็น → พนักงานเซ็นรับทราบผล · ทุกคนเซ็นบนจอ</Help>
       <div className="card">
         <h2>รอคุณประเมิน / เซ็น</h2>
         <Table rows={mine} empty="ไม่มีแบบประเมินที่รอคุณตอนนี้" />

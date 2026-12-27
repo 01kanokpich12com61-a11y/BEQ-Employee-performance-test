@@ -1,4 +1,5 @@
 import { requireFull } from '@/lib/auth';
+import Help from '@/components/Help';
 import { reportCalendar, reportUrl } from '@/lib/report';
 import { q } from '@/lib/db';
 import { thDate, thDateTime, bkkToday } from '@/lib/util';
@@ -14,11 +15,11 @@ export default async function ReportsPage() {
   return (
     <>
       <div className="topbar"><h1>รายงานผู้บริหาร</h1></div>
-      <div className="alert info small">
+      <Help lead="ทุกเช้า 09:00 ระบบส่งรายงานที่สรุปแล้วให้ HR ทาง LINE">
         เช้า 09:00 น. ของวันที่พนักงานครบด่าน ระบบจะส่งรายงานที่สรุปเสร็จแล้วให้ <b>HR</b> ทาง LINE เพื่อนำเสนอ CEO / COO
         กด <b>ส่งให้ผู้บริหาร</b> เพื่อส่งรายงานเข้า LINE ของผู้บริหาร หรือกด <b>ดูรายงาน</b> แล้วคัดลอกลิงก์ไปส่งเอง
         {execs[0].n === 0 ? <> · ยังไม่มีผู้บริหารลงทะเบียนรับรายงานทาง LINE (ตั้งค่าได้ที่หน้า ตั้งค่า / LINE)</> : <> · ผู้บริหารที่ลงทะเบียน {execs[0].n} คน</>}
-      </div>
+      </Help>
       <div className="card">
         {cal.length === 0 ? <div className="empty">ไม่มีรายงานในช่วง 2 สัปดาห์ที่ผ่านมาและ 3 สัปดาห์ข้างหน้า</div> : (
           <div className="tw"><table className="t resp">
