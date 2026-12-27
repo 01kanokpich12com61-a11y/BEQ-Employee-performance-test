@@ -447,3 +447,67 @@ table.t td.cell-main { font-weight: 600; color: var(--ink); }
 .xq::before { background: var(--bg) !important; }
 .xq-top { box-shadow: none !important; }
 .acc-grid > .card:last-child { order: -1; }
+
+/* =====================================================================
+   PRO · PART 4 — richer, less white
+   Deep emerald sidebar with gold, sage-tinted ivory background,
+   emerald mobile header. Cards stay white so content still reads clean.
+   ===================================================================== */
+:root { --bg: #e9eee6; --brand-tint: #eef4ef; }
+.shell {
+  background:
+    radial-gradient(1100px 520px at 100% -10%, rgba(26,104,69,.10), transparent 70%),
+    radial-gradient(800px 480px at 30% 110%, rgba(185,151,91,.10), transparent 70%),
+    #e9eee6 !important;
+}
+body { background: #e9eee6 !important; }
+.card, .stat, .help, .sgc { border-color: rgba(16,34,25,.08) !important; box-shadow: 0 1px 2px rgba(16,34,25,.05), 0 10px 28px -18px rgba(16,34,25,.25) !important; }
+table.t th { color: #6f7f75 !important; }
+
+/* deep emerald sidebar */
+.side {
+  background:
+    radial-gradient(420px 300px at 0% 0%, rgba(217,191,134,.12), transparent 70%),
+    linear-gradient(180deg, #0f4a30 0%, #0b3a25 55%, #082d1c 100%) !important;
+  border-right: 0 !important;
+}
+.side .logo, .side .logo span, .side .logo b, .side-who b { color: #fff !important; }
+.side .logo small, .side-who small { color: rgba(255,255,255,.6) !important; }
+.side img.side-mark { background: #fff; box-shadow: 0 0 0 2px rgba(217,191,134,.55) !important; }
+.side nav a { color: rgba(255,255,255,.74) !important; }
+.side nav a .nav-ico { color: rgba(255,255,255,.62) !important; }
+.side nav a:hover { background: rgba(255,255,255,.07) !important; color: #fff !important; }
+.side nav a:hover .nav-ico { color: #fff !important; }
+.side nav a.active { background: linear-gradient(180deg, #f3e6c6, #d9bf86) !important; color: #0b3a25 !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 8px 20px -12px rgba(0,0,0,.55) !important; }
+.side nav a.active .nav-ico { color: #0b3a25 !important; }
+.side .badge { background: #d9bf86 !important; color: #0b3a25 !important; }
+.side nav a.active .badge { background: #0b3a25 !important; color: #f3e6c6 !important; }
+.side-pulse { background: rgba(255,255,255,.06) !important; border: 1px solid rgba(255,255,255,.08) !important; color: rgba(255,255,255,.7) !important; }
+.side-pulse i { background: #7ad3a0 !important; box-shadow: 0 0 0 3px rgba(122,211,160,.2) !important; }
+.side-me { background: rgba(255,255,255,.07) !important; border: 1px solid rgba(255,255,255,.09) !important; box-shadow: none !important; }
+.side-av { background: linear-gradient(160deg, #f3e6c6, #d9bf86) !important; color: #0b3a25 !important; }
+.side-acts a.link, .side-acts button, .side button.link, .side form button { color: rgba(255,255,255,.62) !important; }
+.side-acts a.link:hover, .side-acts button:hover, .side button.link:hover { color: #f3e6c6 !important; }
+
+/* page title gets a small gold rule */
+.topbar h1 { position: relative; }
+
+/* employee side: same sage ivory */
+.hp::before, .xq::before, .ex-page::before, .hp-done::before {
+  background:
+    radial-gradient(900px 520px at 85% -15%, rgba(26,104,69,.12), transparent 70%),
+    radial-gradient(700px 420px at 0% 0%, rgba(199,163,95,.12), transparent 70%),
+    #e9eee6 !important;
+}
+.xq::before { background: #e9eee6 !important; }
+
+@media (max-width: 860px) {
+  .mtop { background: linear-gradient(180deg, #0f4a30, #0b3a25) !important; border-bottom: 0 !important; }
+  .mtop b { color: #fff !important; }
+  .mtop button { background: rgba(255,255,255,.1) !important; border: 1px solid rgba(255,255,255,.14) !important; color: #fff !important; }
+  .mtop .mtop-mark { background: #fff; border-radius: 50%; box-shadow: 0 0 0 2px rgba(217,191,134,.55); }
+  .tabbar .on { color: var(--brand); }
+  .tabbar .on .tb-ico { background: linear-gradient(180deg, #f3e6c6, #d9bf86); color: #0b3a25; }
+  .side.open { background: linear-gradient(180deg, #0f4a30, #082d1c) !important; }
+}
