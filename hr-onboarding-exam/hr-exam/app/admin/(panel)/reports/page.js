@@ -32,7 +32,7 @@ export default async function ReportsPage() {
                   <td data-label="ด่าน">{stageLabel(r.milestone_day)}</td>
                   <td data-label="พนักงาน">{r.people} คน</td>
                   <td data-label="ตรวจแล้ว">{r.graded}/{r.people}{r.grading > 0 && <span className="small" style={{ color: 'var(--warn)' }}> (รอตรวจ {r.grading})</span>}</td>
-                  <td data-label="สถานะ">{r.sent_at ? <span className="pill ok">ส่งผู้บริหารแล้ว {thDateTime(r.sent_at).split(' ').pop()}</span> : future ? <span className="pill">รอวันรายงาน</span> : <span className="pill warn">HR ยังไม่ได้ส่ง</span>}</td>
+                  <td data-label="สถานะ">{r.sent_at ? <span className="pill ok">ส่งผู้บริหารแล้ว {thDateTime(r.sent_at).split(' ').pop()}</span> : future ? <span className="pill info">รอวันรายงาน</span> : <span className="pill warn">HR ยังไม่ได้ส่ง</span>}</td>
                   <td className="nowrap"><div className="row" style={{ justifyContent: 'flex-end' }}>
                     <a className="btn ghost sm" href={reportUrl(r.report_date, r.milestone_day)} target="_blank" rel="noreferrer">ดูรายงาน</a>
                     {!future && <ActionButton url="/api/admin/reports" data={{ date: r.report_date, milestone: r.milestone_day }} confirm="ส่งรายงานนี้ให้ผู้บริหารทาง LINE ตอนนี้?" done="ส่งให้ผู้บริหารแล้ว">ส่งให้ผู้บริหาร</ActionButton>}

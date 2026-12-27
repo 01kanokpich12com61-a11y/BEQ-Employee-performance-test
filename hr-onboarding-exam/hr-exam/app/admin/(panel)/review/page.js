@@ -16,7 +16,7 @@ function Table({ rows, empty }) {
         <tr key={`${r.employee_id}-${r.stage}`}>
           <td className="cell-main"><b className="nm">{r.full_name}</b>{r.nickname ? <span className="muted small"> ({r.nickname})</span> : null}<div className="muted small">{r.emp_code}</div></td>
           <td data-label="แผนก">{r.department || '-'}</td><td data-label="ระยะ">{r.stage} วัน</td>
-          <td data-label="ขั้นตอน"><span className={`pill ${['sup1', 'sup2', 'hr', 'coo'].includes(r.flow) ? 'warn' : ''}`}>{FLOW_LABEL[r.flow]}</span></td>
+          <td data-label="ขั้นตอน"><span className={`pill ${['sup1', 'sup2', 'hr', 'coo'].includes(r.flow) ? 'warn' : r.flow === 'done' ? 'ok' : r.flow === 'self' ? 'started' : 'info'}`}>{FLOW_LABEL[r.flow]}</span></td>
           <td data-label="ตั้งแต่" className="small muted">{r.flow_at ? thDateTime(r.flow_at) : '-'}</td>
           <td><Link className="btn sm" href={`/admin/review/${r.employee_id}/${r.stage}`}>เปิด</Link></td>
         </tr>

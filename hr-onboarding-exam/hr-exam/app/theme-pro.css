@@ -659,3 +659,20 @@ input:hover, select:hover, textarea:hover { border-color: #d3c6a8 !important; }
   .side.open { background: linear-gradient(180deg, #123f2c, #0c2f20) !important; }
   table.resp tr { background: #fffdf8 !important; border-color: #ece4d3 !important; }
 }
+
+/* =====================================================================
+   PRO · PART 7 — status colours you can tell apart at a glance
+   green = done · amber = needs someone to act · red = problem
+   blue = sent · violet = in progress · teal = scheduled · grey = inactive
+   ===================================================================== */
+.pill { border-width: 1px !important; border-style: solid !important; font-weight: 650 !important; }
+.pill::before { opacity: 1 !important; width: 7px !important; height: 7px !important; }
+.pill.ok, .pill.graded            { background: #dcf0e3 !important; color: #136238 !important; border-color: #b7dcc4 !important; }
+.pill.warn, .pill.submitted       { background: #fdebc4 !important; color: #8a4f00 !important; border-color: #f2cf85 !important; }
+.pill.bad                         { background: #fcdcd7 !important; color: #b0281a !important; border-color: #f3b3a9 !important; }
+.pill.sent                        { background: #dde9fb !important; color: #1d55a8 !important; border-color: #b6cdf2 !important; }
+.pill.in_progress, .pill.started  { background: #e9e3fb !important; color: #5636ad !important; border-color: #cbbff2 !important; }
+.pill.info                        { background: #d9f1f4 !important; color: #0c6573 !important; border-color: #a9dbe2 !important; }
+.pill.pending, .pill.expired,
+.pill:not(.ok):not(.warn):not(.bad):not(.sent):not(.in_progress):not(.started):not(.graded):not(.submitted):not(.info)
+                                  { background: #eceef0 !important; color: #545e68 !important; border-color: #d6dade !important; }
