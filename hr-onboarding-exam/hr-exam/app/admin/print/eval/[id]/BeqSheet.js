@@ -166,16 +166,18 @@ function Single({ emp, end, ev, form, stage = 7 }) {
           <tbody>
             <tr className="bq-hd" style={{ height: '30pt' }}><th>ลำดับ</th><th>รายงานประเมิน</th>{sets.map(([k, l, x]) => <th key={k}>{l}{sets.filter((y) => y[1] === l).length > 1 && x.sign?.name ? <><br /><small>{x.sign.name}</small></> : null}</th>)}</tr>
             {CRITERIA.map((c, i) => (
-              <tr key={i} style={{ height: '24pt' }}><td className="bq-n">{i + 1}</td><td className="bq-crit">{c}</td>
+              <tr key={i} style={{ height: '21pt' }}><td className="bq-n">{i + 1}</td><td className="bq-crit">{c}</td>
                 {sets.map(([k, , x]) => <td key={k} className="bq-mk">{x.ratings[i]}</td>)}</tr>
             ))}
             <tr style={{ height: '24pt' }}><td colSpan={2} className="bq-crit bq-mid"><b>คะแนนรวม</b></td>{sets.map(([k, , x]) => <td key={k} className="bq-pct" style={{ textAlign: 'center' }}>{totalPercent(x.ratings)} %</td>)}</tr>
             <tr style={{ height: '24pt' }}><td colSpan={2} className="bq-crit bq-mid">ผลการประเมิน</td>{sets.map(([k, , x]) => <td key={k} className="bq-mid">{RESULT_TH[x.result] || ''}</td>)}</tr>
-            <tr style={{ height: '46pt' }}><td colSpan={2} className="bq-crit bq-mid">ลงชื่อ</td>{sets.map(([k, , x]) => <td key={k} className="bq-sc"><SigImg sig={x.sign} h={22} /><div className="bq-cmpname">{x.sign?.name || ''}<br />{sigDate(x.sign?.at)}</div></td>)}</tr>
+            <tr style={{ height: '112pt' }}><td colSpan={2} className="bq-crit bq-mid">ความเห็นและลงชื่อ</td>{sets.map(([k, , x]) => (
+              <td key={k} className="bq-cmpcom"><div className="bq-cmptext">{x.comment || ''}</div><div className="bq-cmpsig"><SigImg sig={x.sign} h={20} /><div className="bq-cmpname">{x.sign?.name || ''}{x.sign?.at ? <><br />{sigDate(x.sign.at)}</> : null}</div></div></td>
+            ))}</tr>
           </tbody>
         </table>}
-        {sets.length >= 2 && <p className="bq-cmpnote" style={{ top: '560pt' }}>คะแนนที่พิมพ์ในแบบประเมินหน้า 1 คือคะแนนของหัวหน้าชั้นสูงสุด (หรือหัวหน้าชั้นต้น ถ้าไม่มีหัวหน้าชั้นสูงสุด) · ถ้ามีหลายคน ใช้ค่าเฉลี่ยของแต่ละข้อ ปัดเป็นจำนวนเต็ม</p>}
-        <Decision top={sets.length >= 2 ? 590 : 143} stage={stage} ev={cur} />
+        {sets.length >= 2 && <p className="bq-cmpnote" style={{ top: '548pt' }}>คะแนนที่พิมพ์ในแบบประเมินหน้า 1 คือคะแนนของหัวหน้าชั้นสูงสุด (หรือหัวหน้าชั้นต้น ถ้าไม่มีหัวหน้าชั้นสูงสุด) · ถ้ามีหลายคน ใช้ค่าเฉลี่ยของแต่ละข้อ ปัดเป็นจำนวนเต็ม</p>}
+        <Decision top={sets.length >= 2 ? 574 : 143} stage={stage} ev={cur} />
         <Foot form={form} page={2} pages={2} stacked />
       </section>
     )}
@@ -329,7 +331,7 @@ function Later({ emp, end, ev, dates, form, stages = LATER }) {
             <b><u>สำหรับผู้มีอำนาจอนุมัติ</u></b>
             <p><Box>อนุมัติ</Box> ความคิดเห็นเพิ่มเติม<i>{lastCoo ? `ผลการประเมินระยะ ${lastCoo} วัน: ${RESULT_TH[ev[lastCoo].results?.coo] || ''}${ev[lastCoo].comments?.coo ? ` · ${ev[lastCoo].comments.coo}` : ''}` : ''}</i></p>
             <p><Box>ไม่อนุมัติ</Box></p>
-            <p>ความเห็น CEO<i>{lastCeo ? `${ev[lastCeo].comments?.ceo || ''}${ev[lastCeo].signs?.ceo?.name ? ` (${ev[lastCeo].signs.ceo.name})` : ''}` : ''}</i></p>
+            <p>ความเห็น CEO<i style={{ flex: 3, textAlign: 'left' }}>{lastCeo ? ev[lastCeo].comments?.ceo || '' : ''}</i>ลงชื่อ<i style={{ flex: 1.2 }}><SigImg sig={lastCeo && ev[lastCeo].signs?.ceo} h={16} /></i></p>
             <p>ลงชื่อ<i style={{ flex: 2 }}><SigImg sig={lastCoo && ev[lastCoo].signs?.coo} h={18} /></i>ตำแหน่ง<i style={{ flex: 1.4 }}>{lastCoo ? 'COO' : ''}</i>วันที่<i style={{ flex: 1 }}>{lastCoo ? sigDate(ev[lastCoo].signs.coo.at) : ''}</i></p>
           </div>
         </div>

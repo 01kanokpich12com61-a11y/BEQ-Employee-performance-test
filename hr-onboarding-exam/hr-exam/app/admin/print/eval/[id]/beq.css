@@ -77,3 +77,9 @@
 .bq-decname { text-align: center; font-size: 7pt; margin-top: 2pt; }
 .bq-decnote { font-size: 7.2pt; margin-bottom: 6pt; }
 .bq-dec .bq-sign { margin-top: 26pt; }
+
+/* attached page: each head's comment with their own signature right under it */
+.bq-cmpcom { vertical-align: top !important; padding: 4pt 4pt 3pt !important; position: relative; }
+.bq-cmptext { font-size: 6.6pt; line-height: 1.35; text-align: left; max-height: 58pt; overflow: hidden; white-space: pre-wrap; }
+.bq-cmpsig { position: absolute; left: 3pt; right: 3pt; bottom: 3pt; text-align: center; }
+.bq-cmpsig .bq-cmpname { padding-top: 1pt; }

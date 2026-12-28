@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import FlowSteps from '@/components/FlowSteps';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api } from '@/components/ui';
@@ -50,7 +51,7 @@ export default function ReviewClient({ nextWho = 'COO', emp, stage, flow, flowLa
       </div>
 
       <div className="card">
-        <ol className="rv-steps">{steps.map((s) => <li key={s.key} className={s.done ? 'done' : s.key === flow ? 'cur' : ''}>{s.label}</li>)}</ol>
+        <FlowSteps steps={steps} current={flow} wide />
         <p className="small" style={{ margin: '10px 0 0' }}>ตอนนี้: <b>{flowLabel}</b></p>
         {canSkip && !mayAct && <button className="btn ghost sm" style={{ marginTop: 10 }} disabled={busy} onClick={() => go('skip')}>ข้ามขั้นนี้ (กรณีผู้รับผิดชอบไม่อยู่)</button>}
       </div>

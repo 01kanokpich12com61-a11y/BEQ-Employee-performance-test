@@ -676,3 +676,36 @@ input:hover, select:hover, textarea:hover { border-color: #d3c6a8 !important; }
 .pill.pending, .pill.expired,
 .pill:not(.ok):not(.warn):not(.bad):not(.sent):not(.in_progress):not(.started):not(.graded):not(.submitted):not(.info)
                                   { background: #eceef0 !important; color: #545e68 !important; border-color: #d6dade !important; }
+
+/* =====================================================================
+   PRO · PART 8 — evaluation steps as a timeline
+   ===================================================================== */
+.fs { list-style: none; margin: 12px 0 4px; padding: 0; display: grid; gap: 0; counter-reset: none; }
+.fs li { position: relative; display: grid; grid-template-columns: 30px 1fr; gap: 12px; align-items: start; padding: 0 0 14px; }
+.fs li:last-child { padding-bottom: 0; }
+.fs li::before { content: ''; position: absolute; left: 14px; top: 30px; bottom: 2px; width: 2px; border-radius: 2px; background: #e6dfcd; }
+.fs li:last-child::before { display: none; }
+.fs li.fs-done::before { background: linear-gradient(180deg, #1b5a3e, #3f8a63); }
+.fs-dot { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700;
+  background: #fffdf8; color: #8a8270; border: 1.5px solid #ddd3bd; position: relative; z-index: 1; font-variant-numeric: tabular-nums; }
+.fs-done .fs-dot { background: linear-gradient(180deg, #1b5a3e, #123f2c); border-color: transparent; color: #fff; }
+.fs-cur .fs-dot { background: var(--sel-bg); border-color: #c8a96a; color: #123f2c; box-shadow: 0 0 0 4px rgba(200,169,106,.22); }
+.fs-txt { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding-top: 4px; min-width: 0; }
+.fs-txt b { font-size: 14.5px; font-weight: 600; color: var(--ink); }
+.fs-txt small { font-size: 13px; color: var(--muted); }
+.fs-txt em { flex-basis: 100%; font-style: normal; font-size: 12px; font-weight: 650; color: #8a6420; }
+.fs-todo .fs-txt b { color: #7d8a82; font-weight: 500; }
+.fs-cur { }
+.fs-cur .fs-txt { background: #fbf4e2; border: 1px solid #efdfb8; border-radius: 12px; padding: 7px 12px 8px; margin-top: -4px; }
+
+/* wide screens in the back office: one horizontal row */
+@media (min-width: 900px) {
+  .fs-wide { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; margin-top: 6px; }
+  .fs-wide li { grid-template-columns: 1fr; justify-items: center; text-align: center; gap: 8px; padding: 0 4px; }
+  .fs-wide li::before { left: calc(50% + 19px); right: calc(-50% + 19px); top: 14px; bottom: auto; width: auto; height: 2px; }
+  .fs-wide .fs-txt { flex-direction: column; align-items: center; gap: 1px; padding-top: 0; }
+  .fs-wide .fs-txt b { font-size: 13.5px; }
+  .fs-wide .fs-txt small { font-size: 12px; line-height: 1.4; }
+  .fs-wide .fs-txt em { flex-basis: auto; }
+  .fs-wide .fs-cur .fs-txt { margin-top: 0; padding: 5px 10px 6px; }
+}

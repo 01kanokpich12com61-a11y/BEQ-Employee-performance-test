@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import FlowSteps from '@/components/FlowSteps';
 import { CRITERIA } from '@/lib/evaluation';
 import SignaturePad from './SignaturePad';
 
@@ -47,7 +48,7 @@ export default function EvalFlowBox({ token }) {
     <div className="ef-box">
       <div className="ef-head">
         <b>แบบประเมินทดลองงาน ระยะ {st.stage} วัน</b>
-        <ol className="ef-steps">{st.steps.map((s) => <li key={s.key} className={s.done ? 'done' : s.key === st.flow ? 'cur' : ''}>{s.label}</li>)}</ol>
+        <FlowSteps steps={st.steps} current={st.flow} />
       </div>
       {sent && <p className="ef-ok">✓ {sent}</p>}
 
