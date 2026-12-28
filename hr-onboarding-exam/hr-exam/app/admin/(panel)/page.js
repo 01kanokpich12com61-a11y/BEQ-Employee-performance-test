@@ -236,28 +236,28 @@ export default async function Dashboard() {
       )}
 
       <div className="grid g4" style={{ marginBottom: 16 }}>
-        <div className="stat"><div className="n">{stats.employees}</div><div className="l">พนักงานที่ใช้งาน</div>
+        <div className="stat"><span className="stat-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.6-3.4 3.3-5.5 6.5-5.5s5.9 2.1 6.5 5.5M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c2 .7 3.2 2.6 3.5 5.2" /></svg></span><div className="n">{stats.employees}</div><div className="l">พนักงานที่ใช้งาน</div>
           {stats.unlinked > 0 && <div className="small" style={{ color: 'var(--warn)' }}>ยังไม่ผูก LINE {stats.unlinked} คน</div>}</div>
-        <div className="stat"><div className="n">{stats.open}</div><div className="l">แบบทดสอบที่ยังไม่ส่งคำตอบ</div>
+        <div className="stat"><span className="stat-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M21 3 3 10.5l7 2.5 2.5 7zM10 13l11-10" /></svg></span><div className="n">{stats.open}</div><div className="l">แบบทดสอบที่ยังไม่ส่งคำตอบ</div>
           {stats.overdue > 0 && <div className="small" style={{ color: 'var(--bad)' }}>เลยกำหนด {stats.overdue} รายการ</div>}
           {stats.unsent > 0 && <div className="small" style={{ color: 'var(--warn)' }}>ส่ง LINE ไม่ได้ {stats.unsent} รายการ</div>}</div>
-        <Link href="/admin/grading" className={`stat ${stats.to_grade ? 'hl' : ''}`} style={{ color: 'inherit', textDecoration: 'none' }}>
+        <Link href="/admin/grading" className={`stat ${stats.to_grade ? 'hl' : ''}`} style={{ color: 'inherit', textDecoration: 'none' }}><span className="stat-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M9 11.5 11.5 14 16 9" /><rect x="3.5" y="3.5" width="17" height="17" rx="4" /></svg></span>
           <div className="n">{stats.to_grade}</div><div className="l stat-go">รอ HR ตรวจอัตนัย <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg></div></Link>
-        <div className="stat"><div className={`n ${passRate === null ? 'n-empty' : ''}`}>{passRate === null ? 'ยังไม่มีผล' : passRate + '%'}</div><div className="l">อัตราผ่าน (30 วันล่าสุด, {stats.graded30} คน)</div></div>
+        <div className="stat"><span className="stat-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg></span><div className={`n ${passRate === null ? 'n-empty' : ''}`}>{passRate === null ? 'ยังไม่มีผล' : passRate + '%'}</div><div className="l">อัตราผ่าน (30 วันล่าสุด, {stats.graded30} คน)</div></div>
       </div>
 
       <div className="grid g2">
         <div className="card">
           <h2>จะส่งแบบทดสอบใน 7 วันข้างหน้า</h2>
           {upcoming.length === 0 ? <div className="empty">ไม่มี</div> : (
-            <div className="tw"><table className="t"><thead><tr><th>พนักงาน</th><th>แบบทดสอบ</th><th>วันที่ส่ง</th><th>รายงาน</th></tr></thead><tbody>
+            <div className="tw"><table className="t resp"><thead><tr><th>พนักงาน</th><th>แบบทดสอบ</th><th>วันที่ส่ง</th><th>รายงาน</th></tr></thead><tbody>
               {upcoming.map((u, i) => (
                 <tr key={i}>
-                  <td>{u.full_name} <span className="muted small">{u.emp_code}</span>
+                  <td className="cell-main">{u.full_name} <span className="muted small">{u.emp_code}</span>
                     {!u.line_user_id && <div><span className="pill warn">ยังไม่ผูก LINE</span></div>}</td>
-                  <td>{u.manual ? <>วันแรก <span className="muted small">(HR กดส่งเอง)</span></> : <>{u.milestone_day} {u.unit}</>}</td>
-                  <td className="nowrap">{thDate(u.due_on)}<div className="muted small">{u.in_days === 0 ? 'วันนี้' : `อีก ${u.in_days} วัน`}</div></td>
-                  <td className="nowrap small">{thDate(u.report_on)}</td>
+                  <td data-label="แบบทดสอบ">{u.manual ? <>วันแรก <span className="muted small">(HR กดส่งเอง)</span></> : <>{u.milestone_day} {u.unit}</>}</td>
+                  <td data-label="วันที่ส่ง" className="nowrap">{thDate(u.due_on)}<div className="muted small">{u.in_days === 0 ? 'วันนี้' : `อีก ${u.in_days} วัน`}</div></td>
+                  <td data-label="รายงาน" className="nowrap small">{thDate(u.report_on)}</td>
                 </tr>))}
             </tbody></table></div>
           )}
@@ -265,12 +265,12 @@ export default async function Dashboard() {
         <div className="card">
           <h2>ส่งคำตอบล่าสุด</h2>
           {recent.length === 0 ? <div className="empty">ยังไม่มีผู้ส่งคำตอบ</div> : (
-            <div className="tw"><table className="t"><thead><tr><th>พนักงาน</th><th>ชุด</th><th>คะแนน</th><th></th></tr></thead><tbody>
+            <div className="tw"><table className="t resp"><thead><tr><th>พนักงาน</th><th>ชุด</th><th>คะแนน</th><th></th></tr></thead><tbody>
               {recent.map((r) => (
                 <tr key={r.id}>
-                  <td>{r.full_name}<div className="muted small">{thDateTime(r.submitted_at)}</div></td>
-                  <td className="small">{r.title.split(':')[0]}</td>
-                  <td className="nowrap">{r.status === 'graded' ? `${fmtScore(r.total_score)}/${fmtScore(r.max_score)}` : `ปรนัย ${fmtScore(r.mc_score)}/${fmtScore(r.mc_max)}`}</td>
+                  <td className="cell-main">{r.full_name}<div className="muted small">{thDateTime(r.submitted_at)}</div></td>
+                  <td data-label="ชุด" className="small">{r.title.split(':')[0]}</td>
+                  <td data-label="คะแนน" className="nowrap">{r.status === 'graded' ? `${fmtScore(r.total_score)}/${fmtScore(r.max_score)}` : `ปรนัย ${fmtScore(r.mc_score)}/${fmtScore(r.mc_max)}`}</td>
                   <td>{r.status === 'graded'
                     ? <span className={`pill ${r.passed ? 'ok' : 'bad'}`}>{r.passed ? 'ผ่าน' : 'ไม่ผ่าน'}</span>
                     : <Link href={`/admin/grading/${r.id}`} className="pill submitted">{STATUS_TH[r.status]}</Link>}</td>

@@ -709,3 +709,170 @@ input:hover, select:hover, textarea:hover { border-color: #d3c6a8 !important; }
   .fs-wide .fs-txt em { flex-basis: auto; }
   .fs-wide .fs-cur .fs-txt { margin-top: 0; padding: 5px 10px 6px; }
 }
+
+/* =====================================================================
+   PRO · PART 9 — Modern minimal (direction from UI/UX Pro Max:
+   "App Shell + Minimalism & Swiss Style" for an internal HR tool)
+   Flat surfaces, crisp 1px borders, clear type hierarchy, 4/8 spacing,
+   one solid primary, one flat "selected" colour, 160ms motion,
+   visible focus, 44px touch targets, 16px text on phones.
+   Same palette: emerald · ivory · champagne gold.
+   ===================================================================== */
+:root {
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px; --sp-7: 48px;
+  --r-sm: 8px; --r-md: 10px; --r-lg: 14px; --r-xl: 16px;
+  --c-bg: #f7f4ec; --c-surface: #fffdf8; --c-surface-2: #f3eee2; --c-border: #e7dfcc; --c-border-strong: #d6cbb1;
+  --c-ink: #14251c; --c-ink-2: #34453b; --c-muted: #5f6d64;
+  --c-primary: #164a33; --c-primary-hover: #1d5c40; --c-primary-press: #0f3a27; --c-on-primary: #ffffff;
+  --c-sel: #ecd9a8; --c-sel-hover: #e5cd90; --c-sel-ink: #123f2c;
+  --shadow-1: 0 1px 2px rgba(40, 30, 10, .06);
+  --shadow-pop: 0 16px 40px -16px rgba(40, 30, 10, .30);
+  --dur: 160ms; --ease: cubic-bezier(.2, .7, .2, 1);
+  --sel-bg: var(--c-sel); --sel-ink: var(--c-sel-ink);
+}
+html, body { background: var(--c-bg) !important; }
+body { font-size: 15px; line-height: 1.55; color: var(--c-ink); }
+.shell { background: var(--c-bg) !important; }
+.muted, .small.muted { color: var(--c-muted) !important; }
+
+/* ---- surfaces: flat, crisp, one hairline ---- */
+.card, .stat, .help, .sgc, .td-i, .acc-grid > .card, .hp-card, .ex-sheet, .xg, .sc-i, .hm-row, table.resp tr {
+  background: var(--c-surface) !important; border: 1px solid var(--c-border) !important; box-shadow: var(--shadow-1) !important;
+}
+.card { border-radius: var(--r-xl) !important; padding: var(--sp-5); margin-bottom: var(--sp-4); }
+.card::before, .hp-card::before, .ex-sheet::before { display: none !important; }
+.modal, .more-pop { background: var(--c-surface) !important; border: 1px solid var(--c-border) !important; box-shadow: var(--shadow-pop) !important; }
+.modal { border-radius: 20px !important; }
+.modal-bg, .xs-bg, .drawer-bg.open { background: rgba(14, 26, 19, .48) !important; }
+
+/* ---- type hierarchy ---- */
+.topbar { margin-bottom: var(--sp-5) !important; }
+.topbar h1 { font-size: 26px !important; font-weight: 650 !important; letter-spacing: -.012em; }
+.card h2 { font-size: 16px !important; font-weight: 650 !important; letter-spacing: -.005em; margin-bottom: var(--sp-3); }
+.stat .n { font-size: 28px; font-weight: 650; letter-spacing: -.015em; }
+.stat .l { font-size: 13px; }
+
+/* ---- buttons: one solid primary, quiet secondary ---- */
+.btn, .hp .xbtn.primary:not(:disabled), .xq .xbtn.primary:not(:disabled), .ex-page .xbtn.primary:not(:disabled) {
+  background: var(--c-primary) !important; color: var(--c-on-primary) !important; border: 1px solid transparent !important;
+  box-shadow: none !important; filter: none !important; cursor: pointer;
+  transition: background-color var(--dur) var(--ease), border-color var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.btn { border-radius: var(--r-md) !important; font-weight: 600; }
+.btn:hover, .hp .xbtn.primary:not(:disabled):hover, .xq .xbtn.primary:not(:disabled):hover, .ex-page .xbtn.primary:not(:disabled):hover { background: var(--c-primary-hover) !important; box-shadow: none !important; transform: none !important; }
+.btn:active, .xbtn.primary:active { background: var(--c-primary-press) !important; transform: none !important; }
+.btn.ghost, .btn.danger, .hp .xbtn.ghost, .xq .xbtn.ghost, .ex-page .xbtn.ghost, .more > summary {
+  background: var(--c-surface) !important; border: 1px solid var(--c-border-strong) !important; color: var(--c-primary) !important; box-shadow: none !important;
+}
+.btn.ghost:hover, .xbtn.ghost:hover:not(:disabled), .more > summary:hover, .more[open] > summary { background: var(--c-surface-2) !important; border-color: #c6b996 !important; }
+.btn.danger { color: #a3291b !important; }
+.btn.danger:hover { background: #fbebe8 !important; border-color: #e7b4ab !important; }
+.btn:disabled, .xbtn:disabled { opacity: 1 !important; background: #ece7da !important; color: #9a9483 !important; border-color: transparent !important; cursor: not-allowed; }
+.more-pop .btn { background: transparent !important; border: 0 !important; color: var(--c-ink) !important; }
+.more-pop .btn:hover { background: var(--c-surface-2) !important; }
+.more-pop .btn.danger { color: #a3291b !important; }
+
+/* ---- "selected" is one flat gold, everywhere ---- */
+.tabs { background: var(--c-surface-2) !important; border: 1px solid var(--c-border) !important; border-radius: 12px; padding: 4px; }
+.tabs a { border-radius: var(--r-sm) !important; color: var(--c-ink-2) !important; transition: background-color var(--dur) var(--ease); cursor: pointer; }
+.tabs a:hover { background: rgba(255, 253, 248, .85) !important; }
+.tabs a.on, .tabs a.on:hover, .seg button.on, .seg a.on { background: var(--c-sel) !important; color: var(--c-sel-ink) !important; box-shadow: none !important; font-weight: 650; }
+
+/* ---- app shell ---- */
+.side { background: #10392a !important; border-right: 0 !important; }
+.side nav a { height: 40px; border-radius: var(--r-md) !important; transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease); }
+.side nav a.active { background: var(--c-sel) !important; color: var(--c-sel-ink) !important; box-shadow: none !important; }
+.side nav a.active .nav-ico { color: var(--c-sel-ink) !important; }
+.side-me, .side-pulse { background: rgba(255, 255, 255, .06) !important; border: 1px solid rgba(255, 255, 255, .08) !important; }
+.side-av { background: var(--c-sel) !important; color: var(--c-sel-ink) !important; }
+
+/* ---- form controls ---- */
+input[type=text], input[type=password], input[type=number], input[type=date], input[type=email], input[type=search], input[type=tel], input:not([type]), select, textarea {
+  border-radius: var(--r-md) !important; border: 1px solid var(--c-border-strong) !important; background-color: var(--c-surface) !important;
+  transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+}
+input:focus, select:focus, textarea:focus { border-color: var(--c-primary) !important; box-shadow: 0 0 0 3px rgba(22, 74, 51, .14) !important; }
+label.f > span { color: var(--c-ink-2) !important; font-weight: 600; font-size: 13px; }
+
+/* ---- tables: tinted header row, roomy rows ---- */
+table.t { border-collapse: separate; border-spacing: 0; }
+table.t thead th { background: var(--c-surface-2) !important; color: #6b6450 !important; font-size: 12.5px !important; font-weight: 600 !important; border-bottom: 0 !important; padding: 10px 12px !important; }
+table.t thead th:first-child { border-radius: 10px 0 0 10px; }
+table.t thead th:last-child { border-radius: 0 10px 10px 0; }
+table.t td { padding: 12px !important; border-bottom: 1px solid #efe8d8 !important; }
+@media (hover: hover) { table.t tbody tr { transition: background-color var(--dur) var(--ease); } table.t tbody tr:hover td { background: #faf6ec !important; } }
+
+/* ---- dashboard ---- */
+.td-i { border-radius: var(--r-lg) !important; }
+.td-i.hot { background: #eef4ee !important; border-color: rgba(22, 74, 51, .32) !important; box-shadow: none !important; }
+.td-i.hot .td-n, .td-i.hot .td-go, .hm-day, .hm-go { background: var(--c-primary) !important; color: #fff !important; }
+.stat.hl { background: #f6ecd6 !important; border-color: #e3cf9f !important; }
+.sgc-bar i { background: var(--c-primary) !important; }
+.sgc-ring { background: radial-gradient(circle closest-side, var(--c-surface) 78%, transparent 80% 100%), conic-gradient(var(--c-primary) var(--p), #ece5d4 0) !important; }
+
+/* ---- timeline + help ---- */
+.fs-done .fs-dot { background: var(--c-primary) !important; }
+.fs li.fs-done::before { background: var(--c-primary) !important; }
+.fs-cur .fs-dot { background: var(--c-sel) !important; box-shadow: 0 0 0 4px rgba(236, 217, 168, .45) !important; }
+.fs-cur .fs-txt { background: #fbf5e4 !important; }
+.help { border-radius: var(--r-lg) !important; }
+
+/* ---- employee pages: calm, flat ---- */
+.hp::before, .xq::before, .ex-page::before, .hp-done::before { background: var(--c-bg) !important; }
+.hp-num { background: none !important; -webkit-background-clip: border-box !important; background-clip: border-box !important; color: var(--c-primary) !important; font-weight: 300 !important; }
+.hp-big::before, .hp-big::after { display: none !important; }
+.hp-card, .ex-sheet { border-radius: 20px !important; }
+.xq-choice { border-radius: var(--r-lg) !important; box-shadow: none !important; transition: border-color var(--dur) var(--ease), background-color var(--dur) var(--ease); cursor: pointer; }
+.xq-choice.on { background: #eef4ee !important; border-color: var(--c-primary) !important; box-shadow: inset 0 0 0 1px var(--c-primary) !important; }
+.xq-choice.on .xq-letter { background: var(--c-primary) !important; color: #fff !important; }
+.xq-seg span.done { background: var(--c-primary) !important; }
+.xq-seg span.cur { background: #c8a458 !important; }
+.sc-i.is-done { background: var(--c-primary) !important; }
+.sc-beam > i { background: var(--c-primary) !important; }
+
+/* ---- focus + motion ---- */
+:focus-visible { outline: 2px solid var(--c-primary-hover) !important; outline-offset: 2px !important; }
+a, button, summary, [role=button] { cursor: pointer; }
+
+/* ---- phones ---- */
+@media (max-width: 860px) {
+  body { font-size: 16px; }
+  input[type=text], input[type=password], input[type=number], input[type=date], input[type=email], input[type=search], input[type=tel], input:not([type]), select, textarea { font-size: 16px !important; }
+  .card { padding: var(--sp-4); border-radius: var(--r-lg) !important; }
+  .topbar h1 { font-size: 22px !important; }
+  .mtop { background: #10392a !important; }
+  .tabbar .on .tb-ico { background: var(--c-sel) !important; color: var(--c-sel-ink) !important; }
+  .side.open { background: #10392a !important; }
+  table.resp tr { border-radius: var(--r-lg) !important; }
+  .small { font-size: 13.5px; }
+}
+
+/* PART 9b — structure: grouped menu, sticky page header, stat icons */
+.nav-grp + .nav-grp { margin-top: 14px; }
+.nav-gt { font-size: 11.5px; font-weight: 600; letter-spacing: .02em; color: rgba(255, 255, 255, .45); padding: 0 12px 6px; }
+.side nav a { margin-bottom: 2px; }
+@media (min-width: 861px) {
+  .main > .topbar:first-child { position: sticky; top: 0; z-index: 20; background: var(--c-bg); margin: -30px -36px var(--sp-5) !important; padding: 22px 36px 16px; border-bottom: 1px solid transparent; }
+}
+.stat { position: relative; }
+.stat-ico { position: absolute; top: 16px; right: 16px; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: #eef4ee; color: var(--c-primary); }
+.stat.hl .stat-ico { background: #fff7e3; color: #8a6420; }
+@media (max-width: 860px) {
+  .nav-gt { padding-left: 14px; }
+  .stat-ico { width: 30px; height: 30px; top: 12px; right: 12px; }
+}
+/* override the old high-specificity gradient on primary buttons */
+.btn:not(.ghost):not(.danger) { background: var(--c-primary) !important; color: var(--c-on-primary) !important; box-shadow: none !important; }
+.btn:not(.ghost):not(.danger):hover:not(:disabled) { background: var(--c-primary-hover) !important; box-shadow: none !important; transform: none !important; filter: none !important; }
+.btn:not(.ghost):not(.danger):active:not(:disabled) { background: var(--c-primary-press) !important; }
+.btn:not(.ghost):not(.danger):disabled { background: #ece7da !important; color: #9a9483 !important; }
+.more-pop .btn:not(.ghost):not(.danger) { background: transparent !important; color: var(--c-ink) !important; }
+.gp-chip.on { background: var(--c-sel) !important; color: var(--c-sel-ink) !important; box-shadow: none !important; }
+/* flatten the last gradients */
+.stat::before, .stat.hl::before, .sgc::before, .hp::after, .xq::after, .ex-page::after, .hp-card::before, .ex-sheet::before, .hp-numwrap::before, .hp-numwrap::after { display: none !important; content: none !important; }
+.sg-list li.done .sg-mark, .sc-i.is-done, .xg-n.done, .hm-day, .td-i.hot .td-n, .xq-choice.on .xq-letter, .sp-i.is-done .sp-dot { background: var(--c-primary) !important; color: #fff !important; box-shadow: none !important; }
+.sp-i.is-current .sp-dot, .sp-i.is-open .sp-dot { background: var(--c-sel) !important; border-color: #d8bd7a !important; box-shadow: 0 0 0 4px rgba(236,217,168,.4) !important; }
+.dept-bar span, .sc-beam > i, .sgc-bar i, .xq-seg span.done, .sp-line > i, .pg-bar > i { background: var(--c-primary) !important; box-shadow: none !important; }
+.acc-av { background: var(--c-primary) !important; color: var(--c-sel) !important; }
+.xi-cta { background: var(--c-surface-2) !important; border: 1px solid var(--c-border) !important; box-shadow: none !important; }
+.nav-gt { color: rgba(255,255,255,.66) !important; }

@@ -29,20 +29,33 @@ const ITEMS = [
   ['/admin/settings', 'ตั้งค่า / LINE', 'gear'],
 ];
 
+const GROUPS = [
+  ['งานประจำวัน', ['/admin', '/admin/grading', '/admin/review', '/admin/assignments']],
+  ['ข้อมูล', ['/admin/employees', '/admin/exams', '/admin/reports']],
+  ['ตั้งค่า', ['/admin/eval-form', '/admin/holidays', '/admin/settings', '/admin/users']],
+];
+
 export default function Nav({ pendingGrading = 0, pendingEval = 0, isAdmin = false, grader = false }) {
   const path = usePathname();
+  const all = grader ? ITEMS.filter(([h]) => h === '/admin/grading' || h === '/admin/review') : [...ITEMS, ...(isAdmin ? [['/admin/users', 'ผู้ใช้หลังบ้าน', 'key']] : [])];
+  const byHref = Object.fromEntries(all.map((x) => [x[0], x]));
+  const link = ([href, label, icon]) => {
+    const on = href === '/admin' ? path === '/admin' : path.startsWith(href);
+    return (
+      <Link key={href} href={href} className={on ? 'active' : ''} aria-current={on ? 'page' : undefined}>
+        <svg className="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{I[icon]}</svg>
+        {label}
+        {href === '/admin/grading' && pendingGrading > 0 && <span className="badge">{pendingGrading}</span>}
+        {href === '/admin/review' && pendingEval > 0 && <span className="badge">{pendingEval}</span>}
+      </Link>
+    );
+  };
+  if (grader) return <nav>{all.map(link)}</nav>;
   return (
     <nav>
-      {(grader ? ITEMS.filter(([h]) => h === '/admin/grading' || h === '/admin/review') : [...ITEMS, ...(isAdmin ? [['/admin/users', 'ผู้ใช้หลังบ้าน', 'key']] : [])]).map(([href, label, icon]) => {
-        const on = href === '/admin' ? path === '/admin' : path.startsWith(href);
-        return (
-          <Link key={href} href={href} className={on ? 'active' : ''}>
-            <svg className="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{I[icon]}</svg>
-            {label}
-            {href === '/admin/grading' && pendingGrading > 0 && <span className="badge">{pendingGrading}</span>}
-            {href === '/admin/review' && pendingEval > 0 && <span className="badge">{pendingEval}</span>}
-          </Link>
-        );
+      {GROUPS.map(([title, hrefs]) => {
+        const items = hrefs.map((h) => byHref[h]).filter(Boolean);
+        return items.length ? <div key={title} className="nav-grp"><div className="nav-gt">{title}</div>{items.map(link)}</div> : null;
       })}
     </nav>
   );
