@@ -5,7 +5,7 @@ import { cache } from 'react';
 //   sup1  หัวหน้าชั้นต้นประเมิน
 //   sup2  หัวหน้าชั้นสูงสุดประเมิน
 //   hr    HR ตรวจทานและเซ็น (วันขาด/ลา ความเห็นฝ่ายบริหาร ใส่หรือไม่ก็ได้)
-//   ceo   CEO ให้ความเห็นและเซ็น (ข้ามไปถ้ายังไม่มีบัญชี CEO)
+//   ceo   CEO ให้ความเห็นและเซ็น (ข้ามไปถ้ายังไม่มีบัญชี CEO หรือ CEO เป็นหัวหน้าชั้นสูงสุดของแผนกนี้อยู่แล้ว)
 //   coo   COO เลือกผลการประเมิน (ผ่าน / ไม่ผ่าน / ทดลองงานต่อ) และเซ็น
 //   ack   พนักงานเซ็นรับทราบผล ครั้งเดียวตอนท้าย → done; HR เก็บเอกสาร
 // A level may have several heads: every one of them evaluates before it moves on (an HR/COO/CEO standing in moves it on).
@@ -31,7 +31,8 @@ export const RESULTS = { pass: 'ผ่าน', continue: 'ทดลองงา�
 export const resultChoices = (stage) => (Number(stage) >= 60 ? ['pass', 'fail', 'continue'] : ['fail', 'continue']);
 
 export async function deptOf(employeeId) {
-  return one(`SELECT d.id, d.name, d.sup1, d.sup2, EXISTS (SELECT 1 FROM admin_users WHERE role='ceo' AND active) has_ceo FROM employees e LEFT JOIN departments d ON d.name = e.department WHERE e.id=$1`, [employeeId]);
+  return one(`SELECT d.id, d.name, d.sup1, d.sup2, EXISTS (SELECT 1 FROM admin_users WHERE role='ceo' AND active) has_ceo,
+    EXISTS (SELECT 1 FROM admin_users u WHERE u.role='ceo' AND u.active AND u.id = ANY(COALESCE(d.sup2, '{}'))) ceo_is_top FROM employees e LEFT JOIN departments d ON d.name = e.department WHERE e.id=$1`, [employeeId]);
 }
 
 /** The step after `step`, skipping steps nobody is assigned to. */
@@ -40,7 +41,8 @@ export function nextStep(step, dept) {
     const s = FLOW[i];
     if (s === 'sup1' && !dept?.sup1?.length) continue;
     if (s === 'sup2' && !dept?.sup2?.length) continue;
-    if (s === 'ceo' && dept && dept.has_ceo === false) continue;
+    // no CEO account yet, or the CEO already evaluated as this department's หัวหน้าชั้นสูงสุด
+    if (s === 'ceo' && dept && (dept.has_ceo === false || dept.ceo_is_top)) continue;
     return s;
   }
   return 'done';
