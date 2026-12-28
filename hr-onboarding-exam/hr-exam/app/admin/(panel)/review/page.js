@@ -16,7 +16,7 @@ function Table({ rows, empty }) {
         <tr key={`${r.employee_id}-${r.stage}`}>
           <td className="cell-main"><b className="nm">{r.full_name}</b>{r.nickname ? <span className="muted small"> ({r.nickname})</span> : null}<div className="muted small">{r.emp_code}</div></td>
           <td data-label="แผนก">{r.department || '-'}</td><td data-label="ระยะ">{r.stage} วัน</td>
-          <td data-label="ขั้นตอน"><span className={`pill ${['sup1', 'sup2', 'hr', 'coo'].includes(r.flow) ? 'warn' : r.flow === 'done' ? 'ok' : r.flow === 'self' ? 'started' : 'info'}`}>{FLOW_LABEL[r.flow]}</span></td>
+          <td data-label="ขั้นตอน"><span className={`pill ${['sup1', 'sup2', 'hr', 'ceo', 'coo'].includes(r.flow) ? 'warn' : r.flow === 'done' ? 'ok' : r.flow === 'self' ? 'started' : 'info'}`}>{FLOW_LABEL[r.flow]}</span></td>
           <td data-label="ตั้งแต่" className="small muted">{r.flow_at ? thDateTime(r.flow_at) : '-'}</td>
           <td><Link className="btn sm" href={`/admin/review/${r.employee_id}/${r.stage}`}>เปิด</Link></td>
         </tr>
@@ -32,7 +32,7 @@ export default async function ReviewList() {
   return (
     <>
       <div className="topbar"><h1>ประเมินพนักงาน</h1></div>
-      <Help lead="ลำดับ: พนักงาน → หัวหน้าชั้นต้น → หัวหน้าชั้นสูงสุด → HR → COO → พนักงานรับทราบ">ลำดับ: พนักงานเขียนความเห็นและเซ็น → หัวหน้าชั้นต้นให้คะแนน → หัวหน้าชั้นสูงสุดให้คะแนน → HR ตรวจทานและเซ็น → COO เลือกผลและเซ็น → พนักงานเซ็นรับทราบผล · ทุกคนเซ็นบนจอ</Help>
+      <Help lead="ลำดับ: พนักงาน → หัวหน้าชั้นต้น → หัวหน้าชั้นสูงสุด → HR → CEO → COO → พนักงานรับทราบ">พนักงานเขียนความเห็นและเซ็น → หัวหน้าชั้นต้น<b>ทุกคน</b>ให้คะแนนและความเห็น → หัวหน้าชั้นสูงสุด<b>ทุกคน</b>ให้คะแนนและความเห็น → HR ตรวจทานและเซ็น → CEO ให้ความเห็นและเซ็น → COO เลือกผลและเซ็น → พนักงานเซ็นรับทราบผล · ทุกคนเซ็นบนจอ · ชั้นไหนมีหัวหน้าหลายคน ต้องประเมินครบทุกคนก่อนจึงไปขั้นถัดไป</Help>
       <div className="card">
         <h2>รอคุณประเมิน / เซ็น</h2>
         <Table rows={mine} empty="ไม่มีแบบประเมินที่รอคุณตอนนี้" />

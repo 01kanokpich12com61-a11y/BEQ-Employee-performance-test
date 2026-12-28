@@ -95,7 +95,7 @@ function Single({ emp, end, ev, form, stage = 7 }) {
   // each head's own scores (several heads at a level each get a column)
   const sets = ['supervisor', 'top'].flatMap((lv) => entries(cur, lv).filter((x) => Array.isArray(x.ratings)).map((x) => [x.key, LEVEL_TH[lv], x]));
   const colW = sets.length > 4 ? Math.floor(330 / sets.length) : 82;
-  const coo = cur.signs?.coo;
+  const coo = cur.signs?.coo || cur.signs?.ceo;
   const pages = sets.length >= 2 || coo ? 2 : 1;
   return (
     <>
@@ -186,14 +186,15 @@ const RESULT_TH = { pass: 'ผ่าน', continue: 'ทดลองงานต
 
 /** COO's final decision for one round, with HR's review signature: on the attached page of the single-round form. */
 function Decision({ top, stage, ev }) {
-  const coo = ev.signs?.coo, hr = ev.signs?.admin;
+  const coo = ev.signs?.coo, hr = ev.signs?.admin, ceo = ev.signs?.ceo;
   return (
     <table className="bq-t bq-fixed bq-dec" style={{ top: `${top}pt`, left: '21pt', width: '553pt' }}>
-      <colgroup><col style={{ width: '50%' }} /><col /></colgroup>
+      <colgroup><col style={{ width: '26%' }} /><col style={{ width: '37%' }} /><col /></colgroup>
       <tbody>
-        <tr className="bq-hd" style={{ height: '24pt' }}><th>ตรวจทานโดย แผนกบุคคล/ฝ่ายบริหารสำนักงาน</th><th>ผลการพิจารณาของผู้มีอำนาจอนุมัติ (COO)</th></tr>
-        <tr style={{ height: '92pt' }}>
+        <tr className="bq-hd" style={{ height: '24pt' }}><th>ตรวจทานโดย แผนกบุคคล/ฝ่ายบริหารสำนักงาน</th><th>ความเห็นของ CEO</th><th>ผลการพิจารณาของผู้มีอำนาจอนุมัติ (COO)</th></tr>
+        <tr style={{ height: '110pt' }}>
           <td><Sign sig={hr} h={22} /><div className="bq-decname">{hr?.name ? `( ${hr.name} )` : ''}</div></td>
+          <td>{ev.comments?.ceo ? <div className="bq-decnote">{ev.comments.ceo}</div> : null}<Sign sig={ceo} h={22} /><div className="bq-decname">{ceo?.name ? `( ${ceo.name} )` : ''}</div></td>
           <td>
             <div className="bq-res" style={{ textAlign: 'left', marginBottom: '8pt' }}>ระยะ {stage} วัน&nbsp;&nbsp;
               {stage >= 60 && <Box on={ev.results?.coo === 'pass'}>ผ่าน</Box>}<Box on={ev.results?.coo === 'fail'}>ไม่ผ่าน</Box><Box on={ev.results?.coo === 'continue'}>ทดลองงานต่อ</Box></div>
@@ -212,6 +213,7 @@ function Later({ emp, end, ev, dates, form, stages = LATER }) {
   const pcts = stages.map((s) => totalPercent(ev[s]?.ratings));
   const labelW = all ? 168 : 242;
   const lastCoo = [...stages].reverse().find((s) => ev[s]?.signs?.coo);
+  const lastCeo = [...stages].reverse().find((s) => ev[s]?.signs?.ceo);
   const attH = all ? [27, 27, 27, 27, 28] : [33, 28, 33, 34];
   const res = (s) => ev[s]?.result;
   return (
@@ -327,7 +329,7 @@ function Later({ emp, end, ev, dates, form, stages = LATER }) {
             <b><u>สำหรับผู้มีอำนาจอนุมัติ</u></b>
             <p><Box>อนุมัติ</Box> ความคิดเห็นเพิ่มเติม<i>{lastCoo ? `ผลการประเมินระยะ ${lastCoo} วัน: ${RESULT_TH[ev[lastCoo].results?.coo] || ''}${ev[lastCoo].comments?.coo ? ` · ${ev[lastCoo].comments.coo}` : ''}` : ''}</i></p>
             <p><Box>ไม่อนุมัติ</Box></p>
-            <p><i /></p>
+            <p>ความเห็น CEO<i>{lastCeo ? `${ev[lastCeo].comments?.ceo || ''}${ev[lastCeo].signs?.ceo?.name ? ` (${ev[lastCeo].signs.ceo.name})` : ''}` : ''}</i></p>
             <p>ลงชื่อ<i style={{ flex: 2 }}><SigImg sig={lastCoo && ev[lastCoo].signs?.coo} h={18} /></i>ตำแหน่ง<i style={{ flex: 1.4 }}>{lastCoo ? 'COO' : ''}</i>วันที่<i style={{ flex: 1 }}>{lastCoo ? sigDate(ev[lastCoo].signs.coo.at) : ''}</i></p>
           </div>
         </div>

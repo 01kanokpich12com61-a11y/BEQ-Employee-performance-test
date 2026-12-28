@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import { getAdmin, isManager } from '@/lib/auth';
 import { one, q } from '@/lib/db';
 import { isEvalStage, ATTEND } from '@/lib/evaluation';
-import { loadEval, deptOf, canAct, canDecide, FLOW_LABEL, nextStep, flowPos, ratesAt, pendingHeads } from '@/lib/evalFlow';
+import { loadEval, deptOf, canAct, canDecide, FLOW_LABEL, nextStep, flowPos, ratesAt, pendingHeads, mayComplete } from '@/lib/evalFlow';
 import { entries, LEVEL_OF, LEVEL_TH } from '@/lib/evalEntries';
 import { thDate } from '@/lib/util';
 import ReviewClient from './ReviewClient';
@@ -24,7 +24,7 @@ export default async function ReviewPage({ params }) {
   const flow = v?.flow || null;
   const manager = isManager(me.role);
   const mine = LEVEL_OF[flow] && v?.signs?.[`${LEVEL_OF[flow]}#${me.owner ? 0 : me.id}`];
-  const mayAct = flow === 'coo' ? canDecide(me) : flow === 'hr' ? manager : ['sup1', 'sup2'].includes(flow) && canAct(me, flow, dept) && !mine;
+  const mayAct = mayComplete(me, flow, dept) && !mine;
   // several heads at this level: who has evaluated, who is still to
   const pend = pendingHeads(v, flow, dept);
   const heads = ((flow === 'sup1' ? dept?.sup1 : flow === 'sup2' ? dept?.sup2 : null) || []);
@@ -41,11 +41,13 @@ export default async function ReviewPage({ params }) {
       who: `${LEVEL_TH[lv]}${x.sign?.name ? ` · ${x.sign.name}` : ''}`, ratings: x.ratings, result: x.result, comment: x.comment, sign: sign(x.sign),
       ack: x.key === lv ? sign(v.signs?.[lv === 'supervisor' ? 'ack1' : 'ack2']) : null }))),
     v?.signs?.admin && { who: 'HR / ฝ่ายบริหารสำนักงาน (ตรวจทาน)', comment: v.comments?.admin, sign: sign(v.signs.admin) },
+    v?.signs?.ceo && { who: 'CEO', comment: v.comments?.ceo, sign: sign(v.signs.ceo) },
     v?.signs?.coo && { who: 'COO (ผู้มีอำนาจอนุมัติ)', result: v.results?.coo, comment: v.comments?.coo, sign: sign(v.signs.coo) },
     v?.signs?.ack && { who: 'พนักงานเซ็นรับทราบผล', sign: sign(v.signs.ack) },
   ].filter(Boolean);
   return (
     <ReviewClient
+      nextWho={flow === 'hr' && nextStep('hr', dept) === 'ceo' ? 'CEO' : 'COO'}
       emp={{ ...emp, start: thDate(emp.start_date) }} stage={stage} flow={flow} flowLabel={flow ? FLOW_LABEL[flow] + progress : 'ยังไม่เริ่ม (รอพนักงานส่งแบบทดสอบ)'} doneMine={!!mine}
       steps={steps.map((x) => ({ key: x, label: FLOW_LABEL[x], done: flow ? flowPos(x) < flowPos(flow) : false }))}
       parts={parts} mayAct={mayAct} rates={ratesAt(flow, dept)} canSkip={manager && !!flow && flow !== 'done'} manager={manager}

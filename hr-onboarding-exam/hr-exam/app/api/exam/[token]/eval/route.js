@@ -27,6 +27,9 @@ export async function GET(_req, { params }) {
     const levels = flow === 'ack1' ? ['supervisor'] : flow === 'ack2' ? ['top'] : ['supervisor', 'top'];
     out.reviews = levels.flatMap((lv) => entries(v, lv).map((x) => ({
       who: LEVEL_TH[lv], by: x.sign?.name || '', ratings: x.ratings, result: x.result, comment: x.comment })));
+    if (!['ack1', 'ack2'].includes(flow) && v.signs?.ceo) {
+      out.reviews.push({ who: 'CEO', by: v.signs.ceo.name || '', ratings: null, result: null, comment: v.comments?.ceo || '' });
+    }
     if (!['ack1', 'ack2'].includes(flow) && v.signs?.coo) {
       out.reviews.push({ who: 'COO (ผู้มีอำนาจอนุมัติ)', by: v.signs.coo.name || '', ratings: null, result: v.results?.coo || null, comment: v.comments?.coo || '' });
     }
