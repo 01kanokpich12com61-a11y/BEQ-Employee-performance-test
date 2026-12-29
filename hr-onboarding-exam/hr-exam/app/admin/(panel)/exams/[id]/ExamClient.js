@@ -226,7 +226,7 @@ function SettingsForm({ exam, holidays, onClose, onSaved }) {
           <label className="f"><span>กำหนดส่งคำตอบ (วัน ก่อนวันครบ)</span><input type="number" min="0" value={f.due_before_days} onChange={set('due_before_days')} /></label>
           <label className="f"><span>⏱ เวลาทำข้อสอบ (นาที · เว้นว่าง = ไม่จำกัด)</span><input type="number" min="1" max="600" value={f.time_limit_min} onChange={set('time_limit_min')} placeholder="เช่น 30" /></label>
         </div>
-        <Timeline milestone={exam.milestone_day} mode={f.count_mode || 'calendar'} send={Number(f.send_before_days)} due={Number(f.due_before_days)} holidays={holidays} />
+        <Timeline milestone={exam.milestone_day} examOn={f.exam_date ? String(f.exam_date).slice(0, 10) : null} mode={f.count_mode || 'calendar'} send={Number(f.send_before_days)} due={Number(f.due_before_days)} holidays={holidays} />
         {err && <div className="alert bad">{err}</div>}
         <div className="actions" style={{ justifyContent: 'space-between' }}>
           <ActionButton url={`/api/admin/exams/${exam.id}`} method="PUT" data={{ action: 'toggle' }} onDone={onClose}>{exam.active ? 'ปิดใช้งานชุดนี้' : 'เปิดใช้งานชุดนี้'}</ActionButton>
@@ -242,12 +242,27 @@ function SettingsForm({ exam, holidays, onClose, onSaved }) {
 
 const TH_M = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const TH_D = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
-function Timeline({ milestone, mode, send, due, holidays }) {
+function Timeline({ milestone, examOn, mode, send, due, holidays }) {
   // Worked example with a start date of Mon 26 Oct 2026 so HR can sanity-check the schedule.
   if (!Number.isFinite(send) || !Number.isFinite(due)) return null;
   const cal = new WorkCalendar(holidays);
-  const p = cal.plan('2026-10-26', { milestone_day: milestone, count_mode: mode, send_before_days: send, due_before_days: due });
+  let p = null;
+  try { p = cal.plan('2026-10-26', { milestone_day: milestone, exam_on: examOn, count_mode: mode, send_before_days: send, due_before_days: due }); } catch { p = null; }
+  if (!p) {
+    return (
+      <div className="alert info small">
+        {Number(milestone) >= 100000
+          ? 'รอบทุก 3 เดือนยังไม่ได้ตั้งวันสอบของแผนก · ใส่ "วันสอบ (ทั้งแผนก)" ด้านบนแล้วบันทึก ระบบจะส่งแบบทดสอบในวันนั้นและรายงานวันถัดไป'
+          : 'ยังคำนวณตัวอย่างวันส่งไม่ได้ ตรวจค่าที่กรอกอีกครั้ง'}
+      </div>
+    );
+  }
   const f = (iso) => { const d = new Date(iso + 'T00:00:00Z'); return `${TH_D[d.getUTCDay()]} ${d.getUTCDate()} ${TH_M[d.getUTCMonth()]}`; };
+  if (Number(milestone) >= 100000) return (
+    <div className="alert info small">
+      วันสอบ <b>{f(p.send)}</b>: ระบบส่งแบบทดสอบให้พนักงานแผนกนี้ที่ผ่านทดลองงานแล้วทุกคนตอนเช้า → ทำให้เสร็จในวันนั้น → HR ตรวจ → รายงานผู้บริหาร <b>{f(p.report)}</b>
+    </div>
+  );
   if (mode === 'month') return (
     <div className="alert info small">
       ตัวอย่าง: เริ่มงาน 26 ต.ค. → ส่งแบบทดสอบเช้า <b>{f(p.send)}</b> {p.send === p.due ? <>ทำให้เสร็จ<b>ในวันนั้น</b></> : <>ส่งคำตอบภายใน <b>{f(p.due)}</b></>} → <b>{f(p.grade)}</b> ผู้ตรวจตรวจข้อเขียนให้เสร็จ และแจ้งนัดพนักงานทาง LINE → <b>{f(p.appt)}</b> นัดประเมิน (เวลาตั้งที่เมนูตั้งค่า) และรายงานผู้บริหาร
