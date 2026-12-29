@@ -48,6 +48,8 @@ export default function ExamClient({ exam, dept, questions, holidays = [], roste
   // Answers picked here for questions imported without one (saved straight away, shown at once).
   const [setAns, setSetAns] = useState({});
   const qs = questions.map((x) => (setAns[x.id] !== undefined ? { ...x, correct_index: setAns[x.id] } : x));
+  // bank number = position among active questions in bank order; locked questions keep it on every paper
+  const bankNo = Object.fromEntries(qs.filter((x) => x.active).map((x, i) => [x.id, i + 1]));
   const isPending = (x) => x.qtype === 'mc' && (x.correct_index === null || x.correct_index === undefined);
   const active = qs.filter((x) => x.active);
   const pendingN = active.filter(isPending).length;
@@ -122,9 +124,11 @@ export default function ExamClient({ exam, dept, questions, holidays = [], roste
               <span className="muted small">#{i + 1}</span>
               <span className={`pill ${QTYPES[x.qtype]?.auto ? 'sent' : 'submitted'}`}>{QTYPES[x.qtype]?.label || x.qtype}</span>
               {isPending(x) && <span className="pill warn">รอเฉลย</span>}
+              {x.pin && x.active && exam.shuffle !== false && <span className="pill info" title="ทุกคนเห็นข้อนี้เป็นข้อเดียวกันเสมอ ข้ออื่นยังสลับ">📌 ล็อกไว้ที่ข้อ {bankNo[x.id]}</span>}
               <span className="small muted">{x.points} คะแนน</span>
               {x.answered > 0 && <span className="small muted">· ใช้สอบแล้ว {x.answered} ครั้ง{x.qtype === 'mc' && ` · ตอบถูก ${Math.round((x.correct / x.answered) * 100)}%`}</span>}
               <div style={{ flex: 1 }} />
+              {x.active && exam.shuffle !== false && <ActionButton url={`/api/admin/questions/${x.id}`} method="PUT" data={{ action: 'pin' }} className="btn ghost sm" title="ใช้กับข้อที่ข้ออื่นอ้างถึง เช่น จากข้อ 12">{x.pin ? 'ปลดล็อกตำแหน่ง' : `📌 ล็อกเป็นข้อ ${bankNo[x.id]}`}</ActionButton>}
               <button className="btn ghost sm" onClick={() => setEdit({ ...x, choices: x.choices || ['', '', '', ''] })}>แก้ไข</button>
               {x.active
                 ? <ActionButton url={`/api/admin/questions/${x.id}`} method="DELETE" confirm="ลบข้อนี้? (ถ้าเคยใช้สอบแล้ว ระบบจะปิดใช้งานแทนเพื่อเก็บผลสอบเดิม)">ลบ</ActionButton>

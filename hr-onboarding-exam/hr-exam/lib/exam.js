@@ -19,14 +19,18 @@ export async function createAssignment(employeeId, examId, dueDate = null, miles
   const existing = await one('SELECT * FROM assignments WHERE employee_id=$1 AND exam_id=$2 AND milestone_day=$3', [employeeId, examId, ms]);
   if (existing) return { assignment: existing, created: false };
   // Questions still waiting for an answer key are drawn too: those papers are scored once HR sets the key.
-  const pool = await q('SELECT id, qtype, choices, extra FROM questions WHERE exam_id=$1 AND active', [examId]);
+  const all = await q('SELECT id, qtype, choices, extra, pin FROM questions WHERE exam_id=$1 AND active ORDER BY id', [examId]);
+  // locked questions keep their bank number (position) on every paper; only the others are shuffled and drawn
+  const pinned = exam.shuffle === false ? [] : all.filter((x) => x.pin);
+  const pool = all.filter((x) => !pinned.includes(x));
   // "mc_count" draws from the auto-graded kinds, "essay_count" from the ones HR grades.
   const mcPool = pool.filter((p) => isAutoType(p.qtype));
   const esPool = pool.filter((p) => !isAutoType(p.qtype));
   // draw_all (default): every question in the bank, only the order differs per person. Otherwise draw a subset.
-  const nMc = exam.draw_all === false ? Math.min(exam.mc_count, mcPool.length) : mcPool.length;
-  const nEs = exam.draw_all === false ? Math.min(exam.essay_count, esPool.length) : esPool.length;
-  if (nMc + nEs === 0) throw new Error(`คลังข้อสอบของ "${exam.title}" ยังไม่มีข้อสอบ`);
+  const pinMc = pinned.filter((p) => isAutoType(p.qtype)).length;
+  const nMc = exam.draw_all === false ? Math.max(0, Math.min(exam.mc_count - pinMc, mcPool.length)) : mcPool.length;
+  const nEs = exam.draw_all === false ? Math.max(0, Math.min(exam.essay_count - (pinned.length - pinMc), esPool.length)) : esPool.length;
+  if (nMc + nEs + pinned.length === 0) throw new Error(`คลังข้อสอบของ "${exam.title}" ยังไม่มีข้อสอบ`);
 
   const used = new Set(
     (await q('SELECT set_signature FROM assignments WHERE exam_id=$1', [examId])).map((r) => r.set_signature)
@@ -36,7 +40,7 @@ export async function createAssignment(employeeId, examId, dueDate = null, miles
   for (let attempt = 0; attempt < (exam.draw_all === false ? 30 : 1); attempt++) {
     mc = shuffle(mcPool).slice(0, nMc);
     es = shuffle(esPool).slice(0, nEs);
-    sig = [...mc, ...es].map((x) => x.id).sort((a, b) => a - b).join(',');
+    sig = [...mc, ...es, ...pinned].map((x) => x.id).sort((a, b) => a - b).join(',');
     if (!used.has(sig)) break;
   }
 
@@ -52,7 +56,40 @@ export async function createAssignment(employeeId, examId, dueDate = null, miles
       : x.qtype === 'mc' ? { q: x.id, p: shuffle((x.choices || []).map((_, i) => i)) } : { q: x.id })),
     ...es.map((x) => ({ q: x.id })),
   ];
-  return saveAssignment(exam, employeeId, examId, ms, layout, sig, dueDate);
+  return saveAssignment(exam, employeeId, examId, ms, placePinned(layout, pinned, all), sig, dueDate);
+}
+
+/**
+ * Put each locked question at its bank number (1-based position among the set's active questions, by id),
+ * choices unshuffled; the shuffled questions fill the other places.
+ */
+export function placePinned(layout, pinned, all) {
+  if (!pinned.length) return layout;
+  const at = Object.fromEntries(all.map((x, i) => [x.id, i]));
+  const ids = new Set(pinned.map((x) => x.id));
+  const out = layout.filter((l) => !ids.has(l.q));
+  for (const x of [...pinned].sort((a, b) => at[a.id] - at[b.id])) {
+    const item = x.qtype === 'mc' ? { q: x.id, p: (x.choices || []).map((_, i) => i) }
+      : x.qtype === 'match' ? { q: x.id, p: shuffle((x.extra?.pairs || []).map((_, i) => i)) } : { q: x.id };
+    out.splice(Math.min(at[x.id], out.length), 0, item);
+  }
+  return out;
+}
+
+/** A question was locked or unlocked: move locked questions to their numbers on papers not yet submitted. */
+export async function repinOpen(examId) {
+  const ex = await one('SELECT shuffle FROM exams WHERE id=$1', [examId]);
+  if (!ex || ex.shuffle === false) return 0;
+  const all = await q('SELECT id, qtype, choices, extra, pin FROM questions WHERE exam_id=$1 AND active ORDER BY id', [examId]);
+  const pinned = all.filter((x) => x.pin);
+  const open = await q("SELECT id, layout FROM assignments WHERE exam_id=$1 AND status IN ('pending','sent','in_progress')", [examId]);
+  for (const a of open) {
+    const has = new Set(a.layout.map((l) => l.q));
+    const mine = pinned.filter((x) => has.has(x.id));
+    const keep = a.layout.map((l) => (mine.some((x) => x.id === l.q) ? null : l)).filter(Boolean);
+    await q('UPDATE assignments SET layout=$2 WHERE id=$1', [a.id, JSON.stringify(placePinned(keep, mine, all))]);
+  }
+  return open.length;
 }
 
 /** Questions in bank order (by id), choices unshuffled; matching pairs still shuffle their right side. */

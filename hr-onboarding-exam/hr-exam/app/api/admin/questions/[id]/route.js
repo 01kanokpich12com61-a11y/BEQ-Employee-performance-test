@@ -2,12 +2,18 @@ import { guard } from '@/lib/auth';
 import { ok, bad, body } from '@/lib/http';
 import { cleanQuestion } from '@/lib/questions';
 import { q, one } from '@/lib/db';
-import { scoreLateKey, dropLateKey } from '@/lib/exam';
+import { scoreLateKey, dropLateKey, repinOpen } from '@/lib/exam';
 
 export async function PUT(req, { params }) {
   const g = await guard(); if (g) return g;
   const { id } = await params;
   const b = await body(req);
+  if (b.action === 'pin') {
+    const r = await one('UPDATE questions SET pin = NOT pin WHERE id=$1 RETURNING pin, exam_id', [id]);
+    if (!r) return bad('ไม่พบข้อสอบ');
+    const moved = await repinOpen(r.exam_id);
+    return ok({ pin: r.pin, moved });
+  }
   if (b.action === 'toggle') {
     const r = await one('UPDATE questions SET active = NOT active WHERE id=$1 RETURNING active', [id]);
     // switched off while papers still wait for its answer key: stop counting it on those papers
