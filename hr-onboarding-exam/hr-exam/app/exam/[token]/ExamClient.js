@@ -56,6 +56,7 @@ export default function ExamClient({ token, info, questions, journey }) {
 
   // ---- anti-cheating: leaving the page blurs the exam and is recorded for HR ----
   const [away, setAway] = useState(false);
+  const [zoom, setZoom] = useState(null); // image shown full screen
   const awaySince = useRef(0);
   const beacon = useCallback((data) => {
     const payload = JSON.stringify({ action: 'away', ...data });
@@ -148,7 +149,7 @@ export default function ExamClient({ token, info, questions, journey }) {
   const choose = useCallback((id, v) => setAnswers((a) => ({ ...a, [id]: v })), []);
 
   useEffect(() => {
-    if (phase !== 'doing' || review || navOpen) return;
+    if (phase !== 'doing' || review || navOpen || zoom) return;
     const onKey = (e) => {
       if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT' || e.metaKey || e.ctrlKey || e.altKey) return;
       if (q?.type === 'mc' && /^[1-6]$/.test(e.key)) {
@@ -159,7 +160,7 @@ export default function ExamClient({ token, info, questions, journey }) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [phase, review, navOpen, q, idx, total, go, choose]);
+  }, [phase, review, navOpen, zoom, q, idx, total, go, choose]);
 
   const start = async () => {
     setBusy(true);
@@ -261,8 +262,9 @@ export default function ExamClient({ token, info, questions, journey }) {
   );
 
   return (
-    <div className={`xq xq-guard ${away ? 'is-away' : ''}`}>
+    <div className={`xq xq-guard ${away ? 'is-away' : ''} ${zoom ? 'zooming' : ''}`}>
       <div className="xq-mark" aria-hidden style={{ backgroundImage: mark }} />
+      {zoom && <ZoomView src={zoom} onClose={() => setZoom(null)} />}
       {away && (
         <div className="xq-away" role="dialog" aria-modal="true">
           <div className="xq-away-box">
@@ -291,7 +293,12 @@ export default function ExamClient({ token, info, questions, journey }) {
         <main className="xq-main" key={q.id}>
           <p className="xq-type">{TYPE_HINT[q.type] || 'เขียนตอบ'}<span>{q.points} คะแนน</span></p>
           <h2 className="xq-body">{q.body}</h2>
-          {q.img && q.type !== 'draw' && <img className="xq-img" src={q.img} alt="ภาพประกอบคำถาม" />}
+          {q.img && q.type !== 'draw' && (
+            <button type="button" className="xq-imgbtn" onClick={() => setZoom(q.img)} aria-label="ขยายภาพประกอบคำถาม">
+              <img className="xq-img" src={q.img} alt="ภาพประกอบคำถาม" />
+              <span className="xq-zoomhint" aria-hidden>🔍 แตะเพื่อขยาย</span>
+            </button>
+          )}
           {q.type === 'match' ? (
             <MatchQ left={q.left} right={q.right} value={answers[q.id] || {}} onChange={(v) => choose(q.id, v)} />
           ) : q.type === 'select' ? (
@@ -306,6 +313,11 @@ export default function ExamClient({ token, info, questions, journey }) {
                   <button key={j} type="button" role="radio" aria-checked={on} className={`xq-choice ${on ? 'on' : ''}`} onClick={() => choose(q.id, j)}>
                     <span className="xq-letter">{TH[j]}</span>
                     <span className="xq-ctext">{typeof c === 'object' && c ? <Item v={c} className="xq-cimg" /> : c}</span>
+                    {c && typeof c === 'object' && c.img && (
+                      <span role="button" tabIndex={0} className="xq-czoom" aria-label={`ขยายภาพตัวเลือก ${TH[j]}`}
+                        onClick={(e) => { e.stopPropagation(); setZoom(c.img); }}
+                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); setZoom(c.img); } }}>🔍</span>
+                    )}
                   </button>
                 );
               })}
@@ -358,6 +370,59 @@ export default function ExamClient({ token, info, questions, journey }) {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Full-screen image: pinch or +/− to zoom, drag to move, double-tap to toggle. The name watermark stays on top. */
+function ZoomView({ src, onClose }) {
+  const [s, setS] = useState(1);
+  const [pos, setPos] = useState({ x: 0, y: 0 });
+  const pts = useRef(new Map());
+  const start = useRef(null);
+  const lastTap = useRef(0);
+  const clamp = (v) => Math.max(1, Math.min(5, v));
+  useEffect(() => {
+    const k = (e) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', k);
+    const o = document.body.style.overflow; document.body.style.overflow = 'hidden';
+    return () => { window.removeEventListener('keydown', k); document.body.style.overflow = o; };
+  }, [onClose]);
+  const set = (v) => { const n = clamp(v); setS(n); if (n === 1) setPos({ x: 0, y: 0 }); };
+  const down = (e) => {
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    pts.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const p = [...pts.current.values()];
+    if (p.length === 2) start.current = { d: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y), s, pos };
+    else if (p.length === 1) {
+      start.current = { x: e.clientX, y: e.clientY, pos };
+      const now = Date.now();
+      if (now - lastTap.current < 300) set(s > 1 ? 1 : 2.5);
+      lastTap.current = now;
+    }
+  };
+  const move = (e) => {
+    if (!pts.current.has(e.pointerId)) return;
+    pts.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const p = [...pts.current.values()];
+    if (p.length === 2 && start.current?.d) set(start.current.s * (Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) / start.current.d));
+    else if (p.length === 1 && start.current && !start.current.d && s > 1)
+      setPos({ x: start.current.pos.x + e.clientX - start.current.x, y: start.current.pos.y + e.clientY - start.current.y });
+  };
+  const up = (e) => { pts.current.delete(e.pointerId); start.current = null; };
+  return (
+    <div className="xz" role="dialog" aria-modal="true" aria-label="ภาพขยาย">
+      <div className="xz-stage" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
+        onWheel={(e) => set(s * (e.deltaY < 0 ? 1.15 : 0.87))}>
+        <img src={src} alt="ภาพขยาย" draggable={false} style={{ transform: `translate(${pos.x}px, ${pos.y}px) scale(${s})` }} />
+      </div>
+      <div className="xz-bar">
+        <button type="button" onClick={() => set(s / 1.4)} disabled={s <= 1} aria-label="ย่อ">−</button>
+        <span>{Math.round(s * 100)}%</span>
+        <button type="button" onClick={() => set(s * 1.4)} disabled={s >= 5} aria-label="ขยาย">+</button>
+        <button type="button" className="xz-close" onClick={onClose}>ปิด</button>
+      </div>
+      <p className="xz-tip">ใช้สองนิ้วถ่าง หรือแตะสองครั้งเพื่อขยาย · ลากเพื่อเลื่อนดู</p>
     </div>
   );
 }
