@@ -913,3 +913,24 @@ html, body { overscroll-behavior-y: none; }
 .err-screen h2 { font-size: 20px; margin: 0 0 6px; }
 .err-screen p { color: var(--c-muted); margin: 0 0 16px; }
 .err-detail { display: block; text-align: left; font-size: 12px; background: var(--c-surface-2); border-radius: 10px; padding: 8px 10px; margin: 0 0 16px; word-break: break-word; color: #5a5446; }
+
+/* PART 11 — the sidebar always shows its bottom (account + logout) */
+.side { display: flex !important; flex-direction: column; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.2) transparent; }
+.side > nav { flex: 0 0 auto; }
+.side-me { margin-top: auto !important; flex: none; }
+.side-acts { flex: none; padding-bottom: 6px !important; }
+.side .side-acts a.link, .side .side-acts button { padding: 6px 0; }
+/* short screens (laptops, zoomed browsers): tighter so everything fits */
+@media (min-width: 861px) and (max-height: 860px) {
+  .side { padding-top: 14px !important; padding-bottom: 10px !important; }
+  .side .logo { padding-bottom: 12px !important; }
+  .side-pulse { margin-bottom: 10px !important; padding-top: 5px !important; padding-bottom: 5px !important; }
+  .side nav a { height: 36px; }
+  .nav-grp + .nav-grp { margin-top: 8px; }
+  .nav-gt { padding-bottom: 4px; }
+  .side-me { padding: 8px !important; margin-bottom: 4px !important; }
+}
+@media (min-width: 861px) and (max-height: 720px) {
+  .side-pulse { display: none !important; }
+  .side nav a { height: 34px; }
+}
