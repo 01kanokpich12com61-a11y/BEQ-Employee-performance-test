@@ -155,13 +155,13 @@ export async function warnHRBeforeReport() {
     }
   }
   // One summary a day for HR: what tomorrow's report still needs, and everything waiting to be graded.
-  const backlog = await one("SELECT count(*)::int n, count(*) FILTER (WHERE hr_pending)::int hr FROM assignments WHERE status='submitted'");
+  const backlog = await one("SELECT count(*) FILTER (WHERE hr_pending OR NOT essays_ok)::int n, count(*) FILTER (WHERE hr_pending)::int hr, count(*) FILTER (WHERE key_pending)::int keyw FROM assignments WHERE status='submitted'");
   // Appraisal appointments tomorrow (30/60/90-day stages counted in whole months).
   const appts = plans.rows.filter((r) => r.plan.appt && r.plan.grade === today && r.e.active);
   const ev = await one(`SELECT count(*) FILTER (WHERE v.flow='hr')::int hr, count(*) FILTER (WHERE v.flow='coo')::int coo, count(*) FILTER (WHERE v.flow='ceo')::int ceo, count(*) FILTER (WHERE v.flow IN ('sup1','sup2'))::int sup,
       count(*) FILTER (WHERE v.flow IN ('self','ack','ack1','ack2'))::int emp
     FROM evaluations v JOIN employees e ON e.id=v.employee_id WHERE e.active AND v.flow IS NOT NULL AND v.flow <> 'done'`);
-  if (!parts.length && !backlog.n && !appts.length && !ev.hr) return 0;
+  if (!parts.length && !backlog.n && !backlog.keyw && !appts.length && !ev.hr) return 0;
   const hr = await q("SELECT line_user_id FROM hr_recipients WHERE role='hr'");
   const lines = ['🗂 สรุปงาน HR วันนี้'];
   if (parts.length) lines.push('', `⏰ พรุ่งนี้ (${thDate(target)}) ต้องรายงานผลให้ CEO / COO`, ...parts);
@@ -171,6 +171,7 @@ export async function warnHRBeforeReport() {
       ...appts.slice(0, 15).map((r) => `• ${r.e.full_name}${r.e.department ? ` (${r.e.department})` : ''} · ${stageName(r.x.milestone_day).replace(/^แบบทดสอบ\s*/, '')}${r.a?.status === 'submitted' ? ' · ข้อเขียนยังไม่ได้ตรวจ' : !r.a || !['submitted', 'graded'].includes(r.a.status) ? ' · ยังไม่ได้ทำแบบทดสอบ' : ''}`));
   }
   if (backlog.n) lines.push('', `📥 ข้อเขียนรอตรวจทั้งหมด ${backlog.n} ชุด${backlog.hr ? ` (ผู้ตรวจให้คะแนนแล้ว รอ HR ยืนยัน ${backlog.hr} ชุด)` : ''}`);
+  if (backlog.keyw) lines.push('', `🔑 แบบทดสอบรอเฉลย ${backlog.keyw} ชุด · พนักงานสอบแล้ว แต่ยังมีข้อตัวเลือกที่ไม่มีเฉลย คะแนนจะสรุปทันทีที่ใส่เฉลยในหลังบ้าน`);
   if (ev.hr || ev.ceo || ev.coo || ev.sup || ev.emp) {
     lines.push('', '📝 แบบประเมินทดลองงาน');
     if (ev.hr) lines.push(`• รอ HR ตรวจทานและเซ็น ${ev.hr} คน`);

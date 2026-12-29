@@ -160,7 +160,7 @@ export default function PdfImport({ exam, exams, onClose }) {
 
   const save = async () => {
     if (bad.length) { jump(bad[0].key); return; }
-    if (missing.length && !confirm(`บันทึกโดยยังไม่เลือกเฉลย ${missing.length} ข้อ?\n\nข้อที่ยังไม่มีเฉลยจะเก็บไว้ในคลังเป็น "รอเฉลย" และจะยังไม่ถูกสุ่มให้พนักงาน จนกว่าจะกดเลือกเฉลยในหน้าคลังข้อสอบ`)) return;
+    if (missing.length && !confirm(`บันทึกโดยยังไม่เลือกเฉลย ${missing.length} ข้อ?\n\nข้อที่ยังไม่มีเฉลยจะเก็บไว้ในคลังเป็น "รอเฉลย" พนักงานสอบได้ตามปกติ คะแนนจะรอจนกว่าจะเลือกเฉลยในหน้าคลังข้อสอบ แล้วระบบคิดคะแนนให้อัตโนมัติ`)) return;
     setBusy(true); setErr('');
     try {
       const rows = kept.map((x) => {
@@ -327,7 +327,7 @@ export default function PdfImport({ exam, exams, onClose }) {
       {step === 'done' && result && (
         <>
           <div className="alert ok">นำเข้าข้อสอบ {result.created} ข้อ เข้าคลัง “{targetExam.title}” แล้ว</div>
-          {result.pending > 0 && <div className="alert warn small">มี {result.pending} ข้อที่ยังไม่มีเฉลย (ขึ้นป้าย “รอเฉลย”) เข้าไปที่ชุดข้อสอบนี้ เลือกแท็บ <b>รอเฉลย</b> แล้วแตะตัวเลือกที่ถูกได้เลย ข้อเหล่านี้จะยังไม่ถูกสุ่มให้พนักงานจนกว่าจะเลือกเฉลย</div>}
+          {result.pending > 0 && <div className="alert warn small">มี {result.pending} ข้อที่ยังไม่มีเฉลย (ขึ้นป้าย “รอเฉลย”) เข้าไปที่ชุดข้อสอบนี้ เลือกแท็บ <b>รอเฉลย</b> แล้วแตะตัวเลือกที่ถูกได้เลย พนักงานสอบได้เลย คะแนนของข้อเหล่านี้จะรอจนเลือกเฉลย แล้วระบบคิดคะแนนให้อัตโนมัติ</div>}
           {result.errors?.length > 0 && <div className="alert warn small">{result.errors.slice(0, 10).join(' · ')}</div>}
           <div className="actions"><button type="button" className="btn" onClick={onClose}>เสร็จแล้ว</button></div>
         </>

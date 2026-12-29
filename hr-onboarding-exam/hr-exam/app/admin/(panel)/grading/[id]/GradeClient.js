@@ -21,7 +21,7 @@ export default function GradeClient({ a, answers, grader = false, hr = false }) 
   const [back, setBack] = useState('');
   // a grader's scores waiting for HR: HR reads them and confirms or sends back, nobody edits here
   const reviewing = a.status === 'submitted' && a.hr_pending && hr;
-  const locked = reviewing || (!hr && a.status === 'graded');
+  const locked = reviewing || (!hr && (a.status === 'graded' || (a.key_pending && a.essays_ok)));
   const decide = async (action) => {
     if (action === 'return' && !back.trim()) { setErr('เขียนหมายเหตุถึงผู้ตรวจก่อนส่งกลับ'); return; }
     setBusy(true); setErr('');
@@ -66,6 +66,9 @@ export default function GradeClient({ a, answers, grader = false, hr = false }) 
           <b>{a.graded_by || 'ผู้ตรวจ'}</b> ให้คะแนนแล้ว{a.scored_at ? ` เมื่อ ${thDateTime(a.scored_at)}` : ''} ·{' '}
           {hr ? 'ตรวจทานคะแนนด้านล่าง แล้วกด "ยืนยันคะแนน" หรือ "ส่งกลับให้ผู้ตรวจ" ด้านล่างสุด' : 'ส่งให้ HR ยืนยันแล้ว แก้คะแนนได้จนกว่า HR จะกดยืนยัน'}
         </div>
+      )}
+      {a.status === 'submitted' && a.key_pending && (
+        <div className="alert warn small">มีข้อตัวเลือกที่ยังไม่มีเฉลย คะแนนชุดนี้จะสรุปเมื่อ HR เลือกเฉลยครบ (ระบบคิดคะแนนให้อัตโนมัติ){a.essays_ok ? ' · ข้อเขียนตรวจเสร็จแล้ว' : ''}</div>
       )}
       {a.status === 'submitted' && !a.hr_pending && a.hr_return_note && (
         <div className="alert bad"><b>HR ส่งกลับให้ตรวจใหม่:</b> {a.hr_return_note}</div>
@@ -187,7 +190,9 @@ function AutoAnswer({ x }) {
   return (
     <div className="small" style={{ marginTop: 4 }}>
       ตอบ: {x.choice_index === null ? <span className="muted">ไม่ได้ตอบ</span> : label((x.choices || [])[x.choice_index])}
-      {!x.is_correct && <> · เฉลย: <span style={{ color: 'var(--ok)' }}>{label((x.choices || [])[x.correct_index])}</span></>}
+      {x.correct_index === null || x.correct_index === undefined
+        ? <> · <span className="pill warn">รอเฉลย</span></>
+        : !x.is_correct && <> · เฉลย: <span style={{ color: 'var(--ok)' }}>{label((x.choices || [])[x.correct_index])}</span></>}
     </div>
   );
 }

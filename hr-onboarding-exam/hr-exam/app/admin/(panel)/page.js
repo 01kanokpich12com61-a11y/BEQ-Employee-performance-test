@@ -19,7 +19,8 @@ export default async function Dashboard() {
         (SELECT count(*)::int FROM employees WHERE active AND line_user_id IS NULL) unlinked,
         (SELECT count(*)::int FROM assignments WHERE status IN ('pending','sent','in_progress')) open,
         (SELECT count(*)::int FROM assignments WHERE status='pending') unsent,
-        (SELECT count(*)::int FROM assignments WHERE status='submitted' AND NOT hr_pending) to_grade,
+        (SELECT count(*)::int FROM assignments WHERE status='submitted' AND NOT hr_pending AND NOT essays_ok) to_grade,
+        (SELECT count(*)::int FROM assignments WHERE status='submitted' AND key_pending) key_wait,
         (SELECT count(*)::int FROM assignments WHERE status='submitted' AND hr_pending) hr_check,
         (SELECT count(*)::int FROM assignments WHERE status IN ('sent','in_progress') AND due_date < (now() AT TIME ZONE 'Asia/Bangkok')::date) overdue,
         (SELECT count(*)::int FROM assignments WHERE status='graded' AND graded_at > now() - interval '30 days') graded30,
@@ -123,7 +124,7 @@ export default async function Dashboard() {
     { done: setup.hr > 0 && setup.exec > 0, t: 'เพิ่มผู้รับแจ้งเตือนทาง LINE', d: `HR ${setup.hr} คน · ผู้บริหาร ${setup.exec} คน (ให้แต่ละคนพิมพ์รหัสลงทะเบียนใน LINE OA)`, href: '/admin/settings', go: 'ดูรหัสลงทะเบียน' },
     { done: depts.length > 0, t: 'เพิ่มแผนก', d: depts.length ? `มีแล้ว ${depts.length} แผนก` : 'แต่ละแผนกมีคลังข้อสอบของตัวเอง', href: '/admin/exams', go: 'เพิ่มแผนก' },
     { done: examSets.length > 0 && readySets.length === examSets.length, t: 'ใส่ข้อสอบให้ครบทุกด่าน', d: examSets.length ? `พร้อมแล้ว ${readySets.length}/${examSets.length} ชุด` : 'เพิ่มแผนกก่อน', href: emptyDept ? `/admin/exams/d/${emptyDept.id}` : '/admin/exams', go: 'เพิ่มข้อสอบ' },
-    { done: setup.pending === 0, t: 'กำหนดเฉลยข้อที่นำเข้า', d: setup.pending ? `ยังไม่มีเฉลย ${setup.pending} ข้อ (ข้อเหล่านี้จะยังไม่ถูกใช้)` : 'ทุกข้อมีเฉลยแล้ว', href: setup.pending_exam ? `/admin/exams/${setup.pending_exam}` : '/admin/exams', go: 'ใส่เฉลย' },
+    { done: setup.pending === 0, t: 'กำหนดเฉลยข้อที่นำเข้า', d: setup.pending ? `ยังไม่มีเฉลย ${setup.pending} ข้อ (สอบได้แล้ว แต่คะแนนจะรอจนใส่เฉลย)` : 'ทุกข้อมีเฉลยแล้ว', href: setup.pending_exam ? `/admin/exams/${setup.pending_exam}` : '/admin/exams', go: 'ใส่เฉลย' },
     { done: stats.employees > 0, t: 'นำเข้ารายชื่อพนักงาน', d: stats.employees ? `มีแล้ว ${stats.employees} คน` : 'พิมพ์เพิ่มหรือนำเข้าจาก Excel / CSV', href: '/admin/employees', go: 'เพิ่มพนักงาน' },
     { done: stats.employees > 0 && stats.unlinked === 0, t: 'ให้พนักงานผูก LINE', d: stats.unlinked ? `ยังไม่ผูก ${stats.unlinked} คน · แจกรหัสผูก LINE ตอนปฐมนิเทศ` : 'ผูกครบทุกคนแล้ว', href: '/admin/employees', go: 'ดูรหัสผูก' },
     { done: setup.holidays > 0, t: 'ตรวจวันหยุดบริษัท', d: setup.holidays ? `มีวันหยุดข้างหน้า ${setup.holidays} วัน` : 'ยังไม่มีวันหยุดในปีนี้', href: '/admin/holidays', go: 'วันหยุด' },
@@ -138,6 +139,7 @@ export default async function Dashboard() {
   const day1 = plans.rows.filter((r) => !r.a && r.x.auto_send === false && r.plan.send <= today && addDays(r.plan.report, 3) >= today);
   const noLineSoon = upcoming.filter((u) => !u.line_user_id && !u.manual);
   const tasks = [
+    stats.key_wait > 0 && { n: stats.key_wait, t: 'แบบทดสอบรอเฉลย', d: 'พนักงานสอบแล้ว แต่ยังมีข้อตัวเลือกที่ไม่มีเฉลย ใส่เฉลยแล้วระบบคิดคะแนนให้ทุกคนอัตโนมัติ', href: setup.pending_exam ? `/admin/exams/${setup.pending_exam}` : '/admin/exams', go: 'ใส่เฉลย', tone: 'hot' },
     stats.hr_check > 0 && { n: stats.hr_check, t: 'คะแนนข้อเขียนรอ HR ยืนยัน', d: 'ผู้ตรวจให้คะแนนแล้ว ตรวจทานแล้วกดยืนยัน หรือส่งกลับให้ผู้ตรวจ', href: '/admin/grading', go: 'ตรวจทาน', tone: 'hot' },
     stats.to_grade > 0 && { n: stats.to_grade, t: 'ข้อเขียนรอตรวจ', d: 'ตรวจแล้วระบบรวมคะแนนและส่งรายงานให้', href: '/admin/grading', go: 'ตรวจ', tone: 'hot' },
     needEval.length > 0 && { n: needEval.length, t: 'แบบประเมินทดลองงานที่ต้องกรอก', d: needEval.slice(0, 3).map((x) => `${x.full_name} (${x.milestone_day} วัน)`).join(', ') + (needEval.length > 3 ? ` และอีก ${needEval.length - 3}` : ''), href: `/admin/eval/${needEval[0].employee_id}?stage=${needEval[0].milestone_day}`, go: 'กรอก' },

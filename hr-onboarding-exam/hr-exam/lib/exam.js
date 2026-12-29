@@ -18,8 +18,8 @@ export async function createAssignment(employeeId, examId, dueDate = null, miles
   const ms = Number(milestone) || exam.milestone_day;
   const existing = await one('SELECT * FROM assignments WHERE employee_id=$1 AND exam_id=$2 AND milestone_day=$3', [employeeId, examId, ms]);
   if (existing) return { assignment: existing, created: false };
-  // Questions still waiting for an answer (imported without one) are never drawn.
-  const pool = await q("SELECT id, qtype, choices, extra FROM questions WHERE exam_id=$1 AND active AND NOT (qtype='mc' AND correct_index IS NULL)", [examId]);
+  // Questions still waiting for an answer key are drawn too: those papers are scored once HR sets the key.
+  const pool = await q('SELECT id, qtype, choices, extra FROM questions WHERE exam_id=$1 AND active', [examId]);
   // "mc_count" draws from the auto-graded kinds, "essay_count" from the ones HR grades.
   const mcPool = pool.filter((p) => isAutoType(p.qtype));
   const esPool = pool.filter((p) => !isAutoType(p.qtype));
@@ -247,7 +247,7 @@ export async function submitExam(token, answers) {
   const qs = await q('SELECT id, qtype, correct_index, points, extra FROM questions WHERE id = ANY($1::int[])', [ids]);
   const byId = Object.fromEntries(qs.map((x) => [x.id, x]));
 
-  let mcScore = 0, mcMax = 0, esMax = 0, hasEssay = false;
+  let mcScore = 0, mcMax = 0, esMax = 0, hasEssay = false, keyPending = false;
   const rows = [];
   for (const l of a.layout) {
     const x = byId[l.q];
@@ -258,6 +258,8 @@ export async function submitExam(token, answers) {
       mcMax += pts;
       const d = raw === '' || raw === null || raw === undefined ? null : Number(raw);
       const orig = d !== null && Number.isInteger(d) && l.p && d >= 0 && d < l.p.length ? l.p[d] : null;
+      // no answer key yet: keep the choice, score it when HR sets the key
+      if (x.correct_index === null || x.correct_index === undefined) { keyPending = true; rows.push([x.id, orig, null, null, null, pts, null]); continue; }
       const correct = orig !== null && orig === x.correct_index;
       if (correct) mcScore += pts;
       rows.push([x.id, orig, null, correct, correct ? pts : 0, pts, null]);
@@ -297,10 +299,11 @@ export async function submitExam(token, answers) {
   }
 
   const needsGrading = rows.some((r) => r[2] !== null && r[4] === null);
+  const open = needsGrading || keyPending;
   const max = mcMax + esMax;
   const essayScore = needsGrading ? null : hasEssay ? 0 : null;
-  const total = needsGrading ? null : mcScore + (essayScore || 0);
-  const passed = needsGrading || !(max > 0) ? null : (total / max) * 100 >= a.pass_percent;
+  const total = open ? null : mcScore + (essayScore || 0);
+  const passed = open || !(max > 0) ? null : (total / max) * 100 >= a.pass_percent;
   const answerRows = rows.map((r) => ({
     question_id: r[0], choice_index: r[1], essay_text: r[2], is_correct: r[3], score: r[4], max_points: r[5], answer_json: r[6] || null,
   }));
@@ -311,7 +314,8 @@ export async function submitExam(token, answers) {
     `WITH c AS (
        UPDATE assignments SET status=$3, submitted_at=now(), started_at=COALESCE(started_at, now()),
               graded_at=CASE WHEN $3='graded' THEN now() END, graded_by=CASE WHEN $3='graded' THEN 'ระบบอัตโนมัติ' END,
-              mc_score=$4, mc_max=$5, essay_score=$6, essay_max=$7, total_score=$8, max_score=$9, passed=$10
+              mc_score=$4, mc_max=$5, essay_score=$6, essay_max=$7, total_score=$8, max_score=$9, passed=$10,
+              key_pending=$11, essays_ok=$12
         WHERE id=$1 AND status NOT IN ('submitted','graded','expired') RETURNING id
      ), ins AS (
        INSERT INTO answers (assignment_id, question_id, choice_index, essay_text, is_correct, score, max_points, answer_json)
@@ -321,8 +325,8 @@ export async function submitExam(token, answers) {
        ON CONFLICT (assignment_id, question_id) DO NOTHING RETURNING 1
      )
      SELECT (SELECT id FROM c) AS id, (SELECT count(*) FROM ins)::int AS n`,
-    [a.id, JSON.stringify(answerRows), needsGrading ? 'submitted' : 'graded', mcScore, mcMax, essayScore,
-      needsGrading ? esMax : hasEssay ? esMax : null, total, max, passed]
+    [a.id, JSON.stringify(answerRows), open ? 'submitted' : 'graded', mcScore, mcMax, essayScore,
+      needsGrading ? esMax : hasEssay ? esMax : null, total, max, passed, keyPending, !needsGrading]
   );
   if (!claimed?.id) return { ok: false, error: 'ส่งคำตอบไปแล้ว' };
 
@@ -333,7 +337,7 @@ export async function submitExam(token, answers) {
     if (over >= 3) await q('UPDATE assignments SET grader_note=$2 WHERE id=$1', [a.id, `⏱ ส่งเกินเวลาที่กำหนด ${over} นาที`]).catch(() => {});
   }
   // Notifications must never turn a saved submission into an error for the employee.
-  try { needsGrading ? await notifyHR(a.id) : await notifyResult(a.id); } catch (e) { console.error('notify after submit', e); }
+  try { if (needsGrading) await notifyHR(a.id); else if (!keyPending) await notifyResult(a.id); } catch (e) { console.error('notify after submit', e); }
   return { ok: true, mcScore, mcMax, needsGrading, max };
 }
 
@@ -349,7 +353,7 @@ export async function gradeAssignment(assignmentId, scores, note, grader, { byHR
   const a = await one('SELECT a.*, x.pass_percent FROM assignments a JOIN exams x ON x.id=a.exam_id WHERE a.id=$1', [assignmentId]);
   if (!a) return { ok: false, error: 'ไม่พบรายการ' };
   if (!['submitted', 'graded'].includes(a.status)) return { ok: false, error: 'พนักงานยังไม่ได้ส่งคำตอบ' };
-  if (!byHR && a.status === 'graded') return { ok: false, error: 'HR ยืนยันคะแนนชุดนี้แล้ว ถ้าต้องแก้ ติดต่อ HR' };
+  if (!byHR && (a.status === 'graded' || (a.key_pending && a.essays_ok))) return { ok: false, error: 'HR ยืนยันคะแนนชุดนี้แล้ว ถ้าต้องแก้ ติดต่อ HR' };
   if (byHR && a.hr_pending) return { ok: false, error: 'คะแนนชุดนี้ผู้ตรวจให้แล้ว รอ HR กดยืนยันหรือส่งกลับ' };
   const ans = await q('SELECT * FROM answers WHERE assignment_id=$1', [assignmentId]);
   const byId = Object.fromEntries(ans.map((x) => [x.id, x]));
@@ -380,6 +384,16 @@ export async function gradeAssignment(assignmentId, scores, note, grader, { byHR
     );
     return { ok: true, total, max, passed, pendingHR: true };
   }
+  if (a.key_pending) {
+    // written part is final, but some choices still wait for an answer key: the paper is finished when the key arrives
+    await q(
+      `UPDATE assignments SET essays_ok=true, grader_note=$3, hr_pending=false, hr_return_note=NULL,
+         graded_by = ${names}, hr_checked_by=$2, essay_score=$4 WHERE id=$1`,
+      [assignmentId, grader || 'HR', note || null, essayScore]
+    );
+    await settleKeyPending([assignmentId]);
+    return { ok: true, total: null, max, passed: null, keyPending: true };
+  }
   const wasGraded = a.status === 'graded';
   await q(
     `UPDATE assignments SET status='graded', graded_at=now(), grader_note=$3, hr_pending=false, hr_return_note=NULL,
@@ -401,6 +415,11 @@ export async function confirmGrading(assignmentId, hrName) {
   const total = (num(a.mc_score) || 0) + essayScore;
   const max = num(a.max_score) || 0;
   const passed = max > 0 ? (total / max) * 100 >= a.pass_percent : null;
+  if (a.key_pending) {
+    await q('UPDATE assignments SET essays_ok=true, hr_pending=false, hr_checked_by=$2, essay_score=$3 WHERE id=$1', [assignmentId, hrName || 'HR', essayScore]);
+    await settleKeyPending([assignmentId]);
+    return { ok: true, total: null, max, passed: null, keyPending: true };
+  }
   await q(
     `UPDATE assignments SET status='graded', graded_at=now(), hr_pending=false, hr_checked_by=$2,
        essay_score=$3, total_score=$4, passed=$5 WHERE id=$1`,
@@ -408,6 +427,73 @@ export async function confirmGrading(assignmentId, hrName) {
   );
   await notifyResult(assignmentId);
   return { ok: true, total, max, passed };
+}
+
+/**
+ * HR has just set the answer key of a multiple-choice question: score every paper that was taken while
+ * it had none, then finish the papers that no longer wait for anything.
+ */
+export async function scoreLateKey(questionId) {
+  const x = await one("SELECT correct_index FROM questions WHERE id=$1 AND qtype='mc'", [questionId]);
+  if (!x || x.correct_index === null) return 0;
+  const hit = await q(
+    `UPDATE answers an SET is_correct = (an.choice_index IS NOT NULL AND an.choice_index = $2),
+            score = CASE WHEN an.choice_index = $2 THEN an.max_points ELSE 0 END
+       FROM assignments a WHERE a.id=an.assignment_id AND a.key_pending AND a.status='submitted'
+        AND an.question_id=$1 AND an.score IS NULL RETURNING an.assignment_id`,
+    [questionId, x.correct_index]
+  );
+  return settleKeyPending([...new Set(hit.map((r) => r.assignment_id))]);
+}
+
+/** A question waiting for a key was switched off or deleted: it no longer counts on papers still waiting. */
+export async function dropLateKey(questionId) {
+  const hit = await q(
+    `WITH d AS (
+       UPDATE answers an SET score=0, max_points=0
+         FROM assignments a WHERE a.id=an.assignment_id AND a.key_pending AND a.status='submitted'
+          AND an.question_id=$1 AND an.score IS NULL AND an.essay_text IS NULL
+       RETURNING an.assignment_id
+     ) SELECT assignment_id FROM d`,
+    [questionId]
+  );
+  // max_points was set to 0 above: rebuild each paper's maximum from its answers
+  const ids = [...new Set(hit.map((r) => r.assignment_id))];
+  if (ids.length) await q(
+    `UPDATE assignments a SET mc_max = s.mc, max_score = s.mc + COALESCE(a.essay_max, 0)
+       FROM (SELECT assignment_id, sum(max_points) FILTER (WHERE essay_text IS NULL) mc FROM answers
+              WHERE assignment_id = ANY($1::int[]) GROUP BY assignment_id) s
+      WHERE a.id = s.assignment_id`, [ids]);
+  return settleKeyPending(ids);
+}
+
+/** Recount the choices of papers that waited for an answer key; finish those with nothing left to wait for. */
+export async function settleKeyPending(ids) {
+  if (!ids?.length) return 0;
+  const rows = await q(
+    `SELECT a.id, a.essays_ok, a.essay_score, a.max_score, a.graded_by, x.pass_percent,
+            COALESCE(sum(an.score) FILTER (WHERE an.essay_text IS NULL), 0) mc,
+            count(*) FILTER (WHERE an.essay_text IS NULL AND an.score IS NULL)::int open
+       FROM assignments a JOIN exams x ON x.id=a.exam_id LEFT JOIN answers an ON an.assignment_id=a.id
+      WHERE a.id = ANY($1::int[]) AND a.key_pending AND a.status='submitted'
+      GROUP BY a.id, x.pass_percent`,
+    [ids]
+  );
+  let done = 0;
+  for (const r of rows) {
+    const mc = num(r.mc) || 0;
+    if (r.open > 0 || !r.essays_ok) { await q('UPDATE assignments SET mc_score=$2, key_pending=($3 > 0) WHERE id=$1', [r.id, mc, r.open]); continue; }
+    const total = mc + (num(r.essay_score) || 0);
+    const max = num(r.max_score) || 0;
+    const passed = max > 0 ? (total / max) * 100 >= r.pass_percent : null;
+    const ok = await one(
+      `UPDATE assignments SET mc_score=$2, total_score=$3, passed=$4, key_pending=false, status='graded', graded_at=now(),
+              graded_by=COALESCE(graded_by, 'ระบบอัตโนมัติ') WHERE id=$1 AND status='submitted' RETURNING id`,
+      [r.id, mc, total, passed]
+    );
+    if (ok) { done++; try { await notifyResult(r.id); } catch (e) { console.error('notify after key', e); } }
+  }
+  return done;
 }
 
 /** HR disagrees: the paper goes back to the grader's list with HR's note. Scores stay as a starting point. */
@@ -546,7 +632,7 @@ const honorific = (n) => (/^(คุณ|หมอ|นพ|พญ|ดร)/.test(n) 
 
 /** Written answers whose grading deadline (the day before the appraisal) is today or already passed. */
 function urgentIds(rows, today) {
-  return rows.filter((r) => r.a?.status === 'submitted' && !r.a?.hr_pending && r.plan.grade && r.plan.grade <= today).map((r) => r.a.id);
+  return rows.filter((r) => r.a?.status === 'submitted' && !r.a?.hr_pending && !r.a?.essays_ok && r.plan.grade && r.plan.grade <= today).map((r) => r.a.id);
 }
 
 /**
@@ -564,7 +650,7 @@ export async function notifyGraders({ morning = false, rows = null, today = bkkT
             count(a.id) FILTER (WHERE a.id = ANY($1::int[]))::int urgent,
             string_agg(DISTINCT COALESCE(x.department, '-'), ', ') depts
        FROM admin_users u
-       JOIN assignments a ON a.status='submitted' AND NOT a.hr_pending
+       JOIN assignments a ON a.status='submitted' AND NOT a.hr_pending AND NOT a.essays_ok
        JOIN exams x ON x.id=a.exam_id
       WHERE u.active AND u.line_user_id IS NOT NULL AND u.id = ANY(${GRADERS_OF_X})
       GROUP BY u.id`,

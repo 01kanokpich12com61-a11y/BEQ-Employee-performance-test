@@ -66,11 +66,11 @@ export default function QuestionForm({ q, examId, onClose, onSaved }) {
     e.preventDefault(); setBusy(true); setErr('');
     const payload = { exam_id: examId, qtype: f.qtype, body: f.body, points: f.points, guideline: f.guideline || '', media: f.img ? { img: f.img } : null };
     if (f.qtype === 'mc') {
-      if (f.correct_index === null || f.correct_index === undefined) { setErr('แตะวงกลมหน้าตัวเลือกที่ถูก เพื่อเลือกเฉลยก่อนบันทึก'); setBusy(false); return; }
-      if (!filled(f.choices[f.correct_index] || { t: '' })) { setErr('ตัวเลือกที่เป็นเฉลยต้องไม่ว่าง'); setBusy(false); return; }
-      const before = f.choices.slice(0, f.correct_index).filter((c) => !filled(c)).length;
+      const noKey = f.correct_index === null || f.correct_index === undefined;
+      if (noKey && !confirm('บันทึกโดยยังไม่เลือกเฉลย?\n\nข้อนี้จะขึ้นป้าย "รอเฉลย" พนักงานสอบได้ตามปกติ แต่คะแนนของคนที่ทำข้อนี้จะยังไม่สรุป จนกว่าจะเลือกเฉลย แล้วระบบจะคิดคะแนนให้ทุกคนอัตโนมัติ')) { setBusy(false); return; }
+      if (!noKey && !filled(f.choices[f.correct_index] || { t: '' })) { setErr('ตัวเลือกที่เป็นเฉลยต้องไม่ว่าง'); setBusy(false); return; }
       payload.choices = f.choices.filter(filled).map(out);
-      payload.correct_index = f.correct_index - before;
+      payload.correct_index = noKey ? null : f.correct_index - f.choices.slice(0, f.correct_index).filter((c) => !filled(c)).length;
     }
     if (f.qtype === 'match') payload.extra = { pairs: f.pairs.filter((p) => filled(p.l) && filled(p.r)).map((p) => ({ l: out(p.l), r: out(p.r) })) };
     if (f.qtype === 'select') payload.extra = { text: f.text };
@@ -100,7 +100,7 @@ export default function QuestionForm({ q, examId, onClose, onSaved }) {
 
         {f.qtype === 'mc' && (
           <div className="f">
-            <span className="small muted">ตัวเลือก (แตะวงกลมเพื่อเลือกเฉลย · ใส่รูปแทนข้อความได้ สำหรับข้อ "เลือกรูปภาพ")</span>
+            <span className="small muted">ตัวเลือก (แตะวงกลมเพื่อเลือกเฉลย หรือเว้นไว้ใส่ทีหลังได้ · ใส่รูปแทนข้อความได้ สำหรับข้อ "เลือกรูปภาพ")</span>
             {f.choices.map((c, i) => (
               <div key={i} className="qf-choice">
                 <input type="radio" name="correct" checked={f.correct_index === i} onChange={() => set({ correct_index: i })} title="เฉลย" />

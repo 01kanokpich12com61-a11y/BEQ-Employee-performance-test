@@ -80,7 +80,7 @@ export default function ExamClient({ exam, dept, questions, holidays = [], roste
 
       {exam.mode !== 'hr' && pendingN > 0 && tab !== 'pending' && (
         <div className="alert warn small">
-          มีข้อสอบ <b>{pendingN} ข้อ</b> ที่ยังไม่มีเฉลย และจะยังไม่ถูกสุ่มให้พนักงาน{' '}
+          มีข้อสอบ <b>{pendingN} ข้อ</b> ที่ยังไม่มีเฉลย พนักงานสอบได้ตามปกติ แต่คะแนนจะรอจนกว่าจะเลือกเฉลย{' '}
           <a href="#" onClick={(e) => { e.preventDefault(); setTab('pending'); }}>เลือกเฉลยตอนนี้ →</a>
         </div>
       )}
@@ -134,7 +134,7 @@ export default function ExamClient({ exam, dept, questions, holidays = [], roste
             {x.media?.img && <img className="q-thumb" src={x.media.img} alt="" />}
             {x.qtype === 'mc' && (isPending(x) || (tab === 'pending' && setAns[x.id] !== undefined)) ? (
               <div className="pend">
-                <div className="small pend-h">{isPending(x) ? '⚠ ยังไม่มีเฉลย แตะตัวเลือกที่ถูก (ข้อนี้ยังไม่ถูกสุ่มให้พนักงาน)' : '✓ บันทึกเฉลยแล้ว แตะตัวอื่นเพื่อเปลี่ยนได้'}</div>
+                <div className="small pend-h">{isPending(x) ? `⚠ ยังไม่มีเฉลย แตะตัวเลือกที่ถูก${x.waiting ? ` · มี ${x.waiting} คนทำข้อนี้แล้ว ระบบจะคิดคะแนนให้ทันทีที่เลือก` : ''}` : '✓ บันทึกเฉลยแล้ว แตะตัวอื่นเพื่อเปลี่ยนได้'}</div>
                 {(x.choices || []).map((c, j) => (
                   <button key={j} type="button" className={`pend-c ${x.correct_index === j ? 'on' : ''}`} onClick={() => pickAnswer(x, j)}>
                     <b>{TH[j]}.</b> <Item v={c} className="q-mini" />{x.correct_index === j && <span className="pend-ok">✓ เฉลย</span>}

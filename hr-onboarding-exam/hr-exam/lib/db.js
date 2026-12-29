@@ -59,7 +59,7 @@ function ensureSchema() {
       const s = sql();
       const v = await s.query("SELECT value FROM settings WHERE key='schema_v'").catch(() => []);
       const ver = Number(v[0]?.value || 0);
-      if (ver >= 22) return;
+      if (ver >= 23) return;
       if (ver < 3) {
         await s.query('CREATE TABLE IF NOT EXISTS holidays (d DATE PRIMARY KEY, name TEXT NOT NULL)');
         await s.query("ALTER TABLE exams ADD COLUMN IF NOT EXISTS count_mode TEXT NOT NULL DEFAULT 'calendar'");
@@ -230,6 +230,12 @@ function ensureSchema() {
         await s.query('ALTER TABLE assignments ADD COLUMN IF NOT EXISTS hr_checked_by TEXT');
         await s.query('ALTER TABLE assignments ADD COLUMN IF NOT EXISTS scored_at TIMESTAMPTZ');
         await s.query("INSERT INTO settings(key,value) VALUES('schema_v','22') ON CONFLICT(key) DO UPDATE SET value='22'");
+      }
+      if (ver < 23) {
+        // papers taken before every answer key was set: key_pending until HR sets them; essays_ok = written part finished
+        await s.query('ALTER TABLE assignments ADD COLUMN IF NOT EXISTS key_pending BOOLEAN NOT NULL DEFAULT false');
+        await s.query('ALTER TABLE assignments ADD COLUMN IF NOT EXISTS essays_ok BOOLEAN NOT NULL DEFAULT false');
+        await s.query("INSERT INTO settings(key,value) VALUES('schema_v','23') ON CONFLICT(key) DO UPDATE SET value='23'");
       }
     })().catch((e) => { _schema = null; throw e; });
   }

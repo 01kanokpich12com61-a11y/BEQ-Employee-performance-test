@@ -12,12 +12,12 @@ export default async function GradingPage() {
   // A grader sees only papers assigned to them; everyone else sees all, with who grades each.
   const only = mine ? `AND $1::int = ANY(${GRADERS_OF_X})` : '';
   const args = mine ? [me.id] : [];
-  const [queue, done, users, checking] = await Promise.all([
+  const [queue, done, users, checking, keyWait] = await Promise.all([
     q(`SELECT a.*, e.full_name, e.emp_code, e.department, x.title, (a.set_signature <> 'hr' AND (a.submitted_at AT TIME ZONE 'Asia/Bangkok')::date > a.due_date) AS late,
               (SELECT count(*)::int FROM answers an WHERE an.assignment_id=a.id AND an.essay_text IS NOT NULL AND an.score IS NULL) todo,
               ${GRADERS_OF_X} graders
          FROM assignments a JOIN employees e ON e.id=a.employee_id JOIN exams x ON x.id=a.exam_id
-        WHERE a.status='submitted' AND NOT a.hr_pending ${only} ORDER BY a.submitted_at`, args),
+        WHERE a.status='submitted' AND NOT a.hr_pending AND NOT a.essays_ok ${only} ORDER BY a.submitted_at`, args),
     q(`SELECT a.*, e.full_name, e.emp_code, x.title FROM assignments a
          JOIN employees e ON e.id=a.employee_id JOIN exams x ON x.id=a.exam_id
         WHERE a.status='graded' AND a.essay_max > 0 ${only} ORDER BY a.graded_at DESC LIMIT 20`, args),
@@ -26,6 +26,11 @@ export default async function GradingPage() {
     q(`SELECT a.*, e.full_name, e.emp_code, e.department, x.title FROM assignments a
          JOIN employees e ON e.id=a.employee_id JOIN exams x ON x.id=a.exam_id
         WHERE a.status='submitted' AND a.hr_pending ${only} ORDER BY a.scored_at NULLS LAST`, args),
+    // written part finished (or none), but some choices still wait for HR to set the answer key
+    q(`SELECT a.*, e.full_name, e.emp_code, e.department, x.title, x.id exam_id,
+              (SELECT count(*)::int FROM answers an WHERE an.assignment_id=a.id AND an.essay_text IS NULL AND an.score IS NULL) nkey
+         FROM assignments a JOIN employees e ON e.id=a.employee_id JOIN exams x ON x.id=a.exam_id
+        WHERE a.status='submitted' AND a.key_pending AND a.essays_ok ${only} ORDER BY a.submitted_at`, args),
   ]);
   const nameOf = Object.fromEntries(users.map((u) => [u.id, u.display_name]));
   const who = (ids) => (ids?.length ? ids.map((i) => nameOf[i]).filter(Boolean).join(', ') : 'HR');
@@ -50,8 +55,24 @@ export default async function GradingPage() {
             </tbody></table></div>
         </div>
       )}
+      {keyWait.length > 0 && (
+        <div className="card">
+          <h2>รอเฉลย ({keyWait.length})</h2>
+          <p className="small muted" style={{ marginTop: -6 }}>ข้อเขียนตรวจเสร็จแล้ว (หรือไม่มีข้อเขียน) แต่ยังมีข้อตัวเลือกที่ไม่มีเฉลย คะแนนจะสรุปทันทีที่ HR เลือกเฉลยในชุดข้อสอบ</p>
+          <div className="tw"><table className="t resp">
+            <thead><tr><th>พนักงาน</th><th>ชุด</th><th>รอเฉลย</th><th></th></tr></thead>
+            <tbody>{keyWait.map((a) => (
+              <tr key={a.id}>
+                <td className="cell-main">{a.full_name}<div className="muted small" style={{ fontWeight: 400 }}>{a.emp_code} · {a.department || '-'}</div></td>
+                <td data-label="ชุด" className="small">{a.title}</td>
+                <td data-label="รอเฉลย"><span className="pill warn">{a.nkey} ข้อ</span></td>
+                <td>{!mine && <Link className="btn sm" href={`/admin/exams/${a.exam_id}`}>ใส่เฉลย</Link>}</td>
+              </tr>))}
+            </tbody></table></div>
+        </div>
+      )}
       <div className="card">
-        {checking.length > 0 && <h2>รอตรวจ</h2>}
+        {(checking.length > 0 || keyWait.length > 0) && <h2>รอตรวจ</h2>}
         {queue.length === 0 ? <div className="empty">ไม่มีข้อสอบรอตรวจ</div> : (
           <div className="tw"><table className="t resp">
             <thead><tr><th>พนักงาน</th><th>ส่งเมื่อ</th><th>ชุด</th><th>ปรนัย (ตรวจแล้ว)</th><th>อัตนัยรอตรวจ</th>{!mine && <th>ผู้ตรวจ</th>}<th></th></tr></thead>
