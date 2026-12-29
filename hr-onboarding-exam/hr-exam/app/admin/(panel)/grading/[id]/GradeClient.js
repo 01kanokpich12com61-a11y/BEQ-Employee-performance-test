@@ -13,6 +13,7 @@ export default function GradeClient({ a, answers, grader = false, hr = false }) 
   const essays = answers.filter((x) => x.essay_text !== null);
   const mcs = answers.filter((x) => x.essay_text === null);
   const [scores, setScores] = useState(() => Object.fromEntries(essays.map((x) => [x.id, x.score === null ? '' : String(Number(x.score))])));
+  const [fulls, setFulls] = useState(() => Object.fromEntries(essays.map((x) => [x.id, String(Number(x.max_points))])));
   const [comments, setComments] = useState(() => Object.fromEntries(essays.map((x) => [x.id, x.grader_comment || ''])));
   const [note, setNote] = useState(a.grader_note || '');
   const [showMc, setShowMc] = useState(false);
@@ -31,16 +32,19 @@ export default function GradeClient({ a, answers, grader = false, hr = false }) 
 
   const mcScore = Number(a.mc_score || 0);
   const essayScore = essays.reduce((s, x) => s + (Number(scores[x.id]) || 0), 0);
-  const max = Number(a.max_score || 0);
+  const fullOf = (x) => Number(fulls[x.id]) || 0;
+  const essayMax = essays.reduce((s, x) => s + fullOf(x), 0);
+  const max = Number(a.mc_max || 0) + essayMax;
   const total = mcScore + essayScore;
   const pct = max ? (total / max) * 100 : 0;
-  const allScored = essays.every((x) => scores[x.id] !== '');
+  const over = essays.find((x) => scores[x.id] !== '' && (Number(scores[x.id]) > fullOf(x) || !(fullOf(x) > 0)));
+  const allScored = essays.every((x) => scores[x.id] !== '') && !over;
 
   const save = async () => {
     setBusy(true); setErr('');
     try {
       await api(`/api/admin/grade/${a.id}`, 'POST', {
-        scores: essays.map((x) => ({ answerId: x.id, score: scores[x.id], comment: comments[x.id] })),
+        scores: essays.map((x) => ({ answerId: x.id, score: scores[x.id], max: fulls[x.id], comment: comments[x.id] })),
         note,
       });
       router.push('/admin/grading');
@@ -84,7 +88,7 @@ export default function GradeClient({ a, answers, grader = false, hr = false }) 
 
       <div className="grid g4" style={{ marginBottom: 16 }}>
         <div className="stat"><div className="n">{fmtScore(mcScore)}<span className="muted" style={{ fontSize: 15 }}> / {fmtScore(a.mc_max)}</span></div><div className="l">ปรนัย (ตรวจอัตโนมัติ)</div></div>
-        <div className="stat"><div className="n">{fmtScore(essayScore)}<span className="muted" style={{ fontSize: 15 }}> / {fmtScore(a.essay_max)}</span></div><div className="l">อัตนัย (ผู้ตรวจให้คะแนน)</div></div>
+        <div className="stat"><div className="n">{fmtScore(essayScore)}<span className="muted" style={{ fontSize: 15 }}> / {fmtScore(essayMax)}</span></div><div className="l">อัตนัย (ผู้ตรวจให้คะแนน)</div></div>
         <div className="stat"><div className="n">{fmtScore(total)}<span className="muted" style={{ fontSize: 15 }}> / {fmtScore(max)}</span></div><div className="l">รวม ({pct.toFixed(1)}%)</div></div>
         <div className={`stat`}><div className="n" style={{ color: allScored ? (pct >= a.pass_percent ? 'var(--ok)' : 'var(--bad)') : 'var(--muted)' }}>
           {allScored ? (pct >= a.pass_percent ? 'ผ่าน' : 'ไม่ผ่าน') : '—'}</div><div className="l">เกณฑ์ผ่าน {a.pass_percent}%</div></div>
@@ -95,7 +99,7 @@ export default function GradeClient({ a, answers, grader = false, hr = false }) 
         <div key={x.id} className="card">
           <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
             <div style={{ fontWeight: 600, whiteSpace: 'pre-wrap', flex: 1 }}>{i + 1}. {x.body}</div>
-            <span className="muted small">เต็ม {fmtScore(x.max_points)} คะแนน</span>
+            <span className="muted small">เต็ม {fmtScore(fullOf(x))} คะแนน</span>
           </div>
           {x.guideline && <div className="alert info small" style={{ marginTop: 8 }}>แนวคำตอบ: {x.guideline}</div>}
           {x.qtype !== 'draw' && x.media?.img && <img className="q-thumb" src={x.media.img} alt="" />}
@@ -109,13 +113,18 @@ export default function GradeClient({ a, answers, grader = false, hr = false }) 
             </div>
           )}
           <div className="row" style={{ alignItems: 'flex-end' }}>
-            <label className="f" style={{ width: 140, marginBottom: 0 }}><span>คะแนน (0–{fmtScore(x.max_points)})</span>
-              <input type="number" min="0" max={Number(x.max_points)} step="0.5" value={scores[x.id]} disabled={locked}
+            <label className="f" style={{ width: 120, marginBottom: 0 }}><span>คะแนนเต็มข้อนี้</span>
+              <input type="number" min="0.5" step="0.5" value={fulls[x.id]} disabled={locked}
+                onChange={(e) => setFulls({ ...fulls, [x.id]: e.target.value })} />
+            </label>
+            <label className="f" style={{ width: 130, marginBottom: 0 }}><span>คะแนนที่ได้ (0–{fmtScore(fullOf(x))})</span>
+              <input type="number" min="0" max={fullOf(x)} step="0.5" value={scores[x.id]} disabled={locked}
+                style={Number(scores[x.id]) > fullOf(x) ? { borderColor: 'var(--bad)' } : undefined}
                 onChange={(e) => setScores({ ...scores, [x.id]: e.target.value })} />
             </label>
             {!locked && <div className="row" style={{ marginBottom: 2 }}>
               {[0, 0.5, 1].map((r) => (
-                <button key={r} type="button" className="btn ghost sm" onClick={() => setScores({ ...scores, [x.id]: String(Number(x.max_points) * r) })}>
+                <button key={r} type="button" className="btn ghost sm" onClick={() => setScores({ ...scores, [x.id]: String(fullOf(x) * r) })}>
                   {r === 0 ? '0' : r === 1 ? 'เต็ม' : 'ครึ่ง'}
                 </button>
               ))}
@@ -158,7 +167,8 @@ export default function GradeClient({ a, answers, grader = false, hr = false }) 
           </div>
           {err && <div className="alert bad">{err}</div>}
           <div className="row" style={{ justifyContent: 'flex-end' }}>
-            {!allScored && <span className="muted small">กรอกคะแนนอัตนัยให้ครบทุกข้อก่อนบันทึก</span>}
+            {over ? <span className="small" style={{ color: 'var(--bad)' }}>มีข้อที่คะแนนที่ได้เกินคะแนนเต็ม หรือคะแนนเต็มยังไม่ได้ใส่</span>
+              : !allScored && <span className="muted small">กรอกคะแนนอัตนัยให้ครบทุกข้อก่อนบันทึก</span>}
             <button className="btn lg" disabled={busy || !allScored} onClick={save}>{busy ? 'กำลังบันทึก…' : a.status === 'graded' ? 'บันทึกการแก้ไขคะแนน' : hr ? 'บันทึกผลการตรวจ' : a.hr_pending ? 'บันทึกการแก้ไข (ส่ง HR ยืนยัน)' : 'บันทึกและส่งให้ HR ยืนยัน'}</button>
           </div>
         </div>

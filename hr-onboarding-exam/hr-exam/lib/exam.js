@@ -449,10 +449,15 @@ export async function gradeAssignment(assignmentId, scores, note, grader, { byHR
   for (const s of Array.isArray(scores) ? scores : []) {
     const row = byId[s.answerId];
     if (!row || row.essay_text === null) continue;
+    // the grader decides each written question's full marks on this paper
+    const full = num(s.max);
+    if (s.max !== undefined && s.max !== '' && !(full > 0 && full <= 1000)) return { ok: false, error: 'คะแนนเต็มต้องมากกว่า 0' };
+    const cap = full > 0 ? full : num(row.max_points);
     let v = num(s.score);
     if (v === null) continue;
-    v = Math.max(0, Math.min(num(row.max_points), v));
-    await q('UPDATE answers SET score=$2, grader_comment=$3 WHERE id=$1', [row.id, v, s.comment || null]);
+    if (v > cap) return { ok: false, error: `คะแนนที่ให้ (${v}) เกินคะแนนเต็ม (${cap})` };
+    v = Math.max(0, v);
+    await q('UPDATE answers SET score=$2, grader_comment=$3, max_points=$4 WHERE id=$1', [row.id, v, s.comment || null, cap]);
   }
   const fresh = await q('SELECT * FROM answers WHERE assignment_id=$1', [assignmentId]);
   const essays = fresh.filter((x) => x.essay_text !== null);
@@ -460,7 +465,10 @@ export async function gradeAssignment(assignmentId, scores, note, grader, { byHR
   const essayScore = essays.reduce((s, x) => s + num(x.score), 0);
   const mcScore = num(a.mc_score) || 0;
   const total = mcScore + essayScore;
-  const max = num(a.max_score) || 0;
+  // full marks of the written part follow what the grader set
+  const essayMax = essays.reduce((s, x) => s + (num(x.max_points) || 0), 0);
+  const max = (num(a.mc_max) || 0) + essayMax;
+  await q('UPDATE assignments SET essay_max=$2, max_score=$3 WHERE id=$1', [assignmentId, essayMax, max]);
   const passed = max > 0 ? (total / max) * 100 >= a.pass_percent : null;
   const names = `CASE WHEN graded_by IS NULL OR graded_by='ระบบอัตโนมัติ' OR graded_by=$2 THEN $2
                       WHEN position($2 in graded_by) > 0 THEN graded_by ELSE graded_by || ', ' || $2 END`;
