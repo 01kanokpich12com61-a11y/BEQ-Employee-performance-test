@@ -35,14 +35,14 @@ const GROUPS = [
   ['ตั้งค่า', ['/admin/eval-form', '/admin/holidays', '/admin/settings', '/admin/users']],
 ];
 
-export default function Nav({ pendingGrading = 0, pendingEval = 0, isAdmin = false, grader = false }) {
+export default function Nav({ isOn, go, pendingGrading = 0, pendingEval = 0, isAdmin = false, grader = false }) {
   const path = usePathname();
   const all = grader ? ITEMS.filter(([h]) => h === '/admin/grading' || h === '/admin/review') : [...ITEMS, ...(isAdmin ? [['/admin/users', 'ผู้ใช้หลังบ้าน', 'key']] : [])];
   const byHref = Object.fromEntries(all.map((x) => [x[0], x]));
   const link = ([href, label, icon]) => {
-    const on = href === '/admin' ? path === '/admin' : path.startsWith(href);
+    const on = isOn ? isOn(href) : href === '/admin' ? path === '/admin' : path.startsWith(href);
     return (
-      <Link key={href} href={href} className={on ? 'active' : ''} aria-current={on ? 'page' : undefined}>
+      <Link key={href} href={href} onClick={go ? go(href) : undefined} className={on ? 'active' : ''} aria-current={on ? 'page' : undefined}>
         <svg className="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{I[icon]}</svg>
         {label}
         {href === '/admin/grading' && pendingGrading > 0 && <span className="badge">{pendingGrading}</span>}

@@ -8,6 +8,16 @@ import Logout from './Logout';
 export default function Shell({ pendingEval = 0, pendingGrading = 0, company = '', me, children }) {
   const [open, setOpen] = useState(false);
   const path = usePathname();
+  // highlight the tapped menu item at once, and show a thin progress bar until the new page arrives
+  const [pending, setPending] = useState(null);
+  useEffect(() => { setPending(null); }, [path]);
+  const go = (href) => (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button > 0) return;
+    const here = href === '/admin' ? path === '/admin' : path === href || path.startsWith(href + '/');
+    if (!here) setPending(href);
+    setOpen(false);
+  };
+  const isOn = (href) => (pending ? pending === href : href === '/admin' ? path === '/admin' : path.startsWith(href));
   useEffect(() => { setOpen(false); }, [path]);
   const grader = me?.role === 'grader';
   const tabs = [
@@ -31,7 +41,7 @@ export default function Shell({ pendingEval = 0, pendingGrading = 0, company = '
           <span>แบบทดสอบพนักงาน{company && <small>{company}</small>}</span>
         </div>
         {me?.role !== 'grader' && <p className="side-pulse" title="ระบบส่งแบบทดสอบให้อัตโนมัติทุกวัน"><i aria-hidden /><span>ระบบอัตโนมัติ<br />ส่ง 09:00 · เตือน 17:00</span></p>}
-        <Nav pendingGrading={pendingGrading} pendingEval={pendingEval} isAdmin={['admin', 'hr', 'coo', 'ceo'].includes(me?.role)} grader={me?.role === 'grader'} />
+        <Nav isOn={isOn} go={go} pendingGrading={pendingGrading} pendingEval={pendingEval} isAdmin={['admin', 'hr', 'coo', 'ceo'].includes(me?.role)} grader={me?.role === 'grader'} />
         {me && (
           <div className="side-me">
             <span className="side-av" aria-hidden="true">{(me.name || '?').trim().slice(0, 1)}</span>
@@ -43,12 +53,13 @@ export default function Shell({ pendingEval = 0, pendingGrading = 0, company = '
           <Logout />
         </div>
       </aside>
-      <main className="main">{children}</main>
+      {pending && <div className="navbar-progress" aria-hidden="true" />}
+      <main className="main" aria-busy={pending ? true : undefined}>{children}</main>
       <nav className="tabbar" aria-label="เมนูหลัก">
         {tabs.map(([href, label, icon, n]) => {
-          const on = href === '/admin' ? path === '/admin' : path.startsWith(href);
+          const on = isOn(href);
           return (
-            <Link key={href} href={href} className={on ? 'on' : ''} aria-current={on ? 'page' : undefined}>
+            <Link key={href} href={href} onClick={go(href)} className={on ? 'on' : ''} aria-current={on ? 'page' : undefined}>
               <span className="tb-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{I[icon]}</svg></span>
               {label}
               {n > 0 && <span className="tb-badge">{n > 99 ? '99+' : n}</span>}
