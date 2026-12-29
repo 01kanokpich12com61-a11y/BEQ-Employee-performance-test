@@ -907,3 +907,9 @@ html, body { overscroll-behavior-y: none; }
 }
 .side { height: 100vh; height: 100dvh; }
 @media (max-width: 860px) { .side.open { height: 100vh !important; height: 100dvh !important; } }
+/* error screen */
+.err-screen { max-width: 460px; margin: 10vh auto; text-align: center; background: var(--c-surface); border: 1px solid var(--c-border); border-radius: 20px; padding: 32px 24px; }
+.err-ico { width: 52px; height: 52px; margin: 0 auto 12px; border-radius: 50%; display: grid; place-items: center; background: #fbf1dc; color: #8a5a00; }
+.err-screen h2 { font-size: 20px; margin: 0 0 6px; }
+.err-screen p { color: var(--c-muted); margin: 0 0 16px; }
+.err-detail { display: block; text-align: left; font-size: 12px; background: var(--c-surface-2); border-radius: 10px; padding: 8px 10px; margin: 0 0 16px; word-break: break-word; color: #5a5446; }
