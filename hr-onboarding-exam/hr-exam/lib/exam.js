@@ -337,7 +337,8 @@ export async function submitExam(token, answers) {
     if (over >= 3) await q('UPDATE assignments SET grader_note=$2 WHERE id=$1', [a.id, `⏱ ส่งเกินเวลาที่กำหนด ${over} นาที`]).catch(() => {});
   }
   // Notifications must never turn a saved submission into an error for the employee.
-  try { if (needsGrading) await notifyHR(a.id); else if (!keyPending) await notifyResult(a.id); } catch (e) { console.error('notify after submit', e); }
+  // no written part: the result goes to the employee with the next morning's run (sendDueResults), not right away
+  try { if (needsGrading) await notifyHR(a.id); } catch (e) { console.error('notify after submit', e); }
   return { ok: true, mcScore, mcMax, needsGrading, max };
 }
 
@@ -471,7 +472,7 @@ export async function dropLateKey(questionId) {
 export async function settleKeyPending(ids) {
   if (!ids?.length) return 0;
   const rows = await q(
-    `SELECT a.id, a.essays_ok, a.essay_score, a.max_score, a.graded_by, x.pass_percent,
+    `SELECT a.id, a.essays_ok, a.essay_score, a.essay_max, a.max_score, a.graded_by, x.pass_percent,
             COALESCE(sum(an.score) FILTER (WHERE an.essay_text IS NULL), 0) mc,
             count(*) FILTER (WHERE an.essay_text IS NULL AND an.score IS NULL)::int open
        FROM assignments a JOIN exams x ON x.id=a.exam_id LEFT JOIN answers an ON an.assignment_id=a.id
@@ -491,7 +492,8 @@ export async function settleKeyPending(ids) {
               graded_by=COALESCE(graded_by, 'ระบบอัตโนมัติ') WHERE id=$1 AND status='submitted' RETURNING id`,
       [r.id, mc, total, passed]
     );
-    if (ok) { done++; try { await notifyResult(r.id); } catch (e) { console.error('notify after key', e); } }
+    // papers with a written part: tell the employee now; choice-only papers go out the next morning
+    if (ok) { done++; if (num(r.essay_max) > 0) { try { await notifyResult(r.id); } catch (e) { console.error('notify after key', e); } } }
   }
   return done;
 }
@@ -525,6 +527,9 @@ export async function notifyHR(assignmentId) {
 
 /** Optionally send the employee their result (setting notify_result = '1'). */
 export async function notifyResult(assignmentId) {
+  // handled once: sent, or skipped because the setting is off / no LINE (so turning it on later sends no backlog)
+  const claim = await one('UPDATE assignments SET result_sent_at=now() WHERE id=$1 AND result_sent_at IS NULL RETURNING id', [assignmentId]);
+  if (!claim) return;
   if ((await getSetting('notify_result', '0')) !== '1' || !lineConfigured()) return;
   const a = await one(
     `SELECT a.*, e.line_user_id, e.full_name, x.title FROM assignments a
@@ -541,6 +546,18 @@ export async function notifyResult(assignmentId) {
     )
   );
   await log('result', r.ok, r.error, a.id, a.employee_id);
+}
+
+/** 09:00: results of papers finished before today that were not sent yet (choice-only papers). */
+export async function sendDueResults() {
+  const rows = await q(
+    `SELECT id FROM assignments WHERE status='graded' AND result_sent_at IS NULL
+        AND (graded_at AT TIME ZONE 'Asia/Bangkok')::date < (now() AT TIME ZONE 'Asia/Bangkok')::date
+        AND graded_at > now() - interval '14 days' ORDER BY graded_at`
+  );
+  let n = 0;
+  for (const r of rows) { try { await notifyResult(r.id); n++; } catch (e) { console.error('result', e); } }
+  return n;
 }
 
 /**
@@ -590,6 +607,7 @@ export async function runDaily({ dryRun = false } = {}) {
     summary.errors.push(...r.errors.slice(0, 5));
   } catch (e) { summary.errors.push(`ส่งแบบทดสอบ: ${e.message}`); }
 
+  try { summary.results = await sendDueResults(); } catch (e) { summary.errors.push('แจ้งผลพนักงาน: ' + e.message); }
   const { sendDueExecReports } = await import('./report');
   try { summary.reports = await sendDueExecReports(); } catch (e) { summary.errors.push('รายงานผู้บริหาร: ' + e.message); }
   // Month stages: on the day before the appraisal, tell the employee the appointment and push graders to finish.

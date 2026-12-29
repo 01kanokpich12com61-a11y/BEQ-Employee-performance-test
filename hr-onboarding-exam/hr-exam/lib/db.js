@@ -59,7 +59,7 @@ function ensureSchema() {
       const s = sql();
       const v = await s.query("SELECT value FROM settings WHERE key='schema_v'").catch(() => []);
       const ver = Number(v[0]?.value || 0);
-      if (ver >= 24) return;
+      if (ver >= 25) return;
       if (ver < 3) {
         await s.query('CREATE TABLE IF NOT EXISTS holidays (d DATE PRIMARY KEY, name TEXT NOT NULL)');
         await s.query("ALTER TABLE exams ADD COLUMN IF NOT EXISTS count_mode TEXT NOT NULL DEFAULT 'calendar'");
@@ -242,6 +242,12 @@ function ensureSchema() {
         await s.query('ALTER TABLE assignments ADD COLUMN IF NOT EXISTS away_count INT NOT NULL DEFAULT 0');
         await s.query('ALTER TABLE assignments ADD COLUMN IF NOT EXISTS away_ms BIGINT NOT NULL DEFAULT 0');
         await s.query("INSERT INTO settings(key,value) VALUES('schema_v','24') ON CONFLICT(key) DO UPDATE SET value='24'");
+      }
+      if (ver < 25) {
+        // when the employee's result was handled (sent, or skipped); results of papers with no written part go out the next morning
+        await s.query('ALTER TABLE assignments ADD COLUMN IF NOT EXISTS result_sent_at TIMESTAMPTZ');
+        await s.query("UPDATE assignments SET result_sent_at=COALESCE(graded_at, now()) WHERE status='graded' AND result_sent_at IS NULL");
+        await s.query("INSERT INTO settings(key,value) VALUES('schema_v','25') ON CONFLICT(key) DO UPDATE SET value='25'");
       }
     })().catch((e) => { _schema = null; throw e; });
   }

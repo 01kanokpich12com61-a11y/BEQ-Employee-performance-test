@@ -216,6 +216,7 @@ export default function SettingsClient({ line, webhookUrl, hr: allRecipients, hr
             <input type="checkbox" checked={notifyResult === '1'} onChange={(e) => setKey('notify_result', e.target.checked ? '1' : '0')} />
             แจ้งคะแนนและผลผ่าน/ไม่ผ่านให้พนักงานทาง LINE หลังตรวจเสร็จ
           </label>
+          <p className="small muted" style={{ margin: '4px 0 0 26px' }}>ชุดที่มีข้อเขียน: แจ้งทันทีเมื่อ HR ยืนยันคะแนนข้อเขียน · ชุดที่มีแต่ข้อเลือกตอบ: แจ้งวันถัดไปตอน 09:00 น.</p>
         </div>
 
         <div className="card" id="backup">
