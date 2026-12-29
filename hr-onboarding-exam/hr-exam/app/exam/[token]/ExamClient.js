@@ -64,25 +64,31 @@ export default function ExamClient({ token, info, questions, journey }) {
   }, [token]);
   useEffect(() => {
     if (phase !== 'doing') return;
+    // Phones (and the LINE in-app browser) send "blur" while scrolling or tapping, so there only a hidden page counts
+    // (switching app, going home, locking the screen). On a computer, losing focus for more than 1.5 s counts too.
+    const touch = window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+    let timer = 0;
     const leave = () => {
       if (awaySince.current) return;
       awaySince.current = Date.now(); setAway(true); beacon({ left: 1 });
     };
     const back = () => {
-      if (!awaySince.current || document.hidden || !document.hasFocus()) return;
+      if (!awaySince.current || document.hidden || (!touch && !document.hasFocus())) return;
       const ms = Date.now() - awaySince.current; awaySince.current = 0;
       if (ms > 300) beacon({ ms });
     };
-    const onVis = () => (document.hidden ? leave() : back());
+    const onVis = () => { if (document.hidden) leave(); else back(); };
+    const onBlur = () => { clearTimeout(timer); timer = setTimeout(() => { if (!document.hasFocus()) leave(); }, 1500); };
+    const onFocus = () => { clearTimeout(timer); back(); };
     document.addEventListener('visibilitychange', onVis);
-    window.addEventListener('blur', leave);
     window.addEventListener('pagehide', leave);
-    window.addEventListener('focus', back);
+    if (!touch) { window.addEventListener('blur', onBlur); window.addEventListener('focus', onFocus); }
     return () => {
+      clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVis);
-      window.removeEventListener('blur', leave);
       window.removeEventListener('pagehide', leave);
-      window.removeEventListener('focus', back);
+      window.removeEventListener('blur', onBlur);
+      window.removeEventListener('focus', onFocus);
     };
   }, [phase, beacon]);
   // no copying, selecting or right-click menus on the questions; answer boxes still work normally
