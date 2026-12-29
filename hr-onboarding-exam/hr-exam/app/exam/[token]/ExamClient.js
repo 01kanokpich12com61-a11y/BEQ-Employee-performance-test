@@ -205,7 +205,7 @@ export default function ExamClient({ token, info, questions, journey }) {
             <span className="xq-caret" aria-hidden>▾</span>
           </button>
           <span className="xq-subject">{subject}</span>
-          {left !== null && <span className={`xq-timer ${left < 60000 ? 'low' : ''}`} aria-label="เวลาที่เหลือ">{mm}:{String(ss).padStart(2, '0')}</span>}
+          {left !== null && <span className={`xq-timer ${left < 60000 ? 'low' : ''} ${left < 10000 ? 'last' : ''}`} aria-label="เวลาที่เหลือ">{mm}:{String(ss).padStart(2, '0')}</span>}
         </div>
         <div className="xq-seg" aria-hidden>
           {questions.map((qq, i) => <span key={qq.id} className={`${isAnswered(qq) ? 'done' : ''} ${i === idx ? 'cur' : ''}`} />)}
