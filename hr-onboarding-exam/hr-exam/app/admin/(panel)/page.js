@@ -19,7 +19,8 @@ export default async function Dashboard() {
         (SELECT count(*)::int FROM employees WHERE active AND line_user_id IS NULL) unlinked,
         (SELECT count(*)::int FROM assignments WHERE status IN ('pending','sent','in_progress')) open,
         (SELECT count(*)::int FROM assignments WHERE status='pending') unsent,
-        (SELECT count(*)::int FROM assignments WHERE status='submitted') to_grade,
+        (SELECT count(*)::int FROM assignments WHERE status='submitted' AND NOT hr_pending) to_grade,
+        (SELECT count(*)::int FROM assignments WHERE status='submitted' AND hr_pending) hr_check,
         (SELECT count(*)::int FROM assignments WHERE status IN ('sent','in_progress') AND due_date < (now() AT TIME ZONE 'Asia/Bangkok')::date) overdue,
         (SELECT count(*)::int FROM assignments WHERE status='graded' AND graded_at > now() - interval '30 days') graded30,
         (SELECT count(*)::int FROM assignments WHERE status='graded' AND passed AND graded_at > now() - interval '30 days') passed30`),
@@ -137,6 +138,7 @@ export default async function Dashboard() {
   const day1 = plans.rows.filter((r) => !r.a && r.x.auto_send === false && r.plan.send <= today && addDays(r.plan.report, 3) >= today);
   const noLineSoon = upcoming.filter((u) => !u.line_user_id && !u.manual);
   const tasks = [
+    stats.hr_check > 0 && { n: stats.hr_check, t: 'คะแนนข้อเขียนรอ HR ยืนยัน', d: 'ผู้ตรวจให้คะแนนแล้ว ตรวจทานแล้วกดยืนยัน หรือส่งกลับให้ผู้ตรวจ', href: '/admin/grading', go: 'ตรวจทาน', tone: 'hot' },
     stats.to_grade > 0 && { n: stats.to_grade, t: 'ข้อเขียนรอตรวจ', d: 'ตรวจแล้วระบบรวมคะแนนและส่งรายงานให้', href: '/admin/grading', go: 'ตรวจ', tone: 'hot' },
     needEval.length > 0 && { n: needEval.length, t: 'แบบประเมินทดลองงานที่ต้องกรอก', d: needEval.slice(0, 3).map((x) => `${x.full_name} (${x.milestone_day} วัน)`).join(', ') + (needEval.length > 3 ? ` และอีก ${needEval.length - 3}` : ''), href: `/admin/eval/${needEval[0].employee_id}?stage=${needEval[0].milestone_day}`, go: 'กรอก' },
     day1.length > 0 && { n: day1.length, t: 'แบบทดสอบวันแรกที่ต้องกดส่ง', d: day1.slice(0, 3).map((r) => r.e.full_name).join(', ') + ' · กดส่งจากหน้าพนักงาน', href: '/admin/employees', go: 'ส่ง' },

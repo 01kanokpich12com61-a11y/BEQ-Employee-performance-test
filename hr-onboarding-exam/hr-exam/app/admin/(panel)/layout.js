@@ -12,7 +12,7 @@ export default async function PanelLayout({ children }) {
   if (!me) redirect('/?hr=1');
   const [p, company, evals] = await Promise.all([
     me.role === 'grader'
-      ? one(`SELECT count(*)::int n FROM assignments a JOIN exams x ON x.id=a.exam_id WHERE a.status='submitted' AND $1::int = ANY(${GRADERS_OF_X})`, [me.id])
+      ? one(`SELECT count(*)::int n FROM assignments a JOIN exams x ON x.id=a.exam_id WHERE a.status='submitted' AND NOT a.hr_pending AND $1::int = ANY(${GRADERS_OF_X})`, [me.id])
       : one("SELECT count(*)::int n FROM assignments WHERE status='submitted'"),
     getSetting('company_name', ''),
     waitingFor(me).catch(() => []),

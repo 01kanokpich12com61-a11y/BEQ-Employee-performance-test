@@ -59,7 +59,7 @@ function ensureSchema() {
       const s = sql();
       const v = await s.query("SELECT value FROM settings WHERE key='schema_v'").catch(() => []);
       const ver = Number(v[0]?.value || 0);
-      if (ver >= 21) return;
+      if (ver >= 22) return;
       if (ver < 3) {
         await s.query('CREATE TABLE IF NOT EXISTS holidays (d DATE PRIMARY KEY, name TEXT NOT NULL)');
         await s.query("ALTER TABLE exams ADD COLUMN IF NOT EXISTS count_mode TEXT NOT NULL DEFAULT 'calendar'");
@@ -222,6 +222,14 @@ function ensureSchema() {
         await s.query('CREATE UNIQUE INDEX IF NOT EXISTS assignments_emp_exam_ms ON assignments (employee_id, exam_id, milestone_day)');
         await s.query('ALTER TABLE eval_docs DROP CONSTRAINT IF EXISTS eval_docs_form_check');
         await s.query("INSERT INTO settings(key,value) VALUES('schema_v','21') ON CONFLICT(key) DO UPDATE SET value='21'");
+      }
+      if (ver < 22) {
+        // a grader's scores wait for HR to confirm before they count
+        await s.query('ALTER TABLE assignments ADD COLUMN IF NOT EXISTS hr_pending BOOLEAN NOT NULL DEFAULT false');
+        await s.query('ALTER TABLE assignments ADD COLUMN IF NOT EXISTS hr_return_note TEXT');
+        await s.query('ALTER TABLE assignments ADD COLUMN IF NOT EXISTS hr_checked_by TEXT');
+        await s.query('ALTER TABLE assignments ADD COLUMN IF NOT EXISTS scored_at TIMESTAMPTZ');
+        await s.query("INSERT INTO settings(key,value) VALUES('schema_v','22') ON CONFLICT(key) DO UPDATE SET value='22'");
       }
     })().catch((e) => { _schema = null; throw e; });
   }

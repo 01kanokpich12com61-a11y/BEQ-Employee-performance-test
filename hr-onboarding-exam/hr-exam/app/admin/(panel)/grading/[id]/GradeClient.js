@@ -8,7 +8,7 @@ import { thDateTime, fmtScore, STATUS_TH } from '@/lib/util';
 
 const TH = ['ก', 'ข', 'ค', 'ง', 'จ', 'ฉ'];
 
-export default function GradeClient({ a, answers, grader = false }) {
+export default function GradeClient({ a, answers, grader = false, hr = false }) {
   const router = useRouter();
   const essays = answers.filter((x) => x.essay_text !== null);
   const mcs = answers.filter((x) => x.essay_text === null);
@@ -18,6 +18,16 @@ export default function GradeClient({ a, answers, grader = false }) {
   const [showMc, setShowMc] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [back, setBack] = useState('');
+  // a grader's scores waiting for HR: HR reads them and confirms or sends back, nobody edits here
+  const reviewing = a.status === 'submitted' && a.hr_pending && hr;
+  const locked = reviewing || (!hr && a.status === 'graded');
+  const decide = async (action) => {
+    if (action === 'return' && !back.trim()) { setErr('เขียนหมายเหตุถึงผู้ตรวจก่อนส่งกลับ'); return; }
+    setBusy(true); setErr('');
+    try { await api(`/api/admin/grade/${a.id}`, 'POST', { action, note: back }); router.push('/admin/grading'); router.refresh(); }
+    catch (e) { setErr(e.message); setBusy(false); }
+  };
 
   const mcScore = Number(a.mc_score || 0);
   const essayScore = essays.reduce((s, x) => s + (Number(scores[x.id]) || 0), 0);
@@ -48,18 +58,31 @@ export default function GradeClient({ a, answers, grader = false }) {
         </div>
         <div className="spacer" />
         {!grader && [7, 30, 60, 90, 119].includes(a.milestone_day) && <Link className="btn ghost" href={`/admin/eval/${a.employee_id}?stage=${a.milestone_day}`}>กรอกแบบประเมิน {a.milestone_day} วัน</Link>}
-        <span className={`pill ${a.status}`}>{STATUS_TH[a.status]}</span>
+        {a.status === 'submitted' && a.hr_pending ? <span className="pill warn">รอ HR ยืนยันคะแนน</span> : <span className={`pill ${a.status}`}>{STATUS_TH[a.status]}</span>}
       </div>
+
+      {a.status === 'submitted' && a.hr_pending && (
+        <div className="alert warn">
+          <b>{a.graded_by || 'ผู้ตรวจ'}</b> ให้คะแนนแล้ว{a.scored_at ? ` เมื่อ ${thDateTime(a.scored_at)}` : ''} ·{' '}
+          {hr ? 'ตรวจทานคะแนนด้านล่าง แล้วกด "ยืนยันคะแนน" หรือ "ส่งกลับให้ผู้ตรวจ" ด้านล่างสุด' : 'ส่งให้ HR ยืนยันแล้ว แก้คะแนนได้จนกว่า HR จะกดยืนยัน'}
+        </div>
+      )}
+      {a.status === 'submitted' && !a.hr_pending && a.hr_return_note && (
+        <div className="alert bad"><b>HR ส่งกลับให้ตรวจใหม่:</b> {a.hr_return_note}</div>
+      )}
+      {a.status === 'graded' && a.hr_checked_by && a.hr_checked_by !== a.graded_by && (
+        <div className="alert ok small">ผู้ตรวจ: {a.graded_by} · HR ยืนยันคะแนนโดย {a.hr_checked_by}</div>
+      )}
 
       <div className="grid g4" style={{ marginBottom: 16 }}>
         <div className="stat"><div className="n">{fmtScore(mcScore)}<span className="muted" style={{ fontSize: 15 }}> / {fmtScore(a.mc_max)}</span></div><div className="l">ปรนัย (ตรวจอัตโนมัติ)</div></div>
-        <div className="stat"><div className="n">{fmtScore(essayScore)}<span className="muted" style={{ fontSize: 15 }}> / {fmtScore(a.essay_max)}</span></div><div className="l">อัตนัย (HR ให้คะแนน)</div></div>
+        <div className="stat"><div className="n">{fmtScore(essayScore)}<span className="muted" style={{ fontSize: 15 }}> / {fmtScore(a.essay_max)}</span></div><div className="l">อัตนัย (ผู้ตรวจให้คะแนน)</div></div>
         <div className="stat"><div className="n">{fmtScore(total)}<span className="muted" style={{ fontSize: 15 }}> / {fmtScore(max)}</span></div><div className="l">รวม ({pct.toFixed(1)}%)</div></div>
         <div className={`stat`}><div className="n" style={{ color: allScored ? (pct >= a.pass_percent ? 'var(--ok)' : 'var(--bad)') : 'var(--muted)' }}>
           {allScored ? (pct >= a.pass_percent ? 'ผ่าน' : 'ไม่ผ่าน') : '—'}</div><div className="l">เกณฑ์ผ่าน {a.pass_percent}%</div></div>
       </div>
 
-      {essays.length > 0 && <h2>ข้อที่ HR ตรวจ</h2>}
+      {essays.length > 0 && <h2>ข้อเขียน (ผู้ตรวจให้คะแนน)</h2>}
       {essays.map((x, i) => (
         <div key={x.id} className="card">
           <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
@@ -79,18 +102,18 @@ export default function GradeClient({ a, answers, grader = false }) {
           )}
           <div className="row" style={{ alignItems: 'flex-end' }}>
             <label className="f" style={{ width: 140, marginBottom: 0 }}><span>คะแนน (0–{fmtScore(x.max_points)})</span>
-              <input type="number" min="0" max={Number(x.max_points)} step="0.5" value={scores[x.id]}
+              <input type="number" min="0" max={Number(x.max_points)} step="0.5" value={scores[x.id]} disabled={locked}
                 onChange={(e) => setScores({ ...scores, [x.id]: e.target.value })} />
             </label>
-            <div className="row" style={{ marginBottom: 2 }}>
+            {!locked && <div className="row" style={{ marginBottom: 2 }}>
               {[0, 0.5, 1].map((r) => (
                 <button key={r} type="button" className="btn ghost sm" onClick={() => setScores({ ...scores, [x.id]: String(Number(x.max_points) * r) })}>
                   {r === 0 ? '0' : r === 1 ? 'เต็ม' : 'ครึ่ง'}
                 </button>
               ))}
-            </div>
+            </div>}
             <label className="f" style={{ flex: 1, minWidth: 200, marginBottom: 0 }}><span>ความเห็น (ไม่บังคับ)</span>
-              <input type="text" value={comments[x.id]} onChange={(e) => setComments({ ...comments, [x.id]: e.target.value })} />
+              <input type="text" disabled={locked} value={comments[x.id]} onChange={(e) => setComments({ ...comments, [x.id]: e.target.value })} />
             </label>
           </div>
         </div>
@@ -107,7 +130,19 @@ export default function GradeClient({ a, answers, grader = false }) {
         ))}
       </div>
 
-      {['submitted', 'graded'].includes(a.status) && (
+      {reviewing && (
+        <div className="card">
+          <h2>HR ตรวจทานคะแนน</h2>
+          {a.grader_note && <p className="small">ความเห็นโดยรวมของผู้ตรวจ: {a.grader_note}</p>}
+          <label className="f"><span>หมายเหตุถึงผู้ตรวจ (ใช้เมื่อส่งกลับ)</span><input type="text" value={back} onChange={(e) => setBack(e.target.value)} placeholder="เช่น ข้อ 2 ให้คะแนนสูงไป ตรวจตามแนวคำตอบอีกครั้ง" /></label>
+          {err && <div className="alert bad">{err}</div>}
+          <div className="row" style={{ justifyContent: 'flex-end', gap: 8 }}>
+            <button className="btn ghost" disabled={busy} onClick={() => decide('return')}>ส่งกลับให้ผู้ตรวจ</button>
+            <button className="btn lg" disabled={busy} onClick={() => decide('confirm')}>{busy ? 'กำลังบันทึก…' : `ยืนยันคะแนน ${fmtScore(total)}/${fmtScore(max)}`}</button>
+          </div>
+        </div>
+      )}
+      {!locked && ['submitted', 'graded'].includes(a.status) && (
         <div className="card">
           <div className="grid g2">
             <p className="small muted" style={{ margin: 0 }}>บันทึกชื่อผู้ตรวจตามบัญชีที่เข้าสู่ระบบ</p>
@@ -116,7 +151,7 @@ export default function GradeClient({ a, answers, grader = false }) {
           {err && <div className="alert bad">{err}</div>}
           <div className="row" style={{ justifyContent: 'flex-end' }}>
             {!allScored && <span className="muted small">กรอกคะแนนอัตนัยให้ครบทุกข้อก่อนบันทึก</span>}
-            <button className="btn lg" disabled={busy || !allScored} onClick={save}>{busy ? 'กำลังบันทึก…' : a.status === 'graded' ? 'บันทึกการแก้ไขคะแนน' : 'บันทึกผลการตรวจ'}</button>
+            <button className="btn lg" disabled={busy || !allScored} onClick={save}>{busy ? 'กำลังบันทึก…' : a.status === 'graded' ? 'บันทึกการแก้ไขคะแนน' : hr ? 'บันทึกผลการตรวจ' : a.hr_pending ? 'บันทึกการแก้ไข (ส่ง HR ยืนยัน)' : 'บันทึกและส่งให้ HR ยืนยัน'}</button>
           </div>
         </div>
       )}

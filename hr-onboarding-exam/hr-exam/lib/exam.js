@@ -337,11 +337,20 @@ export async function submitExam(token, answers) {
   return { ok: true, mcScore, mcMax, needsGrading, max };
 }
 
-/** HR grading of essay answers. scores: [{answerId, score, comment}] */
-export async function gradeAssignment(assignmentId, scores, note, grader) {
+/** HR (or the owner account) finalises scores itself; anyone else's scores wait for HR to confirm. */
+export const isHRGrader = (me) => !!me && (me.owner || me.role === 'admin' || me.role === 'hr');
+
+/**
+ * Save essay scores. scores: [{answerId, score, comment}]
+ * By HR: the paper is graded at once. By anyone else (head, doctor, CEO …): the scores are saved and
+ * the paper waits for HR to confirm (hr_pending) — it is not final and not in any report until then.
+ */
+export async function gradeAssignment(assignmentId, scores, note, grader, { byHR = true } = {}) {
   const a = await one('SELECT a.*, x.pass_percent FROM assignments a JOIN exams x ON x.id=a.exam_id WHERE a.id=$1', [assignmentId]);
   if (!a) return { ok: false, error: 'ไม่พบรายการ' };
   if (!['submitted', 'graded'].includes(a.status)) return { ok: false, error: 'พนักงานยังไม่ได้ส่งคำตอบ' };
+  if (!byHR && a.status === 'graded') return { ok: false, error: 'HR ยืนยันคะแนนชุดนี้แล้ว ถ้าต้องแก้ ติดต่อ HR' };
+  if (byHR && a.hr_pending) return { ok: false, error: 'คะแนนชุดนี้ผู้ตรวจให้แล้ว รอ HR กดยืนยันหรือส่งกลับ' };
   const ans = await q('SELECT * FROM answers WHERE assignment_id=$1', [assignmentId]);
   const byId = Object.fromEntries(ans.map((x) => [x.id, x]));
   for (const s of Array.isArray(scores) ? scores : []) {
@@ -360,17 +369,52 @@ export async function gradeAssignment(assignmentId, scores, note, grader) {
   const total = mcScore + essayScore;
   const max = num(a.max_score) || 0;
   const passed = max > 0 ? (total / max) * 100 >= a.pass_percent : null;
+  const names = `CASE WHEN graded_by IS NULL OR graded_by='ระบบอัตโนมัติ' OR graded_by=$2 THEN $2
+                      WHEN position($2 in graded_by) > 0 THEN graded_by ELSE graded_by || ', ' || $2 END`;
+  if (!byHR) {
+    await q(
+      `UPDATE assignments SET hr_pending=true, hr_return_note=NULL, scored_at=now(), grader_note=$3,
+         -- several people may grade the same paper (e.g. the head, then the CEO): keep every name
+         graded_by = ${names}, essay_score=$4 WHERE id=$1`,
+      [assignmentId, grader || 'ผู้ตรวจ', note || null, essayScore]
+    );
+    return { ok: true, total, max, passed, pendingHR: true };
+  }
   const wasGraded = a.status === 'graded';
   await q(
-    `UPDATE assignments SET status='graded', graded_at=now(), grader_note=$3,
-       -- several people may grade the same paper (e.g. the head, then the CEO): keep every name
-       graded_by = CASE WHEN graded_by IS NULL OR graded_by='ระบบอัตโนมัติ' OR graded_by=$2 THEN $2
-                        WHEN position($2 in graded_by) > 0 THEN graded_by ELSE graded_by || ', ' || $2 END,
-       essay_score=$4, total_score=$5, passed=$6 WHERE id=$1`,
+    `UPDATE assignments SET status='graded', graded_at=now(), grader_note=$3, hr_pending=false, hr_return_note=NULL,
+       graded_by = ${names}, hr_checked_by=$2, essay_score=$4, total_score=$5, passed=$6 WHERE id=$1`,
     [assignmentId, grader || 'HR', note || null, essayScore, total, passed]
   );
   if (!wasGraded) await notifyResult(assignmentId);
   return { ok: true, total, max, passed };
+}
+
+/** HR confirms a grader's scores as they are: the paper becomes graded (final). */
+export async function confirmGrading(assignmentId, hrName) {
+  const a = await one('SELECT a.*, x.pass_percent FROM assignments a JOIN exams x ON x.id=a.exam_id WHERE a.id=$1', [assignmentId]);
+  if (!a) return { ok: false, error: 'ไม่พบรายการ' };
+  if (a.status !== 'submitted' || !a.hr_pending) return { ok: false, error: 'รายการนี้ไม่ได้รอ HR ยืนยัน' };
+  const essays = await q('SELECT score FROM answers WHERE assignment_id=$1 AND essay_text IS NOT NULL', [assignmentId]);
+  if (essays.some((x) => x.score === null)) return { ok: false, error: 'ผู้ตรวจยังให้คะแนนไม่ครบ' };
+  const essayScore = essays.reduce((s, x) => s + num(x.score), 0);
+  const total = (num(a.mc_score) || 0) + essayScore;
+  const max = num(a.max_score) || 0;
+  const passed = max > 0 ? (total / max) * 100 >= a.pass_percent : null;
+  await q(
+    `UPDATE assignments SET status='graded', graded_at=now(), hr_pending=false, hr_checked_by=$2,
+       essay_score=$3, total_score=$4, passed=$5 WHERE id=$1`,
+    [assignmentId, hrName || 'HR', essayScore, total, passed]
+  );
+  await notifyResult(assignmentId);
+  return { ok: true, total, max, passed };
+}
+
+/** HR disagrees: the paper goes back to the grader's list with HR's note. Scores stay as a starting point. */
+export async function returnGrading(assignmentId, note) {
+  if (!String(note || '').trim()) return { ok: false, error: 'กรุณาเขียนหมายเหตุถึงผู้ตรวจ' };
+  const r = await one("UPDATE assignments SET hr_pending=false, hr_return_note=$2 WHERE id=$1 AND status='submitted' AND hr_pending RETURNING id", [assignmentId, String(note).trim().slice(0, 1000)]);
+  return r ? { ok: true } : { ok: false, error: 'รายการนี้ไม่ได้รอ HR ยืนยัน' };
 }
 
 /** Tell registered HR LINE accounts that an exam needs grading. */
@@ -502,7 +546,7 @@ const honorific = (n) => (/^(คุณ|หมอ|นพ|พญ|ดร)/.test(n) 
 
 /** Written answers whose grading deadline (the day before the appraisal) is today or already passed. */
 function urgentIds(rows, today) {
-  return rows.filter((r) => r.a?.status === 'submitted' && r.plan.grade && r.plan.grade <= today).map((r) => r.a.id);
+  return rows.filter((r) => r.a?.status === 'submitted' && !r.a?.hr_pending && r.plan.grade && r.plan.grade <= today).map((r) => r.a.id);
 }
 
 /**
@@ -520,7 +564,7 @@ export async function notifyGraders({ morning = false, rows = null, today = bkkT
             count(a.id) FILTER (WHERE a.id = ANY($1::int[]))::int urgent,
             string_agg(DISTINCT COALESCE(x.department, '-'), ', ') depts
        FROM admin_users u
-       JOIN assignments a ON a.status='submitted'
+       JOIN assignments a ON a.status='submitted' AND NOT a.hr_pending
        JOIN exams x ON x.id=a.exam_id
       WHERE u.active AND u.line_user_id IS NOT NULL AND u.id = ANY(${GRADERS_OF_X})
       GROUP BY u.id`,

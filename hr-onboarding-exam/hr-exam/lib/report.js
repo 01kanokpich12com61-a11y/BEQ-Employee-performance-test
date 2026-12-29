@@ -155,7 +155,7 @@ export async function warnHRBeforeReport() {
     }
   }
   // One summary a day for HR: what tomorrow's report still needs, and everything waiting to be graded.
-  const backlog = await one("SELECT count(*)::int n FROM assignments WHERE status='submitted'");
+  const backlog = await one("SELECT count(*)::int n, count(*) FILTER (WHERE hr_pending)::int hr FROM assignments WHERE status='submitted'");
   // Appraisal appointments tomorrow (30/60/90-day stages counted in whole months).
   const appts = plans.rows.filter((r) => r.plan.appt && r.plan.grade === today && r.e.active);
   const ev = await one(`SELECT count(*) FILTER (WHERE v.flow='hr')::int hr, count(*) FILTER (WHERE v.flow='coo')::int coo, count(*) FILTER (WHERE v.flow='ceo')::int ceo, count(*) FILTER (WHERE v.flow IN ('sup1','sup2'))::int sup,
@@ -170,7 +170,7 @@ export async function warnHRBeforeReport() {
     lines.push('', `📅 นัดประเมิน ${thDate(appts[0].plan.appt)} เวลา ${time} น. รวม ${appts.length} คน (แจ้งพนักงานทาง LINE แล้วเช้านี้)`,
       ...appts.slice(0, 15).map((r) => `• ${r.e.full_name}${r.e.department ? ` (${r.e.department})` : ''} · ${stageName(r.x.milestone_day).replace(/^แบบทดสอบ\s*/, '')}${r.a?.status === 'submitted' ? ' · ข้อเขียนยังไม่ได้ตรวจ' : !r.a || !['submitted', 'graded'].includes(r.a.status) ? ' · ยังไม่ได้ทำแบบทดสอบ' : ''}`));
   }
-  if (backlog.n) lines.push('', `📥 ข้อเขียนรอตรวจทั้งหมด ${backlog.n} ชุด`);
+  if (backlog.n) lines.push('', `📥 ข้อเขียนรอตรวจทั้งหมด ${backlog.n} ชุด${backlog.hr ? ` (ผู้ตรวจให้คะแนนแล้ว รอ HR ยืนยัน ${backlog.hr} ชุด)` : ''}`);
   if (ev.hr || ev.ceo || ev.coo || ev.sup || ev.emp) {
     lines.push('', '📝 แบบประเมินทดลองงาน');
     if (ev.hr) lines.push(`• รอ HR ตรวจทานและเซ็น ${ev.hr} คน`);
