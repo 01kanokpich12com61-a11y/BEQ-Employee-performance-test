@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { api } from '@/components/ui';
-import { thDateTime, fmtScore, STATUS_TH } from '@/lib/util';
+import { thDateTime, fmtScore, STATUS_TH, awayText } from '@/lib/util';
 
 const TH = ['ก', 'ข', 'ค', 'ง', 'จ', 'ฉ'];
 
@@ -65,6 +65,11 @@ export default function GradeClient({ a, answers, grader = false, hr = false }) 
         <div className="alert warn">
           <b>{a.graded_by || 'ผู้ตรวจ'}</b> ให้คะแนนแล้ว{a.scored_at ? ` เมื่อ ${thDateTime(a.scored_at)}` : ''} ·{' '}
           {hr ? 'ตรวจทานคะแนนด้านล่าง แล้วกด "ยืนยันคะแนน" หรือ "ส่งกลับให้ผู้ตรวจ" ด้านล่างสุด' : 'ส่งให้ HR ยืนยันแล้ว แก้คะแนนได้จนกว่า HR จะกดยืนยัน'}
+        </div>
+      )}
+      {a.away_count > 0 && (
+        <div className={`alert ${a.away_count >= 3 || Number(a.away_ms) >= 60000 ? 'bad' : 'warn'} small`}>
+          ⚠ ระหว่างทำข้อสอบ ผู้สอบออกจากหน้าข้อสอบ {awayText(a.away_count, a.away_ms)} (สลับไปแอปหรือหน้าอื่น)
         </div>
       )}
       {a.status === 'submitted' && a.key_pending && (

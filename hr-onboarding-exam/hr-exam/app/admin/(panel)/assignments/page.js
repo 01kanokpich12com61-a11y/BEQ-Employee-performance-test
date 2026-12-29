@@ -2,7 +2,7 @@ import { requireFull } from '@/lib/auth';
 import MoreMenu from '@/components/MoreMenu';
 import Link from 'next/link';
 import { q } from '@/lib/db';
-import { thDate, thDateTime, fmtScore, STATUS_TH, examLink, bkkToday } from '@/lib/util';
+import { thDate, thDateTime, fmtScore, STATUS_TH, examLink, bkkToday, awayText } from '@/lib/util';
 import { ActionButton, CopyButton } from '@/components/ui';
 import { stageLabel, stageName, isPeriodic } from '@/lib/stage';
 
@@ -87,6 +87,7 @@ export default async function AssignmentsPage({ searchParams }) {
                     <td data-label="คะแนน" className="nowrap">
                       {a.status === 'graded' ? <>{fmtScore(a.total_score)}/{fmtScore(a.max_score)} <span className={`pill ${a.passed ? 'ok' : 'bad'}`}>{a.passed ? 'ผ่าน' : 'ไม่ผ่าน'}</span></>
                         : a.status === 'submitted' ? <span className="small">ปรนัย {fmtScore(a.mc_score)}/{fmtScore(a.mc_max)}</span> : '-'}
+                      {a.away_count > 0 && <div className="small" style={{ color: 'var(--bad)' }} title="ออกจากหน้าข้อสอบระหว่างทำ">⚠ ออกจากหน้า {awayText(a.away_count, a.away_ms)}</div>}
                     </td>
                     <td className="nowrap">
                       <div className="row" style={{ justifyContent: 'flex-end' }}>

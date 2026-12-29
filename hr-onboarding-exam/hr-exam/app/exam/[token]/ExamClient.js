@@ -54,6 +54,63 @@ export default function ExamClient({ token, info, questions, journey }) {
   const doneCount = useMemo(() => questions.filter(isAnswered).length, [questions, isAnswered]);
   const missing = useMemo(() => questions.map((qq, i) => (isAnswered(qq) ? null : i)).filter((x) => x !== null), [questions, isAnswered]);
 
+  // ---- anti-cheating: leaving the page blurs the exam and is recorded for HR ----
+  const [away, setAway] = useState(false);
+  const awaySince = useRef(0);
+  const beacon = useCallback((data) => {
+    const payload = JSON.stringify({ action: 'away', ...data });
+    try { if (navigator.sendBeacon && navigator.sendBeacon(`/api/exam/${token}`, new Blob([payload], { type: 'application/json' }))) return; } catch {}
+    fetch(`/api/exam/${token}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload, keepalive: true }).catch(() => {});
+  }, [token]);
+  useEffect(() => {
+    if (phase !== 'doing') return;
+    const leave = () => {
+      if (awaySince.current) return;
+      awaySince.current = Date.now(); setAway(true); beacon({ left: 1 });
+    };
+    const back = () => {
+      if (!awaySince.current || document.hidden || !document.hasFocus()) return;
+      const ms = Date.now() - awaySince.current; awaySince.current = 0;
+      if (ms > 300) beacon({ ms });
+    };
+    const onVis = () => (document.hidden ? leave() : back());
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('blur', leave);
+    window.addEventListener('pagehide', leave);
+    window.addEventListener('focus', back);
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('blur', leave);
+      window.removeEventListener('pagehide', leave);
+      window.removeEventListener('focus', back);
+    };
+  }, [phase, beacon]);
+  // no copying, selecting or right-click menus on the questions; answer boxes still work normally
+  useEffect(() => {
+    if (phase !== 'doing') return;
+    const field = (t) => t && t.closest && t.closest('textarea, input, [contenteditable="true"]');
+    const stop = (e) => { if (!field(e.target)) e.preventDefault(); };
+    const keys = (e) => {
+      if ((e.ctrlKey || e.metaKey) && ['c', 'x', 'a', 'p', 's', 'u'].includes(String(e.key).toLowerCase()) && !field(e.target)) e.preventDefault();
+    };
+    ['copy', 'cut', 'contextmenu', 'selectstart', 'dragstart'].forEach((ev) => document.addEventListener(ev, stop));
+    document.addEventListener('keydown', keys);
+    return () => {
+      ['copy', 'cut', 'contextmenu', 'selectstart', 'dragstart'].forEach((ev) => document.removeEventListener(ev, stop));
+      document.removeEventListener('keydown', keys);
+    };
+  }, [phase]);
+  // watermark: name · code · date and time (updated every minute) repeated across the page
+  const [clock, setClock] = useState(() => Date.now());
+  useEffect(() => { if (phase !== 'doing') return; const t = setInterval(() => setClock(Date.now()), 30000); return () => clearInterval(t); }, [phase]);
+  const mark = useMemo(() => {
+    const d = new Date(clock);
+    const when = d.toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit' });
+    const txt = `${info.name.replace(/^\[TEST\]\s*/, '')} · ${info.code || ''} · ${when}`.replace(/[&<>"]/g, '');
+    const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='460' height='230'><text x='230' y='120' text-anchor='middle' transform='rotate(-22 230 115)' font-family='Anuphan, sans-serif' font-size='15' font-weight='600' fill='rgba(16,57,42,0.12)'>${txt}</text></svg>`;
+    return `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}")`;
+  }, [clock, info.name, info.code]);
+
   const deadline = info.timeLimit && startedAt ? new Date(startedAt).getTime() + info.timeLimit * 60000 : null;
   const left = deadline ? Math.max(0, deadline - now) : null;
 
@@ -159,6 +216,7 @@ export default function ExamClient({ token, info, questions, journey }) {
                 <ul className="xi-notes">
                   <li>คำตอบถูกบันทึกในเครื่องตลอด ปิดหน้าแล้วกลับมาทำต่อได้</li>
                   <li>ก่อนส่งจะมีหน้าให้ตรวจทาน ส่งแล้วแก้ไขไม่ได้</li>
+                  <li>ระหว่างทำ อย่าสลับไปแอปหรือหน้าอื่น ข้อสอบจะถูกซ่อน และระบบจะบันทึกให้ HR ทราบ</li>
                   {info.essayCount > 0 && <li>ข้อเลือกตอบรู้ผลทันที ข้อเขียนตอบฝ่าย HR จะตรวจให้</li>}
                 </ul>
                 <div className="xi-cta">
@@ -197,7 +255,18 @@ export default function ExamClient({ token, info, questions, journey }) {
   );
 
   return (
-    <div className="xq">
+    <div className={`xq xq-guard ${away ? 'is-away' : ''}`}>
+      <div className="xq-mark" aria-hidden style={{ backgroundImage: mark }} />
+      {away && (
+        <div className="xq-away" role="dialog" aria-modal="true">
+          <div className="xq-away-box">
+            <div className="xq-away-i" aria-hidden>🔒</div>
+            <b>ข้อสอบถูกซ่อนไว้</b>
+            <p>คุณออกจากหน้าข้อสอบ ระบบบันทึกการออกจากหน้าไว้ให้ HR ทราบ{left !== null ? ' และเวลายังนับต่อ' : ''}</p>
+            <button type="button" className="xbtn primary wide" onClick={() => { setAway(false); if (awaySince.current) { const ms = Date.now() - awaySince.current; awaySince.current = 0; beacon({ ms }); } }}>กลับมาทำข้อสอบต่อ</button>
+          </div>
+        </div>
+      )}
       <header className="xq-top">
         <div className="xq-top-in">
           <button type="button" className="xq-count" onClick={() => setNavOpen(true)} aria-label="ดูทุกข้อ">

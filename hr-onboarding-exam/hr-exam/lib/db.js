@@ -59,7 +59,7 @@ function ensureSchema() {
       const s = sql();
       const v = await s.query("SELECT value FROM settings WHERE key='schema_v'").catch(() => []);
       const ver = Number(v[0]?.value || 0);
-      if (ver >= 23) return;
+      if (ver >= 24) return;
       if (ver < 3) {
         await s.query('CREATE TABLE IF NOT EXISTS holidays (d DATE PRIMARY KEY, name TEXT NOT NULL)');
         await s.query("ALTER TABLE exams ADD COLUMN IF NOT EXISTS count_mode TEXT NOT NULL DEFAULT 'calendar'");
@@ -236,6 +236,12 @@ function ensureSchema() {
         await s.query('ALTER TABLE assignments ADD COLUMN IF NOT EXISTS key_pending BOOLEAN NOT NULL DEFAULT false');
         await s.query('ALTER TABLE assignments ADD COLUMN IF NOT EXISTS essays_ok BOOLEAN NOT NULL DEFAULT false');
         await s.query("INSERT INTO settings(key,value) VALUES('schema_v','23') ON CONFLICT(key) DO UPDATE SET value='23'");
+      }
+      if (ver < 24) {
+        // times the employee left the exam page (switched app/tab) and for how long, shown to HR
+        await s.query('ALTER TABLE assignments ADD COLUMN IF NOT EXISTS away_count INT NOT NULL DEFAULT 0');
+        await s.query('ALTER TABLE assignments ADD COLUMN IF NOT EXISTS away_ms BIGINT NOT NULL DEFAULT 0');
+        await s.query("INSERT INTO settings(key,value) VALUES('schema_v','24') ON CONFLICT(key) DO UPDATE SET value='24'");
       }
     })().catch((e) => { _schema = null; throw e; });
   }

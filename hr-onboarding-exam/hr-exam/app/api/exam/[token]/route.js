@@ -1,6 +1,6 @@
 import { ok, bad, body } from '@/lib/http';
 import { startExam, submitExam } from '@/lib/exam';
-import { one } from '@/lib/db';
+import { one, q } from '@/lib/db';
 import { isEvalStage } from '@/lib/evaluation';
 import { saveEmployeeComment } from '@/lib/evalStore';
 import { startFlow } from '@/lib/evalFlow';
@@ -11,6 +11,14 @@ export async function POST(req, { params }) {
   const b = await body(req);
   if (b.action === 'start') {
     await startExam(token);
+    return ok();
+  }
+  // The employee left the exam page (left:1) or came back after ms milliseconds. Only while the exam is open.
+  if (b.action === 'away') {
+    const left = b.left ? 1 : 0;
+    const ms = Math.max(0, Math.min(Number(b.ms) || 0, 6 * 3600 * 1000));
+    await q(`UPDATE assignments SET away_count = away_count + $2, away_ms = away_ms + $3
+              WHERE token=$1 AND status='in_progress'`, [token, left, Math.round(ms)]);
     return ok();
   }
   if (b.action === 'submit') {

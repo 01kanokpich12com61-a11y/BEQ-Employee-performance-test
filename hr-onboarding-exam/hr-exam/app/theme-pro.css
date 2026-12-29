@@ -941,3 +941,16 @@ html, body { overscroll-behavior-y: none; }
   .side-pulse { display: none !important; }
   .side nav a { height: 34px; }
 }
+
+/* ===== PART 12 · exam guard: no copying, watermark, hidden when away ===== */
+.xq-guard { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.xq-guard textarea, .xq-guard input, .xq-guard [contenteditable="true"] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+.xq-guard img { -webkit-user-drag: none; pointer-events: none; }
+.xq-mark { position: fixed; inset: 0; z-index: 30; pointer-events: none; background-repeat: repeat; background-size: 460px 230px; }
+.xq-guard.is-away .xq-top, .xq-guard.is-away .xq-layout { filter: blur(14px); }
+.xq-away { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 20px; background: rgba(16,57,42,.5); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
+.xq-away-box { width: min(380px, 100%); background: var(--surface, #fffdf8); border-radius: 18px; padding: 26px 22px 20px; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,.25); }
+.xq-away-box b { display: block; font-size: 19px; color: #123f2c; margin: 6px 0 6px; }
+.xq-away-box p { color: #5b6158; font-size: 15px; margin: 0 0 18px; line-height: 1.6; }
+.xq-away-i { font-size: 34px; }
+@media print { .xq-guard { display: none !important; } }

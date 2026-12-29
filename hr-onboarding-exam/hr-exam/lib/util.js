@@ -86,6 +86,16 @@ export function num(v) {
   return Number.isFinite(n) ? n : null;
 }
 
+/** "4 ครั้ง รวม 2 นาที 10 วินาที" — how often and how long an employee left the exam page. */
+export function awayText(count, ms) {
+  const n = Number(count) || 0;
+  if (!n) return '';
+  const s = Math.round((Number(ms) || 0) / 1000);
+  const m = Math.floor(s / 60), r = s % 60;
+  const dur = s < 1 ? 'ไม่ถึง 1 วินาที' : m ? `${m} นาที${r ? ` ${r} วินาที` : ''}` : `${r} วินาที`;
+  return `${n} ครั้ง รวม ${dur}`;
+}
+
 export function fmtScore(v) {
   const n = num(v);
   if (n === null) return '-';
