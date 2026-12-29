@@ -1,7 +1,8 @@
 import { guard } from '@/lib/auth';
 import { cleanIds } from '@/lib/graders';
 import { ok, bad, body } from '@/lib/http';
-import { q } from '@/lib/db';
+import { q, one } from '@/lib/db';
+import { relayoutOpen } from '@/lib/exam';
 
 const int = (v, min, max) => {
   const n = parseInt(v, 10);
@@ -38,15 +39,19 @@ export async function PUT(req, { params }) {
     String(b.format || '').trim().slice(0, 60) || null,
     Math.max(1, Math.min(10000, Number(b.full_score) || 100)),
     !(b.draw_all === false || b.draw_all === 'false'),
+    !(b.shuffle === false || b.shuffle === 'false'),
   ];
+  const before = await one('SELECT shuffle FROM exams WHERE id=$1', [id]);
   if (vals[7] > vals[6]) return bad('กำหนดส่งต้องไม่ก่อนวันที่ส่งแบบทดสอบ (ใส่เท่ากันได้ ถ้าต้องการให้ทำในวันเดียว)');
   if (vals[10] === 'online' && !vals[14] && vals[2] + vals[3] === 0) return bad('ต้องมีจำนวนข้อสอบอย่างน้อย 1 ข้อ');
   await q(
     `UPDATE exams SET title=$2, description=$3, mc_count=$4, essay_count=$5, pass_percent=$6, time_limit_min=$7, send_before_days=$8, due_before_days=$9, count_mode=$10, auto_send=$11,
-       mode=$12, exam_date=COALESCE($13::date, exam_date), format=$14, full_score=$15, draw_all=$16 WHERE id=$1`,
+       mode=$12, exam_date=COALESCE($13::date, exam_date), format=$14, full_score=$15, draw_all=$16, shuffle=$17 WHERE id=$1`,
     [id, ...vals]
   );
-  return ok();
+  // switched to bank order: papers already sent but not submitted get the new order too
+  const relaid = before?.shuffle !== false && vals[15] === false ? await relayoutOpen(Number(id)) : 0;
+  return ok({ relaid });
 }
 
 /** Delete an exam set with its questions. Refused once it has been given to anyone (results are kept). */

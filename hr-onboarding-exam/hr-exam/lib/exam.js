@@ -40,6 +40,11 @@ export async function createAssignment(employeeId, examId, dueDate = null, miles
     if (!used.has(sig)) break;
   }
 
+  // Bank order (shuffle off): questions as numbered in the bank, choices as written — for questions that refer to others.
+  if (exam.shuffle === false) {
+    const layout = bankLayout([...mc, ...es]);
+    return saveAssignment(exam, employeeId, examId, ms, layout, layout.map((l) => l.q).join(','), dueDate);
+  }
   // Multiple-choice first (question order and choice order both shuffled), then essays.
   const layout = [
     ...mc.map((x) => (x.qtype === 'match'
@@ -47,6 +52,34 @@ export async function createAssignment(employeeId, examId, dueDate = null, miles
       : x.qtype === 'mc' ? { q: x.id, p: shuffle((x.choices || []).map((_, i) => i)) } : { q: x.id })),
     ...es.map((x) => ({ q: x.id })),
   ];
+  return saveAssignment(exam, employeeId, examId, ms, layout, sig, dueDate);
+}
+
+/** Questions in bank order (by id), choices unshuffled; matching pairs still shuffle their right side. */
+export function bankLayout(qs) {
+  return [...qs].sort((a, b) => a.id - b.id).map((x) => (x.qtype === 'match'
+    ? { q: x.id, p: shuffle((x.extra?.pairs || []).map((_, i) => i)) }
+    : x.qtype === 'mc' ? { q: x.id, p: (x.choices || []).map((_, i) => i) } : { q: x.id }));
+}
+
+/**
+ * The set was switched to bank order: re-order papers not yet submitted (answers are kept by question,
+ * so an employee part-way through loses nothing).
+ */
+export async function relayoutOpen(examId) {
+  const open = await q("SELECT id, layout FROM assignments WHERE exam_id=$1 AND status IN ('pending','sent','in_progress')", [examId]);
+  if (!open.length) return 0;
+  const ids = [...new Set(open.flatMap((a) => a.layout.map((l) => l.q)))];
+  const qs = Object.fromEntries((await q('SELECT id, qtype, choices, extra FROM questions WHERE id = ANY($1::int[])', [ids])).map((x) => [x.id, x]));
+  for (const a of open) {
+    const old = Object.fromEntries(a.layout.map((l) => [l.q, l]));
+    const lay = bankLayout(a.layout.map((l) => qs[l.q]).filter(Boolean)).map((l) => (qs[l.q].qtype === 'match' ? old[l.q] : l));
+    await q('UPDATE assignments SET layout=$2 WHERE id=$1', [a.id, JSON.stringify(lay)]);
+  }
+  return open.length;
+}
+
+async function saveAssignment(exam, employeeId, examId, ms, layout, sig, dueDate) {
 
   // Deadline = due_before_days working days before the milestone (the day it is sent, by default),
   // so HR can grade and report to management on the milestone day. Never earlier than today.

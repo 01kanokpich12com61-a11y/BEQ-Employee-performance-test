@@ -88,7 +88,7 @@ export default function ExamClient({ exam, dept, questions, holidays = [], roste
       <div className="grid g4" style={{ marginBottom: 16 }}>
         <div className="stat"><div className="n">{isPeriodic(exam.milestone_day) || exam.count_mode !== 'work' ? stageLabel(exam.milestone_day) : `${exam.milestone_day} วันทำงาน`}</div><div className="l">{exam.auto_send === false ? 'HR กดส่งเองจากหน้าพนักงาน ทำให้เสร็จในวันนั้น' : <>ส่งก่อนครบ {exam.send_before_days} {exam.count_mode === 'work' ? 'วันทำงาน' : 'วัน'}{exam.send_before_days === exam.due_before_days ? ' ทำให้เสร็จในวันนั้น' : `, ส่งคำตอบก่อนครบ ${exam.due_before_days} วัน`} และ HR รายงานผู้บริหารวันที่ครบ</>}</div></div>
         {exam.draw_all !== false ? (
-          <div className="stat"><div className="n">{mc + es - pendingN} <span className="muted" style={{ fontSize: 15 }}>ข้อ</span></div><div className="l">ทำทุกข้อ · สลับลำดับให้แต่ละคน<br />ระบบตรวจ {mc - pendingN} · HR ตรวจ {es}{pendingN ? ` · รอเฉลย ${pendingN}` : ''}</div></div>
+          <div className="stat"><div className="n">{mc + es - pendingN} <span className="muted" style={{ fontSize: 15 }}>ข้อ</span></div><div className="l">ทำทุกข้อ · {exam.shuffle === false ? 'เรียงข้อตามคลัง เหมือนกันทุกคน' : 'สลับลำดับให้แต่ละคน'}<br />ระบบตรวจ {mc - pendingN} · HR ตรวจ {es}{pendingN ? ` · รอเฉลย ${pendingN}` : ''}</div></div>
         ) : (
           <div className={`stat ${mc < exam.mc_count || es < exam.essay_count ? 'hl' : ''}`}><div className="n">{mc + es} <span className="muted" style={{ fontSize: 15 }}>/ สุ่ม {exam.mc_count + exam.essay_count}</span></div><div className="l">ในคลัง · สุ่มระบบตรวจ {exam.mc_count} · HR ตรวจ {exam.essay_count} ข้อ</div></div>
         )}
@@ -203,13 +203,20 @@ function SettingsForm({ exam, holidays, onClose, onSaved }) {
         <div className="grid g2">
           <label className="f" style={{ gridColumn: '1 / -1' }}><span>จำนวนข้อที่ให้ทำ</span>
             <select value={f.draw_all === false || f.draw_all === 'false' ? 'false' : 'true'} onChange={(e) => setF({ ...f, draw_all: e.target.value === 'true' })}>
-              <option value="true">ทำทุกข้อในคลัง · สลับลำดับข้อและตัวเลือกให้แต่ละคน</option>
+              <option value="true">ทำทุกข้อในคลัง</option>
               <option value="false">สุ่มมาบางข้อ · กำหนดจำนวนเอง</option>
             </select></label>
           {(f.draw_all === false || f.draw_all === 'false') && <>
             <label className="f"><span>สุ่มข้อที่ระบบตรวจ (ข้อ)</span><input type="number" min="0" value={f.mc_count} onChange={set('mc_count')} /></label>
             <label className="f"><span>สุ่มข้อที่ HR ตรวจ (ข้อ)</span><input type="number" min="0" value={f.essay_count} onChange={set('essay_count')} /></label>
           </>}
+          <label className="f" style={{ gridColumn: '1 / -1' }}><span>ลำดับข้อ</span>
+            <select value={f.shuffle === false || f.shuffle === 'false' ? 'false' : 'true'} onChange={(e) => setF({ ...f, shuffle: e.target.value === 'true' })}>
+              <option value="true">สลับลำดับข้อและตัวเลือกให้แต่ละคน (กันลอกกัน)</option>
+              <option value="false">เรียงตามคลัง ข้อ 1, 2, 3… เหมือนกันทุกคน (ใช้เมื่อมีข้อที่อ้างถึงข้ออื่น เช่น "จากข้อ 12")</option>
+            </select>
+            {(f.shuffle === false || f.shuffle === 'false') && <span className="small muted">เลขข้อที่พนักงานเห็นตรงกับเลข # ในคลังข้อสอบ (แท็บทั้งหมด) ตัวเลือกเรียงตามที่ใส่ไว้ ข้อสอบที่ส่งไปแล้วแต่ยังไม่ส่งคำตอบจะเรียงใหม่ให้ด้วย{(f.draw_all === false || f.draw_all === 'false') ? ' · ถ้าสุ่มมาบางข้อ เลขข้ออาจไม่ตรงกับคลัง' : ''}</span>}
+          </label>
           <label className="f"><span>เกณฑ์ผ่าน (%)</span><input type="number" min="0" max="100" value={f.pass_percent} onChange={set('pass_percent')} /></label>
           <label className="f"><span>วิธีส่ง</span>
             <select value={f.auto_send === false || f.auto_send === 'false' ? 'false' : 'true'} onChange={(e) => setF({ ...f, auto_send: e.target.value === 'true' })}>

@@ -18,7 +18,7 @@ export default async function ExamPage({ params }) {
     `SELECT qq.*, (SELECT count(*)::int FROM answers an WHERE an.question_id=qq.id) answered,
             (SELECT count(*)::int FROM answers an WHERE an.question_id=qq.id AND an.is_correct) correct,
             (SELECT count(*)::int FROM answers an WHERE an.question_id=qq.id AND an.score IS NULL AND an.essay_text IS NULL) waiting
-       FROM questions qq WHERE exam_id=$1 ORDER BY qq.active DESC, qq.qtype, qq.id`,
+       FROM questions qq WHERE exam_id=$1 ORDER BY qq.active DESC, qq.id`,
     [id]
   );
   const hol = await q('SELECT d::text AS d FROM holidays');

@@ -59,7 +59,7 @@ function ensureSchema() {
       const s = sql();
       const v = await s.query("SELECT value FROM settings WHERE key='schema_v'").catch(() => []);
       const ver = Number(v[0]?.value || 0);
-      if (ver >= 25) return;
+      if (ver >= 26) return;
       if (ver < 3) {
         await s.query('CREATE TABLE IF NOT EXISTS holidays (d DATE PRIMARY KEY, name TEXT NOT NULL)');
         await s.query("ALTER TABLE exams ADD COLUMN IF NOT EXISTS count_mode TEXT NOT NULL DEFAULT 'calendar'");
@@ -248,6 +248,11 @@ function ensureSchema() {
         await s.query('ALTER TABLE assignments ADD COLUMN IF NOT EXISTS result_sent_at TIMESTAMPTZ');
         await s.query("UPDATE assignments SET result_sent_at=COALESCE(graded_at, now()) WHERE status='graded' AND result_sent_at IS NULL");
         await s.query("INSERT INTO settings(key,value) VALUES('schema_v','25') ON CONFLICT(key) DO UPDATE SET value='25'");
+      }
+      if (ver < 26) {
+        // false: every employee gets the questions in bank order (1, 2, 3 …) with choices in their original order
+        await s.query('ALTER TABLE exams ADD COLUMN IF NOT EXISTS shuffle BOOLEAN NOT NULL DEFAULT true');
+        await s.query("INSERT INTO settings(key,value) VALUES('schema_v','26') ON CONFLICT(key) DO UPDATE SET value='26'");
       }
     })().catch((e) => { _schema = null; throw e; });
   }
