@@ -46,32 +46,48 @@ async function handle(ev) {
   const msg = BUTTONS.find((b) => norm(b) === norm(raw)) || raw;
   const digits = msg.replace(/[\s-]/g, '');
 
-  // HR registration: "HR 12345678"  ·  Executive registration: "ผู้บริหาร 12345678" or "EXEC 12345678"
-  const regMatch = msg.match(/^(hr|exec|ผู้บริหาร)\s*(\d{8})$/i);
-  if (regMatch) {
-    const role = regMatch[1].toLowerCase() === 'hr' ? 'hr' : 'exec';
-    const code = await getSetting(role === 'hr' ? 'hr_link_code' : 'exec_link_code');
-    if (!code || code !== regMatch[2]) return reply(ev.replyToken, text('รหัสลงทะเบียนไม่ถูกต้อง สอบถามฝ่าย HR'));
-    const prof = await getProfile(userId);
-    await q(
-      `INSERT INTO hr_recipients(line_user_id, display_name, role) VALUES ($1,$2,$3)
-       ON CONFLICT (line_user_id) DO UPDATE SET display_name=EXCLUDED.display_name, role=EXCLUDED.role`,
-      [userId, prof?.displayName || null, role]
-    );
-    return reply(ev.replyToken, text(role === 'hr'
-      ? '✅ ลงทะเบียนผู้ตรวจ (HR) เรียบร้อย จะได้รับแจ้งเตือนเมื่อมีข้อสอบรอตรวจ'
-      : '✅ ลงทะเบียนผู้บริหารเรียบร้อย จะได้รับรายงานผลแบบทดสอบพนักงานในวันที่พนักงานครบแต่ละด่าน'));
-  }
-
-  // A back-office person (head, CEO, COO …) links LINE for their grading summary: "ผู้ตรวจ 12345678".
-  const gm = msg.match(/^ผู้ตรวจ\s*(\d{8})$/);
-  if (gm) {
-    const u = await one('SELECT id, display_name FROM admin_users WHERE line_code=$1 AND active', [gm[1]]);
-    if (!u) return reply(ev.replyToken, text('รหัสไม่ถูกต้อง ดูรหัสได้ที่หลังบ้าน เมนู "บัญชีของฉัน"'));
-    await q('UPDATE admin_users SET line_user_id=NULL WHERE line_user_id=$1 AND id<>$2', [userId, u.id]);
-    await q('UPDATE admin_users SET line_user_id=$2 WHERE id=$1', [u.id, userId]);
-    return reply(ev.replyToken, card({ kicker: 'ผูก LINE ผู้ตรวจเรียบร้อย', title: /^(คุณ|หมอ|นพ|พญ|ดร)/.test(u.display_name) ? u.display_name : `คุณ${u.display_name}`,
-      body: [para('จะได้สรุปข้อเขียนที่รอคุณตรวจ วันละครั้งตอน 17:00 เฉพาะวันที่มีงาน')] }));
+  // ---- 8-digit back-office codes, read forgivingly ----
+  // Accepts "HR 12345678", "hr:1234 5678", Thai digits, invisible characters from copy-paste, or the
+  // 8 digits alone; and a code typed after the wrong word still lands where it belongs:
+  //   HR code (Settings) → HR recipient · executive code (Settings) → executive · ผู้ตรวจ code (บัญชีของฉัน) → that account.
+  const clean = msg.normalize('NFC').replace(/[\u200B-\u200D\u2060\uFEFF]/g, '')
+    .replace(/[๐-๙]/g, (d) => String('๐๑๒๓๔๕๖๗๘๙'.indexOf(d)));
+  const m8 = clean.match(/^\s*(hr|h\.r\.|exec|ผู้บริหาร|ผู้ตรวจ|เอชอาร์)?\s*[:：\-–]?\s*((?:\d[\s\-.]*){8})\s*$/i);
+  const code8 = m8 ? m8[2].replace(/\D/g, '') : null;
+  if (code8 && code8.length === 8) {
+    const word = (m8[1] || '').toLowerCase().replace(/\./g, '');
+    const [hrCode, execCode, acct] = await Promise.all([
+      getSetting('hr_link_code'),
+      getSetting('exec_link_code'),
+      one('SELECT id, display_name FROM admin_users WHERE line_code=$1 AND active', [code8]),
+    ]);
+    const asRecipient = async (role) => {
+      const prof = await getProfile(userId);
+      await q(
+        `INSERT INTO hr_recipients(line_user_id, display_name, role) VALUES ($1,$2,$3)
+         ON CONFLICT (line_user_id) DO UPDATE SET display_name=EXCLUDED.display_name, role=EXCLUDED.role`,
+        [userId, prof?.displayName || null, role]
+      );
+      return reply(ev.replyToken, text(role === 'hr'
+        ? '✅ ลงทะเบียน HR เรียบร้อย\nจะได้รับสรุปงานของ HR ทาง LINE นี้ (ข้อเขียนรอตรวจ คะแนนรอยืนยัน รายงานสำหรับนำเสนอผู้บริหาร)'
+        : '✅ ลงทะเบียนผู้บริหารเรียบร้อย จะได้รับรายงานผลแบบทดสอบพนักงานเมื่อ HR กดส่งให้ผู้บริหาร'));
+    };
+    if (hrCode && code8 === hrCode) return asRecipient('hr');
+    if (execCode && code8 === execCode) return asRecipient('exec');
+    if (acct) {
+      await q('UPDATE admin_users SET line_user_id=NULL WHERE line_user_id=$1 AND id<>$2', [userId, acct.id]);
+      await q('UPDATE admin_users SET line_user_id=$2 WHERE id=$1', [acct.id, userId]);
+      return reply(ev.replyToken, card({ kicker: 'ผูก LINE กับบัญชีหลังบ้านเรียบร้อย', title: /^(คุณ|หมอ|นพ|พญ|ดร)/.test(acct.display_name) ? acct.display_name : `คุณ${acct.display_name}`,
+        body: [para('จะได้สรุปงานที่รอคุณ (ข้อเขียนรอตรวจ · แบบประเมินรอคุณเซ็น) วันละครั้งตอน 17:00 เฉพาะวันที่มีงาน')] }));
+    }
+    if (word || /^\s*\d/.test(clean)) {
+      return reply(ev.replyToken, text(
+        'รหัส 8 หลักนี้ไม่ตรงกับรหัสในระบบ\n\n' +
+        '• HR: ดูรหัสที่หลังบ้าน เมนู "ตั้งค่า / LINE" แล้วพิมพ์ HR ตามด้วยรหัส\n' +
+        '• ผู้ตรวจ / หัวหน้า / CEO / COO: ดูรหัสที่เมนู "บัญชีของฉัน"\n\n' +
+        'ถ้าเพิ่งกด "สร้างรหัสใหม่" รหัสเดิมจะใช้ไม่ได้แล้ว ให้ใช้รหัสล่าสุด'
+      ));
+    }
   }
 
   // Employee link code: 6 digits
