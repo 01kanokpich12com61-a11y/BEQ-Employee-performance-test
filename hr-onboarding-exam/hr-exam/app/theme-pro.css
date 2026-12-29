@@ -897,3 +897,13 @@ a, button, summary, [role=button] { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .navbar-progress::after { animation: none; width: 100%; opacity: .6; } }
 main[aria-busy="true"] { opacity: .72; transition: opacity .2s .15s; }
 html { scrollbar-gutter: stable; }
+
+/* PART 10b — keep the menu bars still on phones (iOS/LINE bounce + toolbar) */
+html, body { overscroll-behavior-y: none; }
+.tabbar, .mtop, .side, .navbar-progress { transform: translateZ(0); -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+.tabbar { contain: layout paint; }
+@media (max-width: 860px) {
+  .mtop { position: sticky !important; top: 0; z-index: 46; contain: layout paint; }
+}
+.side { height: 100vh; height: 100dvh; }
+@media (max-width: 860px) { .side.open { height: 100vh !important; height: 100dvh !important; } }
