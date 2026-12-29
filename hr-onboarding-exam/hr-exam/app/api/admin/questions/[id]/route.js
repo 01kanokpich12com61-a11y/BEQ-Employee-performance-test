@@ -2,12 +2,17 @@ import { guard } from '@/lib/auth';
 import { ok, bad, body } from '@/lib/http';
 import { cleanQuestion } from '@/lib/questions';
 import { q, one } from '@/lib/db';
-import { scoreLateKey, dropLateKey, repinOpen } from '@/lib/exam';
+import { scoreLateKey, dropLateKey, repinOpen, rechoiceOpen } from '@/lib/exam';
 
 export async function PUT(req, { params }) {
   const g = await guard(); if (g) return g;
   const { id } = await params;
   const b = await body(req);
+  if (b.action === 'fixchoices') {
+    const r = await one('UPDATE questions SET fixed_choices = NOT fixed_choices WHERE id=$1 RETURNING fixed_choices', [id]);
+    if (!r) return bad('ไม่พบข้อสอบ');
+    return ok({ fixed_choices: r.fixed_choices, papers: await rechoiceOpen(Number(id)) });
+  }
   if (b.action === 'pin') {
     const r = await one('UPDATE questions SET pin = NOT pin WHERE id=$1 RETURNING pin, exam_id', [id]);
     if (!r) return bad('ไม่พบข้อสอบ');

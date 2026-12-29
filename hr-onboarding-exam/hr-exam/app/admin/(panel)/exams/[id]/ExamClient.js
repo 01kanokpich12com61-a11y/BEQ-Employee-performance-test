@@ -9,6 +9,7 @@ import QuestionForm from './QuestionForm';
 import { Item } from '@/components/QTypes';
 import { parseSelect } from '@/lib/qselect';
 import { QTYPES } from '@/lib/stage';
+import { refersToChoices } from '@/lib/choiceref';
 import { stageName, stageLabel, isPeriodic } from '@/lib/stage';
 import DateInput from '@/components/DateInput';
 
@@ -124,10 +125,14 @@ export default function ExamClient({ exam, dept, questions, holidays = [], roste
               <span className="muted small">#{i + 1}</span>
               <span className={`pill ${QTYPES[x.qtype]?.auto ? 'sent' : 'submitted'}`}>{QTYPES[x.qtype]?.label || x.qtype}</span>
               {isPending(x) && <span className="pill warn">รอเฉลย</span>}
+              {x.qtype === 'mc' && x.active && exam.shuffle !== false && (x.fixed_choices || refersToChoices(x.choices)) && (
+                <span className="pill pending" title={x.fixed_choices ? 'HR ตั้งให้ตัวเลือกข้อนี้เรียงตามที่ใส่ไว้' : 'มีตัวเลือกที่อ้างถึงตัวเลือกอื่น เช่น "ข้อ ก ง ถูก" ระบบจึงไม่สลับตัวเลือกให้เอง'}>
+                  ตัวเลือกไม่สลับ{x.fixed_choices ? '' : ' (อัตโนมัติ)'}</span>)}
               {x.pin && x.active && exam.shuffle !== false && <span className="pill info" title="ทุกคนเห็นข้อนี้เป็นข้อเดียวกันเสมอ ข้ออื่นยังสลับ">📌 ล็อกไว้ที่ข้อ {bankNo[x.id]}</span>}
               <span className="small muted">{x.points} คะแนน</span>
               {x.answered > 0 && <span className="small muted">· ใช้สอบแล้ว {x.answered} ครั้ง{x.qtype === 'mc' && ` · ตอบถูก ${Math.round((x.correct / x.answered) * 100)}%`}</span>}
               <div style={{ flex: 1 }} />
+              {x.qtype === 'mc' && x.active && exam.shuffle !== false && !refersToChoices(x.choices) && <ActionButton url={`/api/admin/questions/${x.id}`} method="PUT" data={{ action: 'fixchoices' }} className="btn ghost sm">{x.fixed_choices ? 'ให้สลับตัวเลือก' : 'ไม่สลับตัวเลือก'}</ActionButton>}
               {x.active && exam.shuffle !== false && <ActionButton url={`/api/admin/questions/${x.id}`} method="PUT" data={{ action: 'pin' }} className="btn ghost sm" title="ใช้กับข้อที่ข้ออื่นอ้างถึง เช่น จากข้อ 12">{x.pin ? 'ปลดล็อกตำแหน่ง' : `📌 ล็อกเป็นข้อ ${bankNo[x.id]}`}</ActionButton>}
               <button className="btn ghost sm" onClick={() => setEdit({ ...x, choices: x.choices || ['', '', '', ''] })}>แก้ไข</button>
               {x.active

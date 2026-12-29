@@ -59,7 +59,7 @@ function ensureSchema() {
       const s = sql();
       const v = await s.query("SELECT value FROM settings WHERE key='schema_v'").catch(() => []);
       const ver = Number(v[0]?.value || 0);
-      if (ver >= 27) return;
+      if (ver >= 28) return;
       if (ver < 3) {
         await s.query('CREATE TABLE IF NOT EXISTS holidays (d DATE PRIMARY KEY, name TEXT NOT NULL)');
         await s.query("ALTER TABLE exams ADD COLUMN IF NOT EXISTS count_mode TEXT NOT NULL DEFAULT 'calendar'");
@@ -258,6 +258,23 @@ function ensureSchema() {
         // a question other questions refer to ("จากข้อ 12"): always shown at its bank number, the rest still shuffle
         await s.query('ALTER TABLE questions ADD COLUMN IF NOT EXISTS pin BOOLEAN NOT NULL DEFAULT false');
         await s.query("INSERT INTO settings(key,value) VALUES('schema_v','27') ON CONFLICT(key) DO UPDATE SET value='27'");
+      }
+      if (ver < 28) {
+        // HR can keep a question's choices in written order; questions whose choices refer to each other are kept too
+        await s.query('ALTER TABLE questions ADD COLUMN IF NOT EXISTS fixed_choices BOOLEAN NOT NULL DEFAULT false');
+        // papers already sent but not opened: put such questions' choices back in written order
+        const { keepChoiceOrder } = await import('./choiceref');
+        const mcs = await s.query("SELECT id, qtype, choices, fixed_choices FROM questions WHERE qtype='mc'");
+        const keep = new Set(mcs.filter(keepChoiceOrder).map((x) => x.id));
+        if (keep.size) {
+          const open = await s.query("SELECT id, layout FROM assignments WHERE status IN ('pending','sent')");
+          for (const a of open) {
+            let changed = false;
+            const lay = a.layout.map((l) => (keep.has(l.q) && Array.isArray(l.p) && l.p.some((v, i) => v !== i) ? ((changed = true), { ...l, p: l.p.map((_, i) => i) }) : l));
+            if (changed) await s.query('UPDATE assignments SET layout=$2 WHERE id=$1', [a.id, JSON.stringify(lay)]);
+          }
+        }
+        await s.query("INSERT INTO settings(key,value) VALUES('schema_v','28') ON CONFLICT(key) DO UPDATE SET value='28'");
       }
     })().catch((e) => { _schema = null; throw e; });
   }

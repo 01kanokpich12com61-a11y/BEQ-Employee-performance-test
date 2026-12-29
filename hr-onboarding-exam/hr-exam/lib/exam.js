@@ -5,6 +5,7 @@ import { push, examCard, text, lineConfigured } from './line';
 import { getCalendar, loadPlans, addDays } from './schedule';
 import { isAutoType, stageName } from './stage';
 import { parseSelect, scoreSelect } from './qselect';
+import { keepChoiceOrder } from './choiceref';
 
 /**
  * Draw a random question set for an employee and create the assignment.
@@ -19,7 +20,7 @@ export async function createAssignment(employeeId, examId, dueDate = null, miles
   const existing = await one('SELECT * FROM assignments WHERE employee_id=$1 AND exam_id=$2 AND milestone_day=$3', [employeeId, examId, ms]);
   if (existing) return { assignment: existing, created: false };
   // Questions still waiting for an answer key are drawn too: those papers are scored once HR sets the key.
-  const all = await q('SELECT id, qtype, choices, extra, pin FROM questions WHERE exam_id=$1 AND active ORDER BY id', [examId]);
+  const all = await q('SELECT id, qtype, choices, extra, pin, fixed_choices FROM questions WHERE exam_id=$1 AND active ORDER BY id', [examId]);
   // locked questions keep their bank number (position) on every paper; only the others are shuffled and drawn
   const pinned = exam.shuffle === false ? [] : all.filter((x) => x.pin);
   const pool = all.filter((x) => !pinned.includes(x));
@@ -53,7 +54,7 @@ export async function createAssignment(employeeId, examId, dueDate = null, miles
   const layout = [
     ...mc.map((x) => (x.qtype === 'match'
       ? { q: x.id, p: shuffle((x.extra?.pairs || []).map((_, i) => i)) }
-      : x.qtype === 'mc' ? { q: x.id, p: shuffle((x.choices || []).map((_, i) => i)) } : { q: x.id })),
+      : x.qtype === 'mc' ? { q: x.id, p: keepChoiceOrder(x) ? x.choices.map((_, i) => i) : shuffle((x.choices || []).map((_, i) => i)) } : { q: x.id })),
     ...es.map((x) => ({ q: x.id })),
   ];
   return saveAssignment(exam, employeeId, examId, ms, placePinned(layout, pinned, all), sig, dueDate);
@@ -76,18 +77,34 @@ export function placePinned(layout, pinned, all) {
   return out;
 }
 
+/** HR switched "keep choice order" on a question: papers sent but not opened follow at once. */
+export async function rechoiceOpen(questionId) {
+  const x = await one('SELECT id, qtype, choices, fixed_choices FROM questions WHERE id=$1', [questionId]);
+  if (!x || x.qtype !== 'mc') return 0;
+  const keep = keepChoiceOrder(x);
+  const open = await q(`SELECT id, layout FROM assignments WHERE status IN ('pending','sent') AND layout @> $1::jsonb`, [JSON.stringify([{ q: x.id }])]);
+  for (const a of open) {
+    const lay = a.layout.map((l) => (l.q === x.id ? { ...l, p: keep ? l.p.map((_, i) => i) : shuffle(l.p.map((_, i) => i)) } : l));
+    await q('UPDATE assignments SET layout=$2 WHERE id=$1', [a.id, JSON.stringify(lay)]);
+  }
+  return open.length;
+}
+
 /** A question was locked or unlocked: move locked questions to their numbers on papers not yet submitted. */
 export async function repinOpen(examId) {
   const ex = await one('SELECT shuffle FROM exams WHERE id=$1', [examId]);
   if (!ex || ex.shuffle === false) return 0;
   const all = await q('SELECT id, qtype, choices, extra, pin FROM questions WHERE exam_id=$1 AND active ORDER BY id', [examId]);
   const pinned = all.filter((x) => x.pin);
-  const open = await q("SELECT id, layout FROM assignments WHERE exam_id=$1 AND status IN ('pending','sent','in_progress')", [examId]);
+  const open = await q("SELECT id, layout, status FROM assignments WHERE exam_id=$1 AND status IN ('pending','sent','in_progress')", [examId]);
   for (const a of open) {
+    const old = Object.fromEntries(a.layout.map((l) => [l.q, l]));
     const has = new Set(a.layout.map((l) => l.q));
     const mine = pinned.filter((x) => has.has(x.id));
     const keep = a.layout.map((l) => (mine.some((x) => x.id === l.q) ? null : l)).filter(Boolean);
-    await q('UPDATE assignments SET layout=$2 WHERE id=$1', [a.id, JSON.stringify(placePinned(keep, mine, all))]);
+    let lay = placePinned(keep, mine, all);
+    if (a.status === 'in_progress') lay = lay.map((l) => old[l.q] || l); // keep choice order for someone part-way through
+    await q('UPDATE assignments SET layout=$2 WHERE id=$1', [a.id, JSON.stringify(lay)]);
   }
   return open.length;
 }
@@ -104,13 +121,14 @@ export function bankLayout(qs) {
  * so an employee part-way through loses nothing).
  */
 export async function relayoutOpen(examId) {
-  const open = await q("SELECT id, layout FROM assignments WHERE exam_id=$1 AND status IN ('pending','sent','in_progress')", [examId]);
+  const open = await q("SELECT id, layout, status FROM assignments WHERE exam_id=$1 AND status IN ('pending','sent','in_progress')", [examId]);
   if (!open.length) return 0;
   const ids = [...new Set(open.flatMap((a) => a.layout.map((l) => l.q)))];
   const qs = Object.fromEntries((await q('SELECT id, qtype, choices, extra FROM questions WHERE id = ANY($1::int[])', [ids])).map((x) => [x.id, x]));
   for (const a of open) {
     const old = Object.fromEntries(a.layout.map((l) => [l.q, l]));
-    const lay = bankLayout(a.layout.map((l) => qs[l.q]).filter(Boolean)).map((l) => (qs[l.q].qtype === 'match' ? old[l.q] : l));
+    // someone part-way through keeps their choice order: their saved answers are positions on screen
+    const lay = bankLayout(a.layout.map((l) => qs[l.q]).filter(Boolean)).map((l) => (qs[l.q].qtype === 'match' || a.status === 'in_progress' ? old[l.q] : l));
     await q('UPDATE assignments SET layout=$2 WHERE id=$1', [a.id, JSON.stringify(lay)]);
   }
   return open.length;
