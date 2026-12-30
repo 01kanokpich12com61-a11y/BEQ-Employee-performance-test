@@ -91,9 +91,9 @@ export default function ExamClient({ exam, dept, questions, holidays = [], roste
       <div className="grid g4" style={{ marginBottom: 16 }}>
         <div className="stat"><div className="n">{isPeriodic(exam.milestone_day) || exam.count_mode !== 'work' ? stageLabel(exam.milestone_day) : `${exam.milestone_day} วันทำงาน`}</div><div className="l">{exam.auto_send === false ? 'HR กดส่งเองจากหน้าพนักงาน ทำให้เสร็จในวันนั้น' : <>ส่งก่อนครบ {exam.send_before_days} {exam.count_mode === 'work' ? 'วันทำงาน' : 'วัน'}{exam.send_before_days === exam.due_before_days ? ' ทำให้เสร็จในวันนั้น' : `, ส่งคำตอบก่อนครบ ${exam.due_before_days} วัน`} และ HR รายงานผู้บริหารวันที่ครบ</>}</div></div>
         {exam.draw_all !== false ? (
-          <div className="stat"><div className="n">{mc + es - pendingN} <span className="muted" style={{ fontSize: 15 }}>ข้อ</span></div><div className="l">ทำทุกข้อ · {exam.shuffle === false ? 'เรียงข้อตามคลัง เหมือนกันทุกคน' : 'สลับลำดับให้แต่ละคน'}<br />ระบบตรวจ {mc - pendingN} · HR ตรวจ {es}{pendingN ? ` · รอเฉลย ${pendingN}` : ''}</div></div>
+          <div className="stat"><div className="n">{mc + es - pendingN} <span className="muted" style={{ fontSize: 15 }}>ข้อ</span></div><div className="l">ทำทุกข้อ · {exam.shuffle === false ? 'เรียงข้อตามคลัง เหมือนกันทุกคน' : 'สลับลำดับให้แต่ละคน'}<br />ระบบตรวจ {mc - pendingN} · {grader === 'ฝ่าย HR' ? 'HR' : grader} ตรวจ {es}{pendingN ? ` · รอเฉลย ${pendingN}` : ''}</div></div>
         ) : (
-          <div className={`stat ${mc < exam.mc_count || es < exam.essay_count ? 'hl' : ''}`}><div className="n">{mc + es} <span className="muted" style={{ fontSize: 15 }}>/ สุ่ม {exam.mc_count + exam.essay_count}</span></div><div className="l">ในคลัง · สุ่มระบบตรวจ {exam.mc_count} · HR ตรวจ {exam.essay_count} ข้อ</div></div>
+          <div className={`stat ${mc < exam.mc_count || es < exam.essay_count ? 'hl' : ''}`}><div className="n">{mc + es} <span className="muted" style={{ fontSize: 15 }}>/ สุ่ม {exam.mc_count + exam.essay_count}</span></div><div className="l">ในคลัง · สุ่มระบบตรวจ {exam.mc_count} · {grader === 'ฝ่าย HR' ? 'HR' : grader} ตรวจ {exam.essay_count} ข้อ</div></div>
         )}
         <div className={`stat ${exam.time_limit_min ? '' : ''}`}><div className="n">{exam.time_limit_min ? <>{exam.time_limit_min} <span className="muted" style={{ fontSize: 15 }}>นาที</span></> : 'ไม่จำกัด'}</div><div className="l">⏱ เวลาทำข้อสอบ · ครบเวลาระบบส่งให้อัตโนมัติ<br /><a href="#" onClick={(e) => { e.preventDefault(); setSettings(true); }}>ตั้งเวลา</a></div></div>
         <div className="stat"><div className="n">{exam.pass_percent}%</div><div className="l">เกณฑ์ผ่าน</div></div>
@@ -178,7 +178,7 @@ export default function ExamClient({ exam, dept, questions, holidays = [], roste
               { 'ประเภท': 'ปรนัย', 'คำถาม': 'หากเกิดเหตุเพลิงไหม้ สิ่งแรกที่ควรทำคืออะไร', 'ตัวเลือกก': 'เก็บของส่วนตัว', 'ตัวเลือกข': 'กดสัญญาณเตือนภัยและแจ้งหัวหน้า', 'ตัวเลือกค': 'ใช้ลิฟต์ลงชั้นล่าง', 'ตัวเลือกง': 'รอคำสั่งอยู่ที่โต๊ะ', 'เฉลย': 'ข', 'คะแนน': 1, 'แนวคำตอบ': '' },
               { 'ประเภท': 'อัตนัย', 'คำถาม': 'อธิบายขั้นตอนการลางานตามระเบียบบริษัท', 'ตัวเลือกก': '', 'ตัวเลือกข': '', 'ตัวเลือกค': '', 'ตัวเลือกง': '', 'เฉลย': '', 'คะแนน': 5, 'แนวคำตอบ': 'แจ้งหัวหน้าล่วงหน้า, ยื่นใบลาในระบบ, แนบใบรับรองแพทย์กรณีลาป่วยเกิน 3 วัน' },
             ]}
-            help={<>คอลัมน์: <b>ประเภท</b> (ปรนัย/อัตนัย), <b>คำถาม</b>, <b>ตัวเลือกก–ตัวเลือกง</b> (สูงสุด ฉ), <b>เฉลย</b> (ก/ข/ค/ง หรือ 1–4), <b>คะแนน</b>, <b>แนวคำตอบ</b> (สำหรับอัตนัย ช่วย HR ตรวจ) · ข้อสอบจะถูกเพิ่มเข้าคลังของชุด {exam.milestone_day} วัน</>}
+            help={<>คอลัมน์: <b>ประเภท</b> (ปรนัย/อัตนัย), <b>คำถาม</b>, <b>ตัวเลือกก–ตัวเลือกง</b> (สูงสุด ฉ), <b>เฉลย</b> (ก/ข/ค/ง หรือ 1–4), <b>คะแนน</b>, <b>แนวคำตอบ</b> (สำหรับอัตนัย ช่วยผู้ตรวจให้คะแนน) · ข้อสอบจะถูกเพิ่มเข้าคลังของชุด {exam.milestone_day} วัน</>}
           />
           <div className="actions"><button className="btn ghost" onClick={() => setImporting(false)}>ปิด</button></div>
         </Modal>
@@ -276,7 +276,7 @@ function Timeline({ milestone, examOn, mode, send, due, holidays }) {
   const f = (iso) => { const d = new Date(iso + 'T00:00:00Z'); return `${TH_D[d.getUTCDay()]} ${d.getUTCDate()} ${TH_M[d.getUTCMonth()]}`; };
   if (Number(milestone) >= 100000) return (
     <div className="alert info small">
-      วันสอบ <b>{f(p.send)}</b>: ระบบส่งแบบทดสอบให้พนักงานแผนกนี้ที่ผ่านทดลองงานแล้วทุกคนตอนเช้า → ทำให้เสร็จในวันนั้น → HR ตรวจ → รายงานผู้บริหาร <b>{f(p.report)}</b>
+      วันสอบ <b>{f(p.send)}</b>: ระบบส่งแบบทดสอบให้พนักงานแผนกนี้ที่ผ่านทดลองงานแล้วทุกคนตอนเช้า → ทำให้เสร็จในวันนั้น → ตรวจข้อเขียนและ HR ยืนยัน → รายงานผู้บริหาร <b>{f(p.report)}</b>
     </div>
   );
   if (mode === 'month') return (
@@ -286,7 +286,7 @@ function Timeline({ milestone, examOn, mode, send, due, holidays }) {
   );
   return (
     <div className="alert info small">
-      ตัวอย่าง: เริ่มงานจันทร์ 26 ต.ค. (วันที่ 1) → ส่งแบบทดสอบเช้า <b>{f(p.send)}</b> → {p.send === p.due ? <>ต้องทำให้เสร็จ<b>ในวันเดียวกัน</b></> : <>ต้องส่งคำตอบภายใน <b>{f(p.due)}</b></>} → HR ตรวจ → รายงานผู้บริหาร <b>{f(p.report)}</b> (ครบ {isPeriodic(milestone) || mode !== 'work' ? stageLabel(milestone) : `${milestone} วันทำงาน`}){isPeriodic(milestone) && p.report.slice(0, 4) !== '2026' && <> ปี {Number(p.report.slice(0, 4)) + 543}</>}
+      ตัวอย่าง: เริ่มงานจันทร์ 26 ต.ค. (วันที่ 1) → ส่งแบบทดสอบเช้า <b>{f(p.send)}</b> → {p.send === p.due ? <>ต้องทำให้เสร็จ<b>ในวันเดียวกัน</b></> : <>ต้องส่งคำตอบภายใน <b>{f(p.due)}</b></>} → ตรวจข้อเขียนและ HR ยืนยัน → รายงานผู้บริหาร <b>{f(p.report)}</b> (ครบ {isPeriodic(milestone) || mode !== 'work' ? stageLabel(milestone) : `${milestone} วันทำงาน`}){isPeriodic(milestone) && p.report.slice(0, 4) !== '2026' && <> ปี {Number(p.report.slice(0, 4)) + 543}</>}
     </div>
   );
 }

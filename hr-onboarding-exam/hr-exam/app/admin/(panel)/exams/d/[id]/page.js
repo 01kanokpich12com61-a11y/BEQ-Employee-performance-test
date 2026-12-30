@@ -4,7 +4,7 @@ import { q, one } from '@/lib/db';
 import { deptKey } from '@/lib/schedule';
 import DeptClient from './DeptClient';
 import GraderPicker from '@/components/GraderPicker';
-import { graderChoices } from '@/lib/graders';
+import { graderChoices, GRADERS_OF_X } from '@/lib/graders';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,7 +19,8 @@ export default async function DeptPage({ params }) {
               count(qq.*) FILTER (WHERE qq.qtype IN ('mc','match','select') AND qq.active AND NOT (qq.qtype='mc' AND qq.correct_index IS NULL))::int mc,
               count(qq.*) FILTER (WHERE qq.qtype IN ('essay','draw') AND qq.active)::int es,
               count(qq.*) FILTER (WHERE qq.active AND qq.qtype='mc' AND qq.correct_index IS NULL)::int pending,
-              (SELECT count(*)::int FROM assignments a WHERE a.exam_id=x.id) given
+              (SELECT count(*)::int FROM assignments a WHERE a.exam_id=x.id) given,
+              (SELECT string_agg(u.display_name, ', ' ORDER BY u.display_name) FROM admin_users u WHERE u.active AND u.id = ANY(${GRADERS_OF_X})) grader_names
          FROM exams x LEFT JOIN questions qq ON qq.exam_id=x.id
         WHERE x.department=$1 GROUP BY x.id ORDER BY x.milestone_day`, [d.name]),
     q('SELECT department FROM employees WHERE active'),

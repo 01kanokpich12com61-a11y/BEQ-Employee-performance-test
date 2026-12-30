@@ -305,7 +305,7 @@ export default function PdfImport({ exam, exams, onClose }) {
                       <div className="small muted">คำในวงเล็บ [ ] คือคำให้เลือก · คำที่ถูกเขียนเป็น [*คำ*] (แสดงเป็นสีเขียวขีดเส้นใต้)</div>
                     </div>
                   ) : x.qtype === 'draw' ? (
-                    <div className="small muted">{x.media ? 'พนักงานวาด / วงทับบนรูปด้านบน · HR ตรวจ' : 'ไม่มีรูป: พนักงานจะวาดบนกระดาษเปล่า (ใส่รูปด้านบนได้)'}</div>
+                    <div className="small muted">{x.media ? 'พนักงานวาด / วงทับบนรูปด้านบน · ผู้ตรวจให้คะแนน' : 'ไม่มีรูป: พนักงานจะวาดบนกระดาษเปล่า (ใส่รูปด้านบนได้)'}</div>
                   ) : (
                     <input className="pi-guide" placeholder="แนวคำตอบ (ไม่บังคับ) ช่วย HR ตอนตรวจ" value={x.guideline || ''} onChange={(e) => upd(x.key, { guideline: e.target.value })} disabled={!x.keep} />
                   )}
