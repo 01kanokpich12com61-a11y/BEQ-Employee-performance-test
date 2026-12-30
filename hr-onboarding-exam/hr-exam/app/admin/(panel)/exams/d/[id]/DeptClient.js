@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api, Modal } from '@/components/ui';
@@ -42,6 +42,13 @@ export default function DeptClient({ dept, exams, staff, heads = 0 }) {
   const hQuarters = exams.filter((x) => isQuarter(x.milestone_day) && who(x) === 'head');
   const [addQ, setAddQ] = useState(null); // 'staff' | 'head'
   const [addS, setAddS] = useState(false);
+  // one group at a time; the choice is kept in the address (#probation / #staff / #head) so refresh and back keep it
+  const [tab, setTab] = useState('probation');
+  useEffect(() => {
+    const h = window.location.hash.replace('#', '');
+    if (['probation', 'staff', 'head'].includes(h)) setTab(h);
+  }, []);
+  const pick = (t) => { setTab(t); try { history.replaceState(null, '', `#${t}`); } catch {} };
   const setCycle = async (cycle, audience) => {
     const cur = audience === 'head' ? (dept.head_cycle || 'half') : dept.cycle;
     if (cycle === cur) return;
@@ -108,13 +115,15 @@ export default function DeptClient({ dept, exams, staff, heads = 0 }) {
         <button type="button" className="btn" onClick={() => setImporting(true)}>นำเข้าข้อสอบ (หลายไฟล์ได้)</button>
       </div>
 
-      <nav className="dept-tabs" aria-label="กลุ่มข้อสอบ">
-        <a href="#g-probation"><b>1</b> พนักงานทดลองงาน</a>
-        <a href="#g-staff"><b>2</b> พนักงานประจำ</a>
-        <a href="#g-head"><b>3</b> หัวหน้าชั้นต้น</a>
-      </nav>
+      <div className="dept-tabs" role="tablist" aria-label="กลุ่มข้อสอบ">
+        {[['probation', 1, 'พนักงานทดลองงาน', probation.length], ['staff', 2, 'พนักงานประจำ', (dept.cycle === 'quarter' ? quarters : rounds).length], ['head', 3, 'หัวหน้าชั้นต้น', ((dept.head_cycle || 'half') === 'quarter' ? hQuarters : hRounds).length]].map(([k, n, label, count]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} className={`dt-${k} ${tab === k ? 'on' : ''}`} onClick={() => pick(k)}>
+            <b>{n}</b> {label} <span className="dt-count">{count}</span>
+          </button>
+        ))}
+      </div>
 
-      <section className="exam-group eg-probation" id="g-probation">
+      {tab === 'probation' && <section className="exam-group eg-probation" role="tabpanel">
         <h2 className="exam-group-h"><span className="eg-no">1</span> พนักงานทดลองงาน <span className="muted small">วันแรก – 119 วัน</span>
           <span className="pill ok">มีแบบประเมิน</span>
           <span className="spacer" />
@@ -122,23 +131,23 @@ export default function DeptClient({ dept, exams, staff, heads = 0 }) {
         </h2>
         <p className="small muted" style={{ marginTop: -4 }}>ทุกคนที่เริ่มงานใหม่ · ด่าน 7, 30, 60, 90, 119 วัน มีแบบประเมินให้หัวหน้า HR CEO และ COO เซ็นต่อจากข้อสอบ</p>
         <div className="stage-grid">{probation.map((x) => <StageCard key={x.id} x={x} />)}</div>
-      </section>
+      </section>}
 
-      <section className="exam-group eg-staff" id="g-staff">
+      {tab === 'staff' && <section className="exam-group eg-staff" role="tabpanel">
         <h2 className="exam-group-h"><span className="eg-no">2</span> พนักงานประจำ <span className="muted small">ผ่านทดลองงานแล้ว</span>
           <span className="pill pending">ไม่มีแบบประเมิน</span>
         </h2>
         <p className="small muted" style={{ marginTop: -4 }}>พนักงานที่ผ่านทดลองงานแล้ว ยกเว้นคนที่ติ๊ก "หัวหน้าชั้นต้น" (สอบชุดของหัวหน้าแทน)</p>
         <Rounds audience="staff" cycle={dept.cycle} rs={rounds} qs={quarters} />
-      </section>
+      </section>}
 
-      <section className="exam-group eg-head" id="g-head">
+      {tab === 'head' && <section className="exam-group eg-head" role="tabpanel">
         <h2 className="exam-group-h"><span className="eg-no">3</span> หัวหน้าชั้นต้น <span className="muted small">{heads ? `${heads} คน` : 'ยังไม่มีคนที่ติ๊กเป็นหัวหน้า'}</span>
           <span className="pill pending">ไม่มีแบบประเมิน</span>
         </h2>
         <p className="small muted" style={{ marginTop: -4 }}>เฉพาะพนักงานแผนกนี้ที่ติ๊ก "หัวหน้าชั้นต้น" ในหน้าพนักงาน · หลังผ่านทดลองงานสอบชุดนี้แทนชุดพนักงานประจำ</p>
         <Rounds audience="head" cycle={dept.head_cycle || 'half'} rs={hRounds} qs={hQuarters} />
-      </section>
+      </section>}
 
       {importing && <PdfImport exams={exams.filter((x) => x.active)} onClose={() => setImporting(false)} />}
       {addS && <StageForm dept={dept} have={probation.map((x) => x.milestone_day)} onClose={() => setAddS(false)} onSaved={() => { setAddS(false); router.refresh(); }} />}

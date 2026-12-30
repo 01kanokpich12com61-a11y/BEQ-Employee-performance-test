@@ -973,9 +973,14 @@ html, body { overscroll-behavior-y: none; }
 .xq-guard.zooming .xq-mark { filter: invert(1); opacity: .9; z-index: 55; }
 
 /* ===== PART 14 · department page: three exam groups ===== */
-.dept-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 18px; }
-.dept-tabs a { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: #fffdf8; border: 1px solid #e7dfcc; color: #123f2c; font-weight: 600; font-size: 14px; text-decoration: none; }
-.dept-tabs a b { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: #164a33; color: #fff; font-size: 12px; }
+.dept-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 16px; }
+.dept-tabs button { display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: 999px; background: #fffdf8; border: 1px solid #e7dfcc; color: #5b6158; font: inherit; font-weight: 600; font-size: 14px; cursor: pointer; }
+.dept-tabs button b { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: #d6cbb1; color: #fff; font-size: 12px; }
+.dept-tabs button:hover { border-color: #d6cbb1; color: #123f2c; }
+.dept-tabs button.on { background: #ecd9a8; border-color: #c9a85a; color: #123f2c; box-shadow: 0 2px 8px rgba(120,90,20,.15); }
+.dept-tabs button.on b { background: #164a33; }
+.dept-tabs .dt-count { font-size: 12px; font-weight: 600; color: inherit; opacity: .7; background: rgba(255,255,255,.6); border-radius: 999px; padding: 1px 8px; }
+@media (max-width: 640px) { .dept-tabs { flex-wrap: nowrap; overflow-x: auto; } .dept-tabs button { flex: none; } }
 .exam-group { border: 1px solid #e7dfcc; border-radius: 16px; padding: 16px 18px 18px; background: #fffdf8; margin-bottom: 18px; scroll-margin-top: 80px; }
 .exam-group.eg-probation { border-left: 5px solid #164a33; }
 .exam-group.eg-staff { border-left: 5px solid #2f6fd1; }
