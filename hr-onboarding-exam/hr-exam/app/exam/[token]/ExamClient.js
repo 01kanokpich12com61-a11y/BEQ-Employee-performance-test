@@ -183,7 +183,7 @@ export default function ExamClient({ token, info, questions, journey }) {
               <>
                 <p className="hp-eyebrow">ส่งคำตอบเรียบร้อย</p>
                 <h1 className="hp-h1">ส่งแบบทดสอบ<br />{info.milestone === 1 ? 'วันแรก' : stageName(info.milestone)}แล้ว</h1>
-                <p className="hp-lead">ขอบคุณคุณ{firstName} ฝ่าย HR จะตรวจและแจ้งผล ด่านต่อไประบบจะส่งให้ทาง LINE</p>
+                <p className="hp-lead">ขอบคุณคุณ{firstName} {info.grader || 'ฝ่าย HR'} จะตรวจและแจ้งผล ด่านต่อไประบบจะส่งให้ทาง LINE</p>
               </>
             ) : (
               <>
@@ -206,7 +206,7 @@ export default function ExamClient({ token, info, questions, journey }) {
                   <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
                 </div>
                 <p className="hp-h2" style={{ margin: '14px 0 6px' }}>ได้รับคำตอบแล้ว</p>
-                <p className="hp-muted">ฝ่าย HR จะตรวจและแจ้งผลให้ทราบภายหลัง</p>
+                <p className="hp-muted">{info.grader || 'ฝ่าย HR'} จะตรวจและแจ้งผลให้ทราบภายหลัง</p>
                 {info.evalStage && <EvalFlowBox token={token} />}
                 <a className="xbtn ghost wide" href="/" style={{ marginTop: 18 }}>กลับหน้าแรก</a>
               </div>
@@ -216,7 +216,7 @@ export default function ExamClient({ token, info, questions, journey }) {
                 <h2 className="hp-h2">{subject}</h2>
                 {info.description && <p className="hp-muted">{info.description}</p>}
                 <dl className="xi-facts">
-                  <div><dt>จำนวนข้อ</dt><dd>{total} ข้อ<small>ระบบตรวจ {info.mcCount}{info.essayCount > 0 && `, HR ตรวจ ${info.essayCount}`}</small></dd></div>
+                  <div><dt>จำนวนข้อ</dt><dd>{total} ข้อ<small>ระบบตรวจ {info.mcCount}{info.essayCount > 0 && `, ${info.grader || 'HR'} ตรวจ ${info.essayCount}`}</small></dd></div>
                   <div><dt>เวลา</dt><dd>{info.timeLimit ? `${info.timeLimit} นาที` : 'ไม่จำกัด'}<small>{info.timeLimit ? 'เริ่มนับเมื่อกดเริ่ม' : 'ทำได้ตามสะดวก'}</small></dd></div>
                   <div><dt>ส่งภายใน</dt><dd className={info.overdue ? 'late' : ''}>{info.dueToday ? `วันนี้ ${info.due}` : info.due}{info.overdue && <small>เลยกำหนดแล้ว ยังส่งได้แต่จะบันทึกว่าส่งช้า</small>}</dd></div>
                 </dl>
@@ -224,7 +224,7 @@ export default function ExamClient({ token, info, questions, journey }) {
                   <li>คำตอบถูกบันทึกในเครื่องตลอด ปิดหน้าแล้วกลับมาทำต่อได้</li>
                   <li>ก่อนส่งจะมีหน้าให้ตรวจทาน ส่งแล้วแก้ไขไม่ได้</li>
                   <li>ระหว่างทำ อย่าสลับไปแอปหรือหน้าอื่น ข้อสอบจะถูกซ่อน และระบบจะบันทึกให้ HR ทราบ</li>
-                  {info.essayCount > 0 && <li>ข้อเลือกตอบรู้ผลทันที ข้อเขียนตอบฝ่าย HR จะตรวจให้</li>}
+                  {info.essayCount > 0 && <li>ระบบตรวจข้อเลือกตอบให้อัตโนมัติ ส่วนข้อเขียน {info.grader || 'ฝ่าย HR'} จะตรวจให้</li>}
                 </ul>
                 <div className="xi-cta">
                   <button className="xbtn primary wide" onClick={start} disabled={busy}>{busy ? 'กำลังเปิดแบบทดสอบ…' : 'เริ่มทำแบบทดสอบ'}</button>

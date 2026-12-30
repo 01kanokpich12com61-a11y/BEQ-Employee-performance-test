@@ -1,3 +1,4 @@
+import { GRADERS_OF_X } from '@/lib/graders';
 import { requireFull } from '@/lib/auth';
 import MoreMenu from '@/components/MoreMenu';
 import Link from 'next/link';
@@ -30,7 +31,8 @@ export default async function AssignmentsPage({ searchParams }) {
   if (m) { params.push(m); where.push(`a.milestone_day=$${params.length}`); }
   if (s) { params.push(`%${s}%`); where.push(`(e.full_name ILIKE $${params.length} OR e.emp_code ILIKE $${params.length} OR e.department ILIKE $${params.length})`); }
   const rows = await q(
-    `SELECT a.*, a.due_date::text due, (a.set_signature <> 'hr' AND (a.submitted_at AT TIME ZONE 'Asia/Bangkok')::date > a.due_date) AS late, e.full_name, e.emp_code, e.department, e.line_user_id IS NOT NULL linked, x.title
+    `SELECT a.*, a.due_date::text due, (a.set_signature <> 'hr' AND (a.submitted_at AT TIME ZONE 'Asia/Bangkok')::date > a.due_date) AS late, e.full_name, e.emp_code, e.department, e.line_user_id IS NOT NULL linked, x.title,
+            (SELECT string_agg(u.display_name, ', ' ORDER BY u.display_name) FROM admin_users u WHERE u.active AND u.id = ANY(${GRADERS_OF_X})) grader_names
        FROM assignments a JOIN employees e ON e.id=a.employee_id JOIN exams x ON x.id=a.exam_id
       ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
       ORDER BY a.created_at DESC LIMIT 300`,
@@ -74,7 +76,7 @@ export default async function AssignmentsPage({ searchParams }) {
                     <td className="cell-main">{a.full_name}<div className="muted small" style={{ fontWeight: 400 }}>{a.emp_code} · {a.department || '-'}</div></td>
                     <td data-label="ชุด" className="nowrap">{stageLabel(a.milestone_day)}</td>
                     <td data-label="สถานะ">
-                      <span className={`pill ${a.status}`}>{STATUS_TH[a.status]}</span>
+                      <span className={`pill ${a.status}`}>{a.status === 'submitted' ? (a.hr_pending ? 'รอ HR ยืนยันคะแนน' : a.essays_ok && a.key_pending ? 'รอเฉลย' : `รอ ${a.grader_names || 'HR'} ตรวจ`) : STATUS_TH[a.status]}</span>
                       {overdue && <> <span className="pill bad">เลยกำหนด</span></>}
                       {a.late && <> <span className="pill warn">ส่งช้า</span></>}
                       {a.notify_error && a.status === 'pending' && <div className="small" style={{ color: 'var(--bad)', maxWidth: 220 }}>{a.notify_error}</div>}

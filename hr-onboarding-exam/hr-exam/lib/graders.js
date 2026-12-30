@@ -14,6 +14,13 @@ export async function canGrade(me, assignmentId) {
   return !!r?.ok;
 }
 
+/** Names of whoever grades this exam set's written answers ("ฝ่าย HR" when nobody was chosen). */
+export async function graderLabel(examId) {
+  const r = await one(`SELECT (SELECT string_agg(u.display_name, ', ' ORDER BY u.display_name) FROM admin_users u
+                         WHERE u.active AND u.id = ANY(${GRADERS_OF_X})) n FROM exams x WHERE x.id=$1`, [examId]);
+  return r?.n || 'ฝ่าย HR';
+}
+
 /** Back-office people who can be chosen as graders. */
 export async function graderChoices() {
   return q("SELECT id, display_name, role FROM admin_users WHERE active ORDER BY CASE role WHEN 'grader' THEN 0 WHEN 'ceo' THEN 1 WHEN 'coo' THEN 2 ELSE 3 END, display_name");

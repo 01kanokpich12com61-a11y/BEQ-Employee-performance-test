@@ -15,7 +15,7 @@ import DateInput from '@/components/DateInput';
 
 const TH = ['ก', 'ข', 'ค', 'ง', 'จ', 'ฉ'];
 
-export default function ExamClient({ exam, dept, questions, holidays = [], roster = null }) {
+export default function ExamClient({ exam, dept, questions, holidays = [], roster = null, grader = 'ฝ่าย HR' }) {
   const router = useRouter();
   const [tab, setTab] = useState('all');
   const [edit, setEdit] = useState(null);
@@ -105,7 +105,7 @@ export default function ExamClient({ exam, dept, questions, holidays = [], roste
 
       <div className="card">
         <div className="tabs">
-          {[['all', `ทั้งหมด (${active.length})`], ['mc', `ระบบตรวจ (${mc})`], ['essay', `HR ตรวจ (${es})`], ...(pendingN || tab === 'pending' ? [['pending', `รอเฉลย (${pendingN})`]] : []), ['off', `ปิดใช้งาน (${questions.length - active.length})`]].map(([k, l]) => (
+          {[['all', `ทั้งหมด (${active.length})`], ['mc', `ระบบตรวจ (${mc})`], ['essay', `${grader === 'ฝ่าย HR' ? 'HR' : grader} ตรวจ (${es})`], ...(pendingN || tab === 'pending' ? [['pending', `รอเฉลย (${pendingN})`]] : []), ['off', `ปิดใช้งาน (${questions.length - active.length})`]].map(([k, l]) => (
             <a key={k} href="#" className={tab === k ? 'on' : ''} onClick={(e) => { e.preventDefault(); setTab(k); }}>{l}</a>
           ))}
           <div style={{ flex: 1 }} />
@@ -217,7 +217,7 @@ function SettingsForm({ exam, holidays, onClose, onSaved }) {
             </select></label>
           {(f.draw_all === false || f.draw_all === 'false') && <>
             <label className="f"><span>สุ่มข้อที่ระบบตรวจ (ข้อ)</span><input type="number" min="0" value={f.mc_count} onChange={set('mc_count')} /></label>
-            <label className="f"><span>สุ่มข้อที่ HR ตรวจ (ข้อ)</span><input type="number" min="0" value={f.essay_count} onChange={set('essay_count')} /></label>
+            <label className="f"><span>สุ่มข้อเขียน ({grader === 'ฝ่าย HR' ? 'HR' : grader} ตรวจ) (ข้อ)</span><input type="number" min="0" value={f.essay_count} onChange={set('essay_count')} /></label>
           </>}
           <label className="f" style={{ gridColumn: '1 / -1' }}><span>ลำดับข้อ</span>
             <select value={f.shuffle === false || f.shuffle === 'false' ? 'false' : 'true'} onChange={(e) => setF({ ...f, shuffle: e.target.value === 'true' })}>

@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { q, one } from '@/lib/db';
 import ExamClient from './ExamClient';
 import GraderPicker from '@/components/GraderPicker';
-import { graderChoices, namesOf } from '@/lib/graders';
+import { graderChoices, namesOf, graderLabel } from '@/lib/graders';
 import { loadPlans } from '@/lib/schedule';
 
 export const dynamic = 'force-dynamic';
@@ -38,7 +38,7 @@ export default async function ExamPage({ params }) {
   }
   return (
     <>
-      <ExamClient exam={{ ...exam, exam_date: exam.exam_on || null, full_score: Number(exam.full_score) }} roster={roster} dept={dept ? { id: dept.id, name: dept.name } : null} holidays={hol.map((h) => h.d)} questions={questions.map((x) => ({ ...x, points: Number(x.points) }))} />
+      <ExamClient grader={await graderLabel(exam.id)} exam={{ ...exam, exam_date: exam.exam_on || null, full_score: Number(exam.full_score) }} roster={roster} dept={dept ? { id: dept.id, name: dept.name } : null} holidays={hol.map((h) => h.d)} questions={questions.map((x) => ({ ...x, points: Number(x.points) }))} />
       {exam.mode !== 'hr' && (
         <GraderPicker url={`/api/admin/exams/${exam.id}`} value={exam.graders || []} choices={choices} inherit={deptGraders}
           title="ผู้ตรวจข้อเขียนชุดนี้"

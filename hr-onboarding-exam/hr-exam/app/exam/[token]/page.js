@@ -1,4 +1,5 @@
 import { loadByToken } from '@/lib/exam';
+import { graderLabel } from '@/lib/graders';
 import { getSetting, q } from '@/lib/db';
 import { thDate, thDateTime, bkkToday } from '@/lib/util';
 import { getCalendar, stopStateByDate, daysBetween, examsForEmployee, ACTIVE_EXAMS_SQL, forEmployee } from '@/lib/schedule';
@@ -35,13 +36,14 @@ export default async function ExamPage({ params }) {
   const data = /^[A-Za-z0-9_-]{16,40}$/.test(token) ? await loadByToken(token) : null;
   if (!data) return <Card icon="search" title="ไม่พบแบบทดสอบนี้">ลิงก์อาจพิมพ์ไม่ครบหรือถูกยกเลิกไปแล้ว ขอลิงก์ใหม่ได้ที่ฝ่าย HR</Card>;
   const { a, questions } = data;
+  const who = await graderLabel(a.exam_id);
   if (a.status === 'expired') return <Card icon="stop" title="แบบทดสอบนี้ถูกยกเลิกแล้ว">ถ้ายังต้องทำแบบทดสอบชุดนี้ ติดต่อฝ่าย HR เพื่อขอลิงก์ใหม่</Card>;
   if (a.status === 'submitted' || a.status === 'graded') {
     return (
       <Card icon="check" title="ส่งคำตอบแล้ว">
         <p>{a.title}</p>
         <p>ส่งเมื่อ {thDateTime(a.submitted_at)}</p>
-        <p>ฝ่าย HR จะตรวจและแจ้งผลให้ทราบภายหลัง</p>
+        <p>{who} จะตรวจและแจ้งผลให้ทราบภายหลัง</p>
         {isEvalStage(a.milestone_day) && <EvalFlowBox token={token} />}
       </Card>
     );
@@ -75,6 +77,7 @@ export default async function ExamPage({ params }) {
         evalStage: isEvalStage(a.milestone_day),
         company, title: a.title, unit: mine1?.count_mode === 'work' ? 'วันทำงาน' : 'วัน', label: mine1 ? unitLabel(mine1) : '', reportOn: report ? thDate(report) : null, reportTomorrow: report ? daysBetween(todayIso, report) === 1 : false, description: a.description, name: a.full_name, code: a.emp_code, milestone: a.milestone_day,
         due: thDate(a.due), dueToday: a.due === bkkToday(), overdue: a.due < bkkToday(), timeLimit: a.time_limit_min, startedAt: a.started_at ? new Date(a.started_at).toISOString() : null,
+        grader: who,
         mcCount: questions.filter((x) => ['mc', 'match', 'select'].includes(x.type)).length, essayCount: questions.filter((x) => ['essay', 'draw'].includes(x.type)).length,
       }}
       questions={questions}

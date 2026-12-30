@@ -88,7 +88,7 @@ export default function QuestionForm({ q, examId, onClose, onSaved }) {
           {Object.entries(QTYPES).map(([k, t]) => (
             <button key={k} type="button" className={`qtype ${f.qtype === k ? 'on' : ''}`}
               onClick={() => set({ qtype: k, points: t.auto ? (f.qtype && QTYPES[f.qtype]?.auto ? f.points : 1) : (QTYPES[f.qtype]?.auto ? 5 : f.points) })}>
-              {t.label}<small>{t.auto ? 'ระบบตรวจ' : 'HR ตรวจ'}</small>
+              {t.label}<small>{t.auto ? 'ระบบตรวจ' : 'ผู้ตรวจให้คะแนน'}</small>
             </button>
           ))}
         </div>
