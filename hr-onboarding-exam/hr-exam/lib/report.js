@@ -57,7 +57,7 @@ export async function buildReport(date, milestone, plans = null) {
   };
 }
 
-const STATE_TH = { passed: 'ผ่าน', failed: 'ไม่ผ่าน', grading: 'รอ HR ตรวจ', not_submitted: 'ไม่ได้ส่ง', missing: 'ไม่ได้รับแบบทดสอบ' };
+const STATE_TH = { passed: 'ผ่าน', failed: 'ไม่ผ่าน', grading: 'รอดำเนินการตรวจสอบ', not_submitted: 'ไม่ได้ส่ง', missing: 'ไม่ได้รับแบบทดสอบ' };
 
 export function reportText(rep) {
   const t = rep.totals;

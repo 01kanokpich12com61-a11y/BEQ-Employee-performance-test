@@ -8,7 +8,7 @@ import { stageLabel, stageName, isPeriodic } from '@/lib/stage';
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'รายงานแบบทดสอบพนักงาน', robots: { index: false, follow: false } };
 
-const STATE = { passed: ['ผ่าน', 'ok'], failed: ['ไม่ผ่าน', 'no'], grading: ['รอ HR ตรวจ', 'wait'], not_submitted: ['ไม่ได้ส่ง', 'miss'], missing: ['ไม่ได้รับแบบทดสอบ', 'miss'] };
+const STATE = { passed: ['ผ่าน', 'ok'], failed: ['ไม่ผ่าน', 'no'], grading: ['รอดำเนินการตรวจสอบ', 'wait'], not_submitted: ['ไม่ได้ส่ง', 'miss'], missing: ['ไม่ได้รับแบบทดสอบ', 'miss'] };
 
 export default async function ReportPage({ params }) {
   const { date, m, sig } = await params;

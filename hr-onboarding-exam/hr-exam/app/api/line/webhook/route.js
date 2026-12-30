@@ -213,7 +213,7 @@ async function handle(ev) {
     );
     const items = done.map((d) => {
       const name = stageName(d.milestone_day).replace(/^แบบทดสอบ/, '').replace(/^ด่าน /, '').trim() || d.title;
-      if (d.status !== 'graded') return item({ mark: '•', markColor: C.amber, name, detail: 'รอ HR ตรวจ', detailColor: C.amber });
+      if (d.status !== 'graded') return item({ mark: '•', markColor: C.amber, name, detail: 'รอดำเนินการตรวจสอบ', detailColor: C.amber });
       if (showScore) return item({ mark: '✓', markColor: C.green, name, detail: `${fmtScore(d.total_score)}/${fmtScore(d.max_score)} · ${d.passed ? 'ผ่าน' : 'ไม่ผ่าน'}`, detailColor: d.passed ? C.green : C.red });
       return item({ mark: '✓', markColor: C.green, name, detail: 'ตรวจเรียบร้อย', detailColor: C.green });
     });

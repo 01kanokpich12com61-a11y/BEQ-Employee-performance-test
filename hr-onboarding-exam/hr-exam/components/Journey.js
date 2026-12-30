@@ -5,7 +5,7 @@
  * size: 'lg' for the employee page, 'sm' for admin tables.
  */
 const LABEL = {
-  passed: 'ผ่านแล้ว', failed: 'ยังไม่ผ่าน', waiting: 'รอ HR ตรวจ', open: 'รอทำ',
+  passed: 'ผ่านแล้ว', failed: 'ยังไม่ผ่าน', waiting: 'รอดำเนินการตรวจสอบ', open: 'รอทำ',
   current: 'ด่านนี้', missed: 'ไม่ได้ทำ', ahead: 'ยังไม่ถึง',
 };
 

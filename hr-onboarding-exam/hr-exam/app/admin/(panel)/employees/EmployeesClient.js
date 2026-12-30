@@ -101,7 +101,7 @@ export default function EmployeesClient({ employees, exams, departments = [] }) 
           </table>
         </div>
         <p className="muted small" style={{ marginBottom: 0 }}>
-          <span className="lg-dot passed" />ผ่าน <span className="lg-dot failed" />ไม่ผ่าน <span className="lg-dot waiting" />รอ HR ตรวจ <span className="lg-dot open" />ส่งแล้ว รอพนักงานทำ <span className="lg-dot missed" />เลยกำหนด ไม่ได้ทำ <span className="lg-dot" />ยังไม่ถึง
+          <span className="lg-dot passed" />ผ่าน <span className="lg-dot failed" />ไม่ผ่าน <span className="lg-dot waiting" />รอดำเนินการตรวจสอบ <span className="lg-dot open" />ส่งแล้ว รอพนักงานทำ <span className="lg-dot missed" />เลยกำหนด ไม่ได้ทำ <span className="lg-dot" />ยังไม่ถึง
         </p>
       </div>
 
