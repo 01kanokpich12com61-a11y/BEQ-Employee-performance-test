@@ -83,6 +83,8 @@ export default function ExamClient({ exam, dept, questions, holidays = [], roste
         </div>
         <div className="spacer" />
         <button className="btn ghost" disabled={!!busy} onClick={removeExam}>{busy === 'exam' ? 'กำลังลบ…' : 'ลบชุดนี้'}</button>
+        {exam.mode !== 'hr' && <ActionButton url={`/api/admin/exams/${exam.id}`} method="PUT" data={{ action: 'rescore' }} className="btn ghost"
+          confirm="คำนวณคะแนนข้อเลือกตอบใหม่ตามเฉลยปัจจุบัน?\n\nใช้กับทุกคนที่ส่งคำตอบชุดนี้แล้ว คะแนนรวมและผลผ่าน/ไม่ผ่านจะเปลี่ยนตาม (ข้อเขียนไม่เปลี่ยน)" done="คำนวณคะแนนใหม่แล้ว">คำนวณคะแนนใหม่</ActionButton>}
         <button className="btn ghost" onClick={() => setSettings(true)}>ตั้งค่าชุดสอบ</button>
         {exam.mode !== 'hr' && <button className="btn ghost" onClick={() => setPdf(true)}>นำเข้าไฟล์ (Word / PDF / Excel)</button>}
         {exam.mode !== 'hr' && <button className="btn" onClick={() => setEdit({ qtype: 'mc', body: '', choices: ['', '', '', ''], correct_index: 0, points: 1, guideline: '' })}>+ เพิ่มข้อสอบ</button>}

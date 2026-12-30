@@ -622,6 +622,40 @@ export async function scoreLateKey(questionId) {
   return settleKeyPending([...new Set(hit.map((r) => r.assignment_id))]);
 }
 
+/**
+ * The answer key of multiple-choice questions changed: score every submitted paper again with the key as it is now,
+ * then recount those papers (total and pass/fail for finished ones). Returns the papers whose score changed.
+ * Only this paper's latest attempt is touched; papers still being taken are scored when they are sent in.
+ */
+export async function rescoreMc({ questionId = null, examId = null }) {
+  const hit = await q(
+    `UPDATE answers an SET is_correct = (an.choice_index IS NOT NULL AND an.choice_index = qq.correct_index),
+            score = CASE WHEN an.choice_index = qq.correct_index THEN an.max_points ELSE 0 END
+       FROM questions qq, assignments a
+      WHERE an.question_id = qq.id AND a.id = an.assignment_id AND qq.qtype = 'mc' AND qq.correct_index IS NOT NULL
+        AND an.essay_text IS NULL AND a.status IN ('submitted', 'graded')
+        AND ($1::int IS NULL OR qq.id = $1) AND ($2::int IS NULL OR qq.exam_id = $2)
+        AND (an.score IS NULL OR an.is_correct IS DISTINCT FROM (an.choice_index IS NOT NULL AND an.choice_index = qq.correct_index))
+      RETURNING an.assignment_id`,
+    [questionId, examId]
+  );
+  const ids = [...new Set(hit.map((r) => r.assignment_id))];
+  if (!ids.length) return 0;
+  // papers that were waiting for this key may now be complete
+  await settleKeyPending(ids);
+  await q(
+    `UPDATE assignments a SET mc_score = s.mc,
+            total_score = CASE WHEN a.status='graded' THEN s.mc + COALESCE(a.essay_score, 0) ELSE a.total_score END,
+            passed = CASE WHEN a.status='graded' AND COALESCE(a.max_score, 0) > 0
+                          THEN (s.mc + COALESCE(a.essay_score, 0)) * 100.0 / a.max_score >= x.pass_percent ELSE a.passed END
+       FROM (SELECT assignment_id, COALESCE(sum(score) FILTER (WHERE essay_text IS NULL), 0) mc FROM answers
+              WHERE assignment_id = ANY($1::int[]) GROUP BY assignment_id) s, exams x
+      WHERE a.id = s.assignment_id AND x.id = a.exam_id`,
+    [ids]
+  );
+  return ids.length;
+}
+
 /** A question waiting for a key was switched off or deleted: it no longer counts on papers still waiting. */
 export async function dropLateKey(questionId) {
   const hit = await q(

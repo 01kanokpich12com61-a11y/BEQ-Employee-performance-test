@@ -2,7 +2,7 @@ import { guard } from '@/lib/auth';
 import { ok, bad, body } from '@/lib/http';
 import { cleanQuestion } from '@/lib/questions';
 import { q, one } from '@/lib/db';
-import { scoreLateKey, dropLateKey, repinOpen, rechoiceOpen } from '@/lib/exam';
+import { scoreLateKey, dropLateKey, repinOpen, rechoiceOpen, rescoreMc } from '@/lib/exam';
 
 export async function PUT(req, { params }) {
   const g = await guard(); if (g) return g;
@@ -37,7 +37,9 @@ export async function PUT(req, { params }) {
     [id, data.qtype, data.body, data.choices ? JSON.stringify(data.choices) : null, data.correct_index, data.points, data.guideline,
      data.media ? JSON.stringify(data.media) : null, data.extra ? JSON.stringify(data.extra) : null]
   );
-  const scored = await scoreLateKey(Number(id));
+  await scoreLateKey(Number(id));
+  // the key may have changed: papers already sent in are scored again with it
+  const scored = await rescoreMc({ questionId: Number(id) });
   return ok({ scored });
 }
 
@@ -67,6 +69,8 @@ export async function PATCH(req, { params }) {
   if (x[0].qtype !== 'mc' || !Number.isInteger(ci) || ci < 0 || ci >= (x[0].choices || []).length) return bad('เฉลยไม่ถูกต้อง');
   await q('UPDATE questions SET correct_index=$2 WHERE id=$1', [id, ci]);
   // papers taken before this key existed are scored now (and finished if nothing else is waiting)
-  const scored = await scoreLateKey(Number(id));
+  await scoreLateKey(Number(id));
+  // papers taken before the key was set or changed are scored again now
+  const scored = await rescoreMc({ questionId: Number(id) });
   return ok({ id: Number(id), correct_index: ci, scored });
 }
