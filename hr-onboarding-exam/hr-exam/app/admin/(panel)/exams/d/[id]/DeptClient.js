@@ -21,13 +21,16 @@ function StageCard({ x }) {
       <div className="stage-top"><span className={`stage-day ${isQuarter(x.milestone_day) ? 'q' : ''}`}>{stageLabel(x.milestone_day)}</span>{pill}</div>
       <div className="stage-title">{x.title}</div>
       <div className="small muted">
-        {isQuarter(x.milestone_day) && <>{x.exam_on ? `วันสอบ ${x.exam_on.split('-').reverse().map((v, i) => (i === 2 ? Number(v) + 543 : v)).join('/')}` : 'ยังไม่ได้ตั้งวันสอบ'}<br /></>}
+        {isQuarter(x.milestone_day) && <>{x.exam_on ? `วันสอบ ${thD(x.exam_on)}${x.open_time ? ` ${x.open_time}` : ''}${x.close_on && x.close_on !== x.exam_on ? ` – ${thD(x.close_on)}` : ''}${x.close_time ? `${x.close_on && x.close_on !== x.exam_on ? ' ' : ' – '}${x.close_time} น.` : ''}` : 'ยังไม่ได้ตั้งวันสอบ'}<br /></>}
+        {!isQuarter(x.milestone_day) && (x.open_time || x.close_time) && <>🗓 สอบได้ {x.open_time || 'ทั้งวัน'} – {x.close_time || 'สิ้นวัน'}<br /></>}
         {x.mode === 'hr' ? <>HR ประเมินและกรอกคะแนนเอง<br /></> : <>ในคลัง ตรวจอัตโนมัติ {x.mc} · {x.grader_names || 'HR'} ตรวจ {x.es} ข้อ<br /></>}
         {x.mode === 'hr' ? (x.given ? `บันทึกผลแล้ว ${x.given} คน` : '') : <>{x.draw_all === false ? `สุ่มต่อคน ${x.mc_count} + ${x.essay_count} ข้อ` : `ทำทุกข้อ ${total} ข้อ`}{x.time_limit_min ? ` · ⏱ ${x.time_limit_min} นาที` : ''}{x.auto_send === false ? ' · HR กดส่งเอง' : ''}{x.given ? ` · ส่งแล้ว ${x.given} คน` : ''}</>}
       </div>
     </Link>
   );
 }
+
+const thD = (iso) => String(iso).slice(0, 10).split('-').reverse().map((v, i) => (i === 2 ? Number(v) + 543 : v)).join('/');
 
 export default function DeptClient({ dept, exams, staff, heads = 0 }) {
   const router = useRouter();

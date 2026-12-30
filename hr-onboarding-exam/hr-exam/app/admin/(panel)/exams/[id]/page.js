@@ -12,7 +12,7 @@ export default async function ExamPage({ params }) {
   await requireFull();
   const { id } = await params;
   if (!/^\d+$/.test(id)) notFound();
-  const exam = await one('SELECT *, exam_date::text AS exam_on FROM exams WHERE id=$1', [id]);
+  const exam = await one('SELECT *, exam_date::text AS exam_on, close_date::text AS close_on FROM exams WHERE id=$1', [id]);
   if (!exam) notFound();
   const questions = await q(
     `SELECT qq.*, (SELECT count(*)::int FROM answers an WHERE an.question_id=qq.id) answered,
@@ -38,7 +38,7 @@ export default async function ExamPage({ params }) {
   }
   return (
     <>
-      <ExamClient grader={await graderLabel(exam.id)} exam={{ ...exam, exam_date: exam.exam_on || null, full_score: Number(exam.full_score) }} roster={roster} dept={dept ? { id: dept.id, name: dept.name } : null} holidays={hol.map((h) => h.d)} questions={questions.map((x) => ({ ...x, points: Number(x.points) }))} />
+      <ExamClient grader={await graderLabel(exam.id)} exam={{ ...exam, exam_date: exam.exam_on || null, close_date: exam.close_on || null, full_score: Number(exam.full_score) }} roster={roster} dept={dept ? { id: dept.id, name: dept.name } : null} holidays={hol.map((h) => h.d)} questions={questions.map((x) => ({ ...x, points: Number(x.points) }))} />
       {exam.mode !== 'hr' && (
         <GraderPicker url={`/api/admin/exams/${exam.id}`} value={exam.graders || []} choices={choices} inherit={deptGraders}
           title="ผู้ตรวจข้อเขียนชุดนี้"

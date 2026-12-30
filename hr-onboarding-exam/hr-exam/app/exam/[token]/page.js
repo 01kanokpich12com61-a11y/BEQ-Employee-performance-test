@@ -87,7 +87,7 @@ export default async function ExamPage({ params }) {
       info={{
         evalStage: isEvalStage(a.milestone_day),
         company, title: a.title, unit: mine1?.count_mode === 'work' ? 'วันทำงาน' : 'วัน', label: mine1 ? unitLabel(mine1) : '', reportOn: report ? thDate(report) : null, reportTomorrow: report ? daysBetween(todayIso, report) === 1 : false, description: a.description, name: a.full_name, code: a.emp_code, milestone: a.milestone_day,
-        due: thDate(a.due), dueToday: a.due === bkkToday(), overdue: a.due < bkkToday(), timeLimit: a.time_limit_min, closesAt: win.closes ? win.closes.toISOString() : null, startedAt: a.started_at ? new Date(a.started_at).toISOString() : null,
+        due: thDate(a.due) + (a.close_time ? ` เวลา ${a.close_time} น.` : ''), dueToday: a.due === bkkToday(), overdue: a.due < bkkToday(), timeLimit: a.time_limit_min, closesAt: win.closes ? win.closes.toISOString() : null, startedAt: a.started_at ? new Date(a.started_at).toISOString() : null,
         grader: who,
         mcCount: questions.filter((x) => ['mc', 'match', 'select'].includes(x.type)).length, essayCount: questions.filter((x) => ['essay', 'draw'].includes(x.type)).length,
       }}

@@ -15,7 +15,7 @@ export default async function DeptPage({ params }) {
   const d = await one('SELECT id, name, cycle, head_cycle, graders, sup1, sup2 FROM departments WHERE id=$1', [id]);
   if (!d) notFound();
   const [exams, emps] = await Promise.all([
-    q(`SELECT x.id, x.title, x.milestone_day, x.active, x.auto_send, x.mc_count, x.essay_count, x.pass_percent, x.mode, x.draw_all, x.time_limit_min, x.format, x.audience, x.exam_date::text exam_on,
+    q(`SELECT x.id, x.title, x.milestone_day, x.active, x.auto_send, x.mc_count, x.essay_count, x.pass_percent, x.mode, x.draw_all, x.time_limit_min, x.format, x.audience, x.exam_date::text exam_on, x.open_time, x.close_time, x.close_date::text close_on,
               count(qq.*) FILTER (WHERE qq.qtype IN ('mc','match','select') AND qq.active AND NOT (qq.qtype='mc' AND qq.correct_index IS NULL))::int mc,
               count(qq.*) FILTER (WHERE qq.qtype IN ('essay','draw') AND qq.active)::int es,
               count(qq.*) FILTER (WHERE qq.active AND qq.qtype='mc' AND qq.correct_index IS NULL)::int pending,
