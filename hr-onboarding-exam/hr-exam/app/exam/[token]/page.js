@@ -17,6 +17,7 @@ const ICONS = {
   search: sv(<><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2" /></>),
   stop: sv(<><circle cx="12" cy="12" r="8.5" /><path d="M6 6l12 12" /></>),
   check: sv(<path d="M5 12.5l4.5 4.5L19 7.5" />),
+  clock: sv(<><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></>),
 };
 
 function Card({ icon, title, children }) {
@@ -35,7 +36,7 @@ export default async function ExamPage({ params }) {
   const { token } = await params;
   const data = /^[A-Za-z0-9_-]{16,40}$/.test(token) ? await loadByToken(token) : null;
   if (!data) return <Card icon="search" title="ไม่พบแบบทดสอบนี้">ลิงก์อาจพิมพ์ไม่ครบหรือถูกยกเลิกไปแล้ว ขอลิงก์ใหม่ได้ที่ฝ่าย HR</Card>;
-  const { a, questions } = data;
+  const { a, questions, window: win } = data;
   const who = await graderLabel(a.exam_id);
   if (a.status === 'expired') return <Card icon="stop" title="แบบทดสอบนี้ถูกยกเลิกแล้ว">ถ้ายังต้องทำแบบทดสอบชุดนี้ ติดต่อฝ่าย HR เพื่อขอลิงก์ใหม่</Card>;
   if (a.status === 'submitted' || a.status === 'graded') {
@@ -47,6 +48,16 @@ export default async function ExamPage({ params }) {
         {isEvalStage(a.milestone_day) && <EvalFlowBox token={token} />}
       </Card>
     );
+  }
+
+  // exam window set by HR: not open yet / already closed (someone part-way through still gets their answers sent)
+  const now = Date.now();
+  const at = (d) => `${thDate(new Date(d.getTime() + 7 * 3600e3).toISOString().slice(0, 10))} เวลา ${new Date(d.getTime() + 7 * 3600e3).toISOString().slice(11, 16)} น.`;
+  if (win.opens && now < win.opens.getTime() && !a.started_at) {
+    return <Card icon="clock" title="ยังไม่ถึงเวลาสอบ"><p>{a.title}</p><p>เริ่มทำได้ <b>{at(win.opens)}</b>{win.closes ? <> ถึง {at(win.closes)}</> : null}</p><p>เปิดลิงก์นี้อีกครั้งเมื่อถึงเวลา</p></Card>;
+  }
+  if (win.closes && now > win.closes.getTime() && !a.started_at) {
+    return <Card icon="stop" title="หมดเวลาสอบแล้ว"><p>{a.title}</p><p>ปิดรับคำตอบเมื่อ {at(win.closes)}</p><p>ติดต่อฝ่าย HR ถ้าต้องการขอเวลาเพิ่ม</p></Card>;
   }
 
   const [company, allExams, mine, emp, cal] = await Promise.all([
@@ -76,7 +87,7 @@ export default async function ExamPage({ params }) {
       info={{
         evalStage: isEvalStage(a.milestone_day),
         company, title: a.title, unit: mine1?.count_mode === 'work' ? 'วันทำงาน' : 'วัน', label: mine1 ? unitLabel(mine1) : '', reportOn: report ? thDate(report) : null, reportTomorrow: report ? daysBetween(todayIso, report) === 1 : false, description: a.description, name: a.full_name, code: a.emp_code, milestone: a.milestone_day,
-        due: thDate(a.due), dueToday: a.due === bkkToday(), overdue: a.due < bkkToday(), timeLimit: a.time_limit_min, startedAt: a.started_at ? new Date(a.started_at).toISOString() : null,
+        due: thDate(a.due), dueToday: a.due === bkkToday(), overdue: a.due < bkkToday(), timeLimit: a.time_limit_min, closesAt: win.closes ? win.closes.toISOString() : null, startedAt: a.started_at ? new Date(a.started_at).toISOString() : null,
         grader: who,
         mcCount: questions.filter((x) => ['mc', 'match', 'select'].includes(x.type)).length, essayCount: questions.filter((x) => ['essay', 'draw'].includes(x.type)).length,
       }}

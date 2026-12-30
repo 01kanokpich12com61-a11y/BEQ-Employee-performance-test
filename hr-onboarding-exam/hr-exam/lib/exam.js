@@ -1,6 +1,6 @@
 import { q, one, getSetting } from './db';
 import { randomToken } from './auth';
-import { shuffle, examLink, num, bkkToday, fmtScore, appUrl } from './util';
+import { shuffle, examLink, num, bkkToday, fmtScore, appUrl, examWindow } from './util';
 import { push, examCard, text, lineConfigured } from './line';
 import { getCalendar, loadPlans, addDays } from './schedule';
 import { isAutoType, stageName } from './stage';
@@ -219,6 +219,8 @@ async function saveAssignment(exam, employeeId, examId, ms, layout, sig, dueDate
     if (!emp) throw new Error('ไม่พบพนักงาน');
     dueDate = (await getCalendar()).plan(emp.sd, { ...exam, milestone_day: ms })?.due || bkkToday();
   }
+  // a quarterly round can end on its own date ("ถึงวันที่")
+  if (exam.close_date && Number(exam.milestone_day) >= 100000) dueDate = String(exam.close_date instanceof Date ? exam.close_date.toISOString() : exam.close_date).slice(0, 10);
   const today = bkkToday();
   if (dueDate < today) dueDate = today;
   const row = await one(
@@ -320,7 +322,8 @@ export async function waitingCards(employeeId) {
 /** Push the exam link to the employee's LINE. reminder=true sends the reminder variant. */
 export async function sendAssignment(assignmentId, { reminder = false } = {}) {
   const a = await one(
-    `SELECT a.*, a.due_date::text AS due, e.full_name, e.line_user_id, x.title, x.time_limit_min
+    `SELECT a.*, a.due_date::text AS due, e.full_name, e.line_user_id, x.title, x.time_limit_min,
+            x.open_time, x.close_time, CASE WHEN x.milestone_day >= 100000 THEN x.exam_date::text END AS exam_on
        FROM assignments a JOIN employees e ON e.id=a.employee_id JOIN exams x ON x.id=a.exam_id
       WHERE a.id=$1`,
     [assignmentId]
@@ -337,6 +340,7 @@ export async function sendAssignment(assignmentId, { reminder = false } = {}) {
       name: a.full_name, title: a.title, milestone: a.milestone_day,
       qCount: (a.layout || []).length, dueDate: a.due, url: examLink(a.token),
       reminder, timeLimit: a.time_limit_min, attempt: a.attempt || 1,
+      openTime: a.open_time, closeTime: a.close_time, startDate: a.exam_on,
     });
     const r = await push(a.line_user_id, msg);
     if (!r.ok) error = r.error;
@@ -364,7 +368,8 @@ export async function sendAssignment(assignmentId, { reminder = false } = {}) {
 export async function loadByToken(token) {
   const a = await one(
     `SELECT a.*, a.due_date::text AS due, e.full_name, e.emp_code, e.department,
-            x.title, x.description, x.time_limit_min, x.pass_percent
+            x.title, x.description, x.time_limit_min, x.pass_percent, x.open_time, x.close_time, x.exam_date::text AS exam_on,
+            (a.created_at AT TIME ZONE 'Asia/Bangkok')::date::text AS made_on, (a.sent_at AT TIME ZONE 'Asia/Bangkok')::date::text AS sent_on
        FROM assignments a JOIN employees e ON e.id=a.employee_id JOIN exams x ON x.id=a.exam_id
       WHERE a.token=$1`,
     [token]
@@ -391,7 +396,13 @@ export async function loadByToken(token) {
       if (x.qtype === 'select') out.segs = parseSelect(x.extra?.text).map((s) => ({ t: s.t, sel: s.sel }));
       return out;
     });
-  return { a, questions };
+  return { a, questions, window: windowOf(a) };
+}
+
+/** The exam window of a loaded paper (see examWindow). */
+export function windowOf(a) {
+  const startDay = Number(a.milestone_day) >= 100000 && a.exam_on ? a.exam_on : (a.sent_on || a.made_on);
+  return examWindow({ startDay, dueDay: a.due, openTime: a.open_time, closeTime: a.close_time });
 }
 
 export async function startExam(token) {

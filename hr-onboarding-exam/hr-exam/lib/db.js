@@ -60,7 +60,7 @@ function ensureSchema() {
       const s = sql();
       const v = await s.query("SELECT value FROM settings WHERE key='schema_v'").catch(() => []);
       const ver = Number(v[0]?.value || 0);
-      if (ver >= 31) return;
+      if (ver >= 32) return;
       if (ver < 3) {
         await s.query('CREATE TABLE IF NOT EXISTS holidays (d DATE PRIMARY KEY, name TEXT NOT NULL)');
         await s.query("ALTER TABLE exams ADD COLUMN IF NOT EXISTS count_mode TEXT NOT NULL DEFAULT 'calendar'");
@@ -306,6 +306,13 @@ function ensureSchema() {
           retake_by TEXT, retake_note TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
         await s.query('CREATE INDEX IF NOT EXISTS assignment_attempts_a ON assignment_attempts (assignment_id, attempt)');
         await s.query("INSERT INTO settings(key,value) VALUES('schema_v','31') ON CONFLICT(key) DO UPDATE SET value='31'");
+      }
+      if (ver < 32) {
+        // exam window: opens at open_time, closes at close_time on the due date; a quarterly round can end on close_date
+        await s.query('ALTER TABLE exams ADD COLUMN IF NOT EXISTS open_time TEXT');
+        await s.query('ALTER TABLE exams ADD COLUMN IF NOT EXISTS close_time TEXT');
+        await s.query('ALTER TABLE exams ADD COLUMN IF NOT EXISTS close_date DATE');
+        await s.query("INSERT INTO settings(key,value) VALUES('schema_v','32') ON CONFLICT(key) DO UPDATE SET value='32'");
       }
     })().catch((e) => { _schema = null; throw e; });
   }

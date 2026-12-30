@@ -133,3 +133,25 @@ export function withTitle(e) {
   const t = (e.name_title || '').trim();
   return t ? `${t}${/[a-z.]$/i.test(t) && !t.endsWith('.') ? ' ' : ''}${e.full_name}` : e.full_name;
 }
+
+/** Valid "HH:MM" (24-hour) or null. */
+export function hhmm(v) {
+  const m = /^(\d{1,2})[:.](\d{2})$/.exec(String(v ?? '').trim());
+  if (!m) return null;
+  const h = Number(m[1]), mi = Number(m[2]);
+  return h < 24 && mi < 60 ? `${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')}` : null;
+}
+
+/** The moment a Bangkok date + "HH:MM" happens (Bangkok is UTC+7 all year). */
+export const bkkMoment = (iso, time) => new Date(`${String(iso).slice(0, 10)}T${time || '00:00'}:00+07:00`);
+
+/**
+ * When a paper may be taken: opens at open_time on its first day (the department's exam date for a quarterly
+ * round, otherwise the day it was sent) and closes at close_time on its due date. Without times it is open
+ * all day; without a close time the paper stays open (submitting late is only flagged).
+ */
+export function examWindow({ startDay, dueDay, openTime, closeTime }) {
+  const opens = openTime && startDay ? bkkMoment(startDay, openTime) : null;
+  const closes = closeTime && dueDay ? bkkMoment(dueDay, closeTime) : null;
+  return { opens, closes };
+}

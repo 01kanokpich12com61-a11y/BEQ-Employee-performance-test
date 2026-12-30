@@ -118,7 +118,10 @@ export default function ExamClient({ token, info, questions, journey }) {
     return `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}")`;
   }, [clock, info.name, info.code]);
 
-  const deadline = info.timeLimit && startedAt ? new Date(startedAt).getTime() + info.timeLimit * 60000 : null;
+  // the earlier of: the time limit, and the moment HR closes the exam window
+  const limitEnd = info.timeLimit && startedAt ? new Date(startedAt).getTime() + info.timeLimit * 60000 : null;
+  const closeEnd = info.closesAt ? new Date(info.closesAt).getTime() : null;
+  const deadline = limitEnd && closeEnd ? Math.min(limitEnd, closeEnd) : (limitEnd || (startedAt ? closeEnd : null));
   const left = deadline ? Math.max(0, deadline - now) : null;
 
   const submit = useCallback(async () => {

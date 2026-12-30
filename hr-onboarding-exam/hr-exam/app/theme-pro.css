@@ -989,3 +989,6 @@ html, body { overscroll-behavior-y: none; }
 .eg-no { width: 28px; height: 28px; border-radius: 50%; display: inline-grid; place-items: center; background: #164a33; color: #fff; font-size: 14px; flex: none; }
 .eg-staff .eg-no { background: #2f6fd1; }
 .eg-head .eg-no { background: #c08a2e; }
+
+.window-box { border: 1px solid #e7dfcc; border-radius: 12px; padding: 10px 14px 12px; margin: 4px 0 8px; background: #fbf8ef; }
+.window-box legend { font-weight: 700; color: #123f2c; padding: 0 6px; }

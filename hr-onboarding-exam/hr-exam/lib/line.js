@@ -60,7 +60,7 @@ export function text(t, quick) {
 }
 
 /** Flex bubble inviting the employee to take an exam */
-export function examCard({ name, title, milestone, qCount, dueDate, url, reminder = false, timeLimit, attempt = 1 }) {
+export function examCard({ name, title, milestone, qCount, dueDate, url, reminder = false, timeLimit, attempt = 1, openTime = null, closeTime = null, startDate = null }) {
   const head = reminder ? '⏰ เตือน: ครบกำหนดทำแบบทดสอบวันนี้' : attempt > 1 ? `🔁 สอบซ่อม (ครั้งที่ ${attempt})` : '📝 ถึงเวลาทำแบบทดสอบแล้ว';
   const rows = [
     ['ผู้ทำ', name],
@@ -68,7 +68,9 @@ export function examCard({ name, title, milestone, qCount, dueDate, url, reminde
     ['จำนวน', `${qCount} ข้อ`],
   ];
   if (timeLimit) rows.push(['เวลา', `${timeLimit} นาที`]);
-  if (dueDate) rows.push(['ทำภายใน', dueDate === bkkToday() ? `วันนี้ (${thDate(dueDate)})` : dueDate < bkkToday() ? `${thDate(dueDate)} (เลยกำหนดแล้ว)` : thDate(dueDate)]);
+  if (startDate && startDate > bkkToday()) rows.push(['เริ่มได้', `${thDate(startDate)}${openTime ? ` ${openTime} น.` : ''}`]);
+  else if (openTime) rows.push(['เริ่มได้', `${openTime} น.`]);
+  if (dueDate) rows.push(['ทำภายใน', (dueDate === bkkToday() ? `วันนี้ (${thDate(dueDate)})` : dueDate < bkkToday() ? `${thDate(dueDate)} (เลยกำหนดแล้ว)` : thDate(dueDate)) + (closeTime ? ` ${closeTime} น.` : '')]);
   return {
     type: 'flex',
     altText: `${head} - ${title}`,

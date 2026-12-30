@@ -1,5 +1,5 @@
 import { ok, bad, body } from '@/lib/http';
-import { startExam, submitExam } from '@/lib/exam';
+import { startExam, submitExam, loadByToken } from '@/lib/exam';
 import { one, q } from '@/lib/db';
 import { isEvalStage } from '@/lib/evaluation';
 import { saveEmployeeComment } from '@/lib/evalStore';
@@ -10,6 +10,11 @@ export async function POST(req, { params }) {
   if (!/^[A-Za-z0-9_-]{16,40}$/.test(token)) return bad('ลิงก์ไม่ถูกต้อง', 404);
   const b = await body(req);
   if (b.action === 'start') {
+    const d = await loadByToken(token);
+    if (!d) return bad('ไม่พบแบบทดสอบ', 404);
+    const now = Date.now();
+    if (d.window.opens && now < d.window.opens.getTime() && !d.a.started_at) return bad('ยังไม่ถึงเวลาสอบ');
+    if (d.window.closes && now > d.window.closes.getTime() && !d.a.started_at) return bad('หมดเวลาสอบแล้ว');
     await startExam(token);
     return ok();
   }

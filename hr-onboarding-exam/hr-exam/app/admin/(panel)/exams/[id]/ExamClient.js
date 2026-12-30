@@ -16,6 +16,8 @@ import DateInput from '@/components/DateInput';
 
 const TH = ['ก', 'ข', 'ค', 'ง', 'จ', 'ฉ'];
 
+const thD = (iso) => { const [y, m, d] = String(iso).slice(0, 10).split('-'); return `${Number(d)}/${Number(m)}/${Number(y) + 543}`; };
+
 export default function ExamClient({ exam, dept, questions, holidays = [], roster = null, grader = 'ฝ่าย HR' }) {
   const router = useRouter();
   const [tab, setTab] = useState('all');
@@ -110,7 +112,7 @@ export default function ExamClient({ exam, dept, questions, holidays = [], roste
         ) : (
           <div className={`stat ${mc < exam.mc_count || es < exam.essay_count ? 'hl' : ''}`}><div className="n">{mc + es} <span className="muted" style={{ fontSize: 15 }}>/ สุ่ม {exam.mc_count + exam.essay_count}</span></div><div className="l">ในคลัง · สุ่มระบบตรวจ {exam.mc_count} · {grader === 'ฝ่าย HR' ? 'HR' : grader} ตรวจ {exam.essay_count} ข้อ</div></div>
         )}
-        <div className={`stat ${exam.time_limit_min ? '' : ''}`}><div className="n">{exam.time_limit_min ? <>{exam.time_limit_min} <span className="muted" style={{ fontSize: 15 }}>นาที</span></> : 'ไม่จำกัด'}</div><div className="l">⏱ เวลาทำข้อสอบ · ครบเวลาระบบส่งให้อัตโนมัติ<br /><a href="#" onClick={(e) => { e.preventDefault(); setSettings(true); }}>ตั้งเวลา</a></div></div>
+        <div className={`stat ${exam.time_limit_min ? '' : ''}`}><div className="n">{exam.time_limit_min ? <>{exam.time_limit_min} <span className="muted" style={{ fontSize: 15 }}>นาที</span></> : 'ไม่จำกัด'}</div><div className="l">⏱ เวลาทำข้อสอบ · ครบเวลาระบบส่งให้อัตโนมัติ<br />{(exam.open_time || exam.close_time || exam.close_date) && <><b>🗓 สอบได้ {exam.milestone_day >= 100000 && exam.exam_date ? `${thD(exam.exam_date)} ` : ''}{exam.open_time || 'ทั้งวัน'}{' – '}{exam.close_date ? `${thD(exam.close_date)} ` : ''}{exam.close_time || 'สิ้นวัน'}</b><br /></>}<a href="#" onClick={(e) => { e.preventDefault(); setSettings(true); }}>ตั้งเวลา</a></div></div>
         <div className="stat"><div className="n">{exam.pass_percent}%</div><div className="l">เกณฑ์ผ่าน</div></div>
       </div>
       {!exam.active && <div className="alert warn">ชุดนี้ปิดใช้งานอยู่ ระบบจะไม่ส่งให้พนักงานอัตโนมัติ</div>}
@@ -224,7 +226,7 @@ function SettingsForm({ exam, holidays, onClose, onSaved }) {
               <option value="hr">HR บันทึกผลเอง (เช่น Q&A, Present, Role Play)</option>
             </select></label>
           <label className="f"><span>ชื่อรูปแบบ (ไม่บังคับ)</span><input type="text" value={f.format || ''} onChange={set('format')} placeholder="เช่น ทฤษฎี, Present, Role Play, Q&A" /></label>
-          {exam.milestone_day >= 100000 && <label className="f"><span>วันสอบ (ทั้งแผนก)</span><DateInput value={f.exam_date || ''} onChange={set('exam_date')} /></label>}
+          {exam.milestone_day >= 100000 && (f.mode || 'online') === 'hr' && <label className="f"><span>วันสอบ (ทั้งแผนก)</span><DateInput value={f.exam_date || ''} onChange={set('exam_date')} /></label>}
           {(f.mode || 'online') === 'hr' && <label className="f"><span>คะแนนเต็ม</span><input type="number" min="1" value={f.full_score ?? 100} onChange={set('full_score')} /></label>}
         </div>
         <label className="f"><span>คำอธิบาย (แสดงให้พนักงานเห็นก่อนเริ่มทำ)</span><textarea value={f.description || ''} onChange={set('description')} /></label>
@@ -260,6 +262,23 @@ function SettingsForm({ exam, holidays, onClose, onSaved }) {
           <label className="f"><span>ส่งแบบทดสอบล่วงหน้า (วัน ก่อนวันครบ)</span><input type="number" min="0" value={f.send_before_days} onChange={set('send_before_days')} /></label>
           <label className="f"><span>กำหนดส่งคำตอบ (วัน ก่อนวันครบ)</span><input type="number" min="0" value={f.due_before_days} onChange={set('due_before_days')} /></label>
           <label className="f"><span>⏱ เวลาทำข้อสอบ (นาที · เว้นว่าง = ไม่จำกัด)</span><input type="number" min="1" max="600" value={f.time_limit_min} onChange={set('time_limit_min')} placeholder="เช่น 30" /></label>
+          {(f.mode || 'online') === 'online' && (
+            <fieldset className="window-box" style={{ gridColumn: '1 / -1' }}>
+              <legend>🗓 ช่วงเวลาสอบ</legend>
+              <div className={`grid ${exam.milestone_day >= 100000 ? 'g4' : 'g2'}`}>
+                {exam.milestone_day >= 100000 && <label className="f"><span>เริ่มวันที่</span><DateInput value={f.exam_date || ''} onChange={set('exam_date')} /></label>}
+                <label className="f"><span>เริ่มสอบได้ตั้งแต่เวลา</span><input type="time" value={f.open_time || ''} onChange={set('open_time')} /></label>
+                {exam.milestone_day >= 100000 && <label className="f"><span>ถึงวันที่</span><DateInput value={f.close_date ? String(f.close_date).slice(0, 10) : ''} onChange={set('close_date')} /></label>}
+                <label className="f"><span>ปิดรับคำตอบเวลา</span><input type="time" value={f.close_time || ''} onChange={set('close_time')} /></label>
+              </div>
+              <p className="small muted" style={{ margin: '4px 0 0' }}>
+                {exam.milestone_day >= 100000
+                  ? <>พนักงานเริ่มทำได้ {f.exam_date ? thD(f.exam_date) : 'วันสอบ'} {f.open_time ? `เวลา ${f.open_time} น.` : '(ทั้งวัน)'} และต้องส่งภายใน {f.close_date ? thD(f.close_date) : f.exam_date ? thD(f.exam_date) : 'วันสอบ'} {f.close_time ? `เวลา ${f.close_time} น.` : '(สิ้นวัน)'}</>
+                  : <>เริ่มทำได้ตั้งแต่วันที่ได้รับลิงก์ {f.open_time ? `เวลา ${f.open_time} น.` : '(ทั้งวัน)'} และต้องส่งภายในวันกำหนดส่ง {f.close_time ? `เวลา ${f.close_time} น.` : '(สิ้นวัน)'}</>}
+                {' '}· เว้นว่าง = ไม่จำกัดเวลา{f.close_time ? ' · หลังเวลาปิด ลิงก์จะเปิดไม่ได้ และคนที่ทำค้างอยู่ระบบจะส่งคำตอบให้อัตโนมัติ' : ''}
+              </p>
+            </fieldset>
+          )}
         </div>
         <Timeline milestone={exam.milestone_day} examOn={f.exam_date ? String(f.exam_date).slice(0, 10) : null} mode={f.count_mode || 'calendar'} send={Number(f.send_before_days)} due={Number(f.due_before_days)} holidays={holidays} />
         {err && <div className="alert bad">{err}</div>}
