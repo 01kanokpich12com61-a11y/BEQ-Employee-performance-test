@@ -8,7 +8,7 @@ import { thDateTime, fmtScore, STATUS_TH, awayText } from '@/lib/util';
 
 const TH = ['ก', 'ข', 'ค', 'ง', 'จ', 'ฉ'];
 
-export default function GradeClient({ a, answers, grader = false, hr = false }) {
+export default function GradeClient({ a, answers, grader = false, hr = false, past = [] }) {
   const router = useRouter();
   const essays = answers.filter((x) => x.essay_text !== null);
   const mcs = answers.filter((x) => x.essay_text === null);
@@ -69,6 +69,25 @@ export default function GradeClient({ a, answers, grader = false, hr = false }) 
         <div className="alert warn">
           <b>{a.graded_by || 'ผู้ตรวจ'}</b> ให้คะแนนแล้ว{a.scored_at ? ` เมื่อ ${thDateTime(a.scored_at)}` : ''} ·{' '}
           {hr ? 'ตรวจทานคะแนนด้านล่าง แล้วกด "ยืนยันคะแนน" หรือ "ส่งกลับให้ผู้ตรวจ" ด้านล่างสุด' : 'ส่งให้ HR ยืนยันแล้ว แก้คะแนนได้จนกว่า HR จะกดยืนยัน'}
+        </div>
+      )}
+      {past.length > 0 && (
+        <div className="card" style={{ padding: '12px 16px' }}>
+          <b>ประวัติการสอบ</b> <span className="muted small">· ตอนนี้เป็นครั้งที่ {a.attempt} (สอบซ่อมครั้งที่ {a.attempt - 1}) · ผลที่ใช้คือครั้งล่าสุด</span>
+          <div className="tw" style={{ marginTop: 8 }}><table className="t resp">
+            <thead><tr><th>ครั้งที่</th><th>คะแนน</th><th>ผล</th><th>ส่งคำตอบ</th><th>ส่งสอบซ่อมโดย</th></tr></thead>
+            <tbody>{past.map((p) => (
+              <tr key={p.id}>
+                <td className="cell-main">ครั้งที่ {p.attempt}</td>
+                <td data-label="คะแนน">{fmtScore(p.total_score)} / {fmtScore(p.max_score)}{Number(p.max_score) > 0 ? ` (${Math.round((Number(p.total_score) / Number(p.max_score)) * 100)}%)` : ''}</td>
+                <td data-label="ผล"><span className={`pill ${p.passed ? 'ok' : 'bad'}`}>{p.passed ? 'ผ่าน' : 'ไม่ผ่าน'}</span></td>
+                <td data-label="ส่งคำตอบ" className="small">{p.submitted_at ? thDateTime(p.submitted_at) : '-'}</td>
+                <td data-label="ส่งสอบซ่อมโดย" className="small">{p.retake_by || '-'}{p.retake_note ? ` · ${p.retake_note}` : ''}</td>
+              </tr>))}
+              <tr><td className="cell-main">ครั้งที่ {a.attempt} (ล่าสุด)</td><td data-label="คะแนน">{a.status === 'graded' ? `${fmtScore(a.total_score)} / ${fmtScore(a.max_score)}` : 'ยังไม่สรุป'}</td>
+                <td data-label="ผล">{a.status === 'graded' ? <span className={`pill ${a.passed ? 'ok' : 'bad'}`}>{a.passed ? 'ผ่าน' : 'ไม่ผ่าน'}</span> : <span className="pill sent">{STATUS_TH[a.status]}</span>}</td>
+                <td data-label="ส่งคำตอบ" className="small">{a.submitted_at ? thDateTime(a.submitted_at) : '-'}</td><td /></tr>
+            </tbody></table></div>
         </div>
       )}
       {a.away_count > 0 && (

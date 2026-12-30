@@ -3,7 +3,7 @@ import { getAdmin } from '@/lib/auth';
 import { canGrade } from '@/lib/graders';
 import { q, one } from '@/lib/db';
 import GradeClient from './GradeClient';
-import { isHRGrader } from '@/lib/exam';
+import { isHRGrader, attemptsOf } from '@/lib/exam';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,5 +26,6 @@ export default async function GradePage({ params }) {
   const order = Object.fromEntries(a.layout.map((l, i) => [l.q, i]));
   ans.sort((x, y) => (order[x.question_id] ?? 999) - (order[y.question_id] ?? 999));
   const plain = (o) => JSON.parse(JSON.stringify(o));
-  return <GradeClient a={plain(a)} answers={plain(ans)} grader={me?.role === 'grader'} hr={isHRGrader(me)} />;
+  const past = (await attemptsOf(a.id)).map(({ answers, layout, ...r }) => r);
+  return <GradeClient a={plain(a)} answers={plain(ans)} grader={me?.role === 'grader'} hr={isHRGrader(me)} past={plain(past)} />;
 }

@@ -60,7 +60,7 @@ function ensureSchema() {
       const s = sql();
       const v = await s.query("SELECT value FROM settings WHERE key='schema_v'").catch(() => []);
       const ver = Number(v[0]?.value || 0);
-      if (ver >= 30) return;
+      if (ver >= 31) return;
       if (ver < 3) {
         await s.query('CREATE TABLE IF NOT EXISTS holidays (d DATE PRIMARY KEY, name TEXT NOT NULL)');
         await s.query("ALTER TABLE exams ADD COLUMN IF NOT EXISTS count_mode TEXT NOT NULL DEFAULT 'calendar'");
@@ -291,6 +291,21 @@ function ensureSchema() {
         await s.query('ALTER TABLE questions ADD COLUMN IF NOT EXISTS refs JSONB');
         await s.query('ALTER TABLE questions ADD COLUMN IF NOT EXISTS refs_off BOOLEAN NOT NULL DEFAULT false');
         await s.query("INSERT INTO settings(key,value) VALUES('schema_v','30') ON CONFLICT(key) DO UPDATE SET value='30'");
+      }
+      if (ver < 31) {
+        // retakes: the paper is reopened as attempt N+1; earlier attempts are kept here (scores and answers)
+        await s.query('ALTER TABLE assignments ADD COLUMN IF NOT EXISTS attempt INT NOT NULL DEFAULT 1');
+        await s.query(`CREATE TABLE IF NOT EXISTS assignment_attempts (
+          id SERIAL PRIMARY KEY,
+          assignment_id INT NOT NULL REFERENCES assignments(id) ON DELETE CASCADE,
+          attempt INT NOT NULL,
+          mc_score NUMERIC, mc_max NUMERIC, essay_score NUMERIC, essay_max NUMERIC,
+          total_score NUMERIC, max_score NUMERIC, passed BOOLEAN,
+          submitted_at TIMESTAMPTZ, graded_at TIMESTAMPTZ, graded_by TEXT, hr_checked_by TEXT, grader_note TEXT,
+          away_count INT, away_ms BIGINT, layout JSONB, answers JSONB,
+          retake_by TEXT, retake_note TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+        await s.query('CREATE INDEX IF NOT EXISTS assignment_attempts_a ON assignment_attempts (assignment_id, attempt)');
+        await s.query("INSERT INTO settings(key,value) VALUES('schema_v','31') ON CONFLICT(key) DO UPDATE SET value='31'");
       }
     })().catch((e) => { _schema = null; throw e; });
   }

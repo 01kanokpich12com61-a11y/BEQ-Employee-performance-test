@@ -148,6 +148,68 @@ export async function relayoutOpen(examId) {
   return open.length;
 }
 
+/**
+ * Retake (สอบซ่อม): HR reopens a failed paper. The finished attempt is archived (scores and answers),
+ * the same questions come back in a new order, and the latest attempt is what reports and evaluations use.
+ */
+export async function retakeAssignment(assignmentId, { by = 'HR', note = null, dueDays = null } = {}) {
+  const a = await one('SELECT a.*, x.due_days FROM assignments a JOIN exams x ON x.id=a.exam_id WHERE a.id=$1', [assignmentId]);
+  if (!a) return { ok: false, error: 'ไม่พบรายการ' };
+  if (a.status !== 'graded') return { ok: false, error: 'สอบซ่อมได้เมื่อตรวจเสร็จและยืนยันคะแนนแล้ว' };
+  if (a.passed !== false) return { ok: false, error: 'สอบซ่อมได้เฉพาะคนที่ไม่ผ่านเกณฑ์' };
+  const exam = await one('SELECT * FROM exams WHERE id=$1', [a.exam_id]);
+  // same questions, new order (keeping linked groups, locked positions and choice rules)
+  const ids = a.layout.map((l) => l.q);
+  const all = await q('SELECT id, qtype, body, choices, extra, pin, fixed_choices, refs FROM questions WHERE exam_id=$1 AND active ORDER BY id', [a.exam_id]);
+  const mine = await q('SELECT id, qtype, body, choices, extra, pin, fixed_choices, refs FROM questions WHERE id = ANY($1::int[]) ORDER BY id', [ids]);
+  const layout = layoutOf(exam, mine, all);
+  const days = Math.max(1, Number(dueDays) || Number(a.due_days) || 1);
+  const due = addDays(bkkToday(), days - 1);
+  // one statement: archive this attempt with its answers, clear them and reopen the paper (a double click does it once)
+  const done = await one(
+    `WITH arch AS (
+       INSERT INTO assignment_attempts (assignment_id, attempt, mc_score, mc_max, essay_score, essay_max, total_score, max_score, passed,
+              submitted_at, graded_at, graded_by, hr_checked_by, grader_note, away_count, away_ms, layout, answers, retake_by, retake_note)
+       SELECT a.id, a.attempt, a.mc_score, a.mc_max, a.essay_score, a.essay_max, a.total_score, a.max_score, a.passed,
+              a.submitted_at, a.graded_at, a.graded_by, a.hr_checked_by, a.grader_note, a.away_count, a.away_ms, a.layout,
+              (SELECT COALESCE(json_agg(json_build_object('question_id', an.question_id, 'choice_index', an.choice_index,
+                       'essay_text', an.essay_text, 'is_correct', an.is_correct, 'score', an.score, 'max_points', an.max_points,
+                       'grader_comment', an.grader_comment)), '[]'::json) FROM answers an WHERE an.assignment_id=a.id),
+              $5, $6
+         FROM assignments a WHERE a.id=$1 AND a.status='graded' AND a.passed=false AND a.attempt=$7
+       RETURNING assignment_id),
+     del AS (DELETE FROM answers WHERE assignment_id IN (SELECT assignment_id FROM arch) RETURNING 1)
+     UPDATE assignments SET attempt=attempt+1, status='pending', token=$2, layout=$3, due_date=$4::date,
+        started_at=NULL, submitted_at=NULL, graded_at=NULL, graded_by=NULL, sent_at=NULL, reminder_sent_at=NULL, notify_error=NULL,
+        mc_score=NULL, mc_max=NULL, essay_score=NULL, essay_max=NULL, total_score=NULL, max_score=NULL, passed=NULL,
+        grader_note=NULL, hr_pending=false, hr_return_note=NULL, hr_checked_by=NULL, scored_at=NULL,
+        key_pending=false, essays_ok=false, result_sent_at=NULL, away_count=0, away_ms=0
+      WHERE id IN (SELECT assignment_id FROM arch) RETURNING id, (SELECT count(*) FROM del) n`,
+    [a.id, randomToken(), JSON.stringify(layout), due, by, note, a.attempt || 1]
+  );
+  if (!done) return { ok: false, error: 'ส่งสอบซ่อมไปแล้ว ลองรีเฟรชหน้า' };
+  const sent = await sendAssignment(a.id);
+  return { ok: true, attempt: (a.attempt || 1) + 1, sent: sent.ok, error: sent.ok ? null : sent.error };
+}
+
+/** A paper's layout for the given questions, with the same rules as a new paper. */
+function layoutOf(exam, picked, all) {
+  if (exam.shuffle === false) return bankLayout(picked);
+  const pinned = picked.filter((x) => x.pin);
+  const rest = picked.filter((x) => !x.pin);
+  const referenced = referencedIds(all);
+  const autoN = (bl) => bl.filter((x) => isAutoType(x.qtype)).length;
+  const blocks = shuffle(blocksOf(rest));
+  const item = (x) => (x.qtype === 'match'
+    ? { q: x.id, p: shuffle((x.extra?.pairs || []).map((_, i) => i)) }
+    : x.qtype === 'mc' ? { q: x.id, p: choicePerm(x, referenced.has(x.id)) } : { q: x.id });
+  const layout = [...blocks.filter((bl) => autoN(bl) === bl.length), ...blocks.filter((bl) => autoN(bl) < bl.length)].flat().map(item);
+  return placePinned(layout, pinned, all);
+}
+
+/** Earlier attempts of a paper, oldest first. */
+export const attemptsOf = (assignmentId) => q('SELECT * FROM assignment_attempts WHERE assignment_id=$1 ORDER BY attempt', [assignmentId]);
+
 async function saveAssignment(exam, employeeId, examId, ms, layout, sig, dueDate) {
 
   // Deadline = due_before_days working days before the milestone (the day it is sent, by default),
@@ -274,7 +336,7 @@ export async function sendAssignment(assignmentId, { reminder = false } = {}) {
     const msg = examCard({
       name: a.full_name, title: a.title, milestone: a.milestone_day,
       qCount: (a.layout || []).length, dueDate: a.due, url: examLink(a.token),
-      reminder, timeLimit: a.time_limit_min,
+      reminder, timeLimit: a.time_limit_min, attempt: a.attempt || 1,
     });
     const r = await push(a.line_user_id, msg);
     if (!r.ok) error = r.error;

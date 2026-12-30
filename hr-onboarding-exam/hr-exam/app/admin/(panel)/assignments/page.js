@@ -76,7 +76,7 @@ export default async function AssignmentsPage({ searchParams }) {
                     <td className="cell-main">{a.full_name}<div className="muted small" style={{ fontWeight: 400 }}>{a.emp_code} · {a.department || '-'}</div></td>
                     <td data-label="ชุด" className="nowrap">{stageLabel(a.milestone_day)}</td>
                     <td data-label="สถานะ">
-                      <span className={`pill ${a.status}`}>{a.status === 'submitted' ? (a.hr_pending ? 'รอ HR ยืนยันคะแนน' : a.essays_ok && a.key_pending ? 'รอเฉลย' : `รอ ${a.grader_names || 'HR'} ตรวจ`) : STATUS_TH[a.status]}</span>
+                      {a.attempt > 1 && <span className="pill info" style={{ marginRight: 4 }}>สอบซ่อมครั้งที่ {a.attempt - 1}</span>}<span className={`pill ${a.status}`}>{a.status === 'submitted' ? (a.hr_pending ? 'รอ HR ยืนยันคะแนน' : a.essays_ok && a.key_pending ? 'รอเฉลย' : `รอ ${a.grader_names || 'HR'} ตรวจ`) : STATUS_TH[a.status]}</span>
                       {overdue && <> <span className="pill bad">เลยกำหนด</span></>}
                       {a.late && <> <span className="pill warn">ส่งช้า</span></>}
                       {a.notify_error && a.status === 'pending' && <div className="small" style={{ color: 'var(--bad)', maxWidth: 220 }}>{a.notify_error}</div>}
@@ -101,6 +101,7 @@ export default async function AssignmentsPage({ searchParams }) {
                             <ActionButton url={`/api/admin/assignments/${a.id}`} data={{ action: 'cancel' }} confirm="ยกเลิกแบบทดสอบนี้? ลิงก์เดิมจะใช้ไม่ได้" className="btn ghost sm danger">ยกเลิกแบบทดสอบ</ActionButton>
                           </MoreMenu>
                         )}
+                        {a.status === 'graded' && a.passed === false && <ActionButton url={`/api/admin/assignments/${a.id}`} data={{ action: 'retake' }} confirm={`ส่งสอบซ่อมให้ ${a.full_name}?\n\nใช้ข้อสอบชุดเดิม สลับลำดับใหม่ ส่งลิงก์ทาง LINE ทันที\nคะแนนครั้งที่ ${a.attempt || 1} (${fmtScore(a.total_score)}/${fmtScore(a.max_score)}) ยังเก็บไว้ดูได้ แต่ผลที่ใช้คือครั้งล่าสุด`} done="ส่งสอบซ่อมแล้ว" className="btn sm">🔁 ส่งสอบซ่อม</ActionButton>}
                         {a.status === 'expired' && <ActionButton url={`/api/admin/assignments/${a.id}`} data={{ action: 'reopen' }} confirm="เปิดให้ทำใหม่? ระบบจะสร้างลิงก์ใหม่ (ชุดข้อสอบเดิม)">เปิดใหม่</ActionButton>}
                       </div>
                     </td>
