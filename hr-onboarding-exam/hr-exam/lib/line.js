@@ -38,6 +38,8 @@ async function call(path, body, method = 'POST') {
 
 export const push = (to, messages) => call('/message/push', { to, messages: [].concat(messages) });
 export const reply = (replyToken, messages) => call('/message/reply', { replyToken, messages: [].concat(messages) });
+/** Where LINE currently sends events (set in LINE Developers or by setWebhook). */
+export const getWebhook = () => call('/channel/webhook/endpoint', null, 'GET');
 export const setWebhook = (endpoint) => call('/channel/webhook/endpoint', { endpoint }, 'PUT');
 export const testWebhook = () => call('/channel/webhook/test', {});
 export const botInfo = () => call('/info', null, 'GET');

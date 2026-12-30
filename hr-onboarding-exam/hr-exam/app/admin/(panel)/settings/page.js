@@ -1,6 +1,6 @@
 import { requireFull } from '@/lib/auth';
 import { q, getSetting } from '@/lib/db';
-import { lineConfigured, botInfo, messageQuota } from '@/lib/line';
+import { lineConfigured, botInfo, messageQuota, getWebhook } from '@/lib/line';
 import { appUrl, thDateTime } from '@/lib/util';
 import SettingsClient from './SettingsClient';
 
@@ -9,6 +9,7 @@ export const dynamic = 'force-dynamic';
 export default async function SettingsPage() {
   await requireFull();
   const configured = lineConfigured();
+  const hook = configured ? await getWebhook().catch(() => null) : null;
   const [info, hr, execCode, hrCode, grace, notifyResult, logs, company, announcement, contact, richAt, quota, remindEmp, hrEach, pushes, apptTime, apptPlace] = await Promise.all([
     configured ? botInfo() : null,
     q('SELECT id, display_name, created_at, role FROM hr_recipients ORDER BY role, id'),
@@ -36,6 +37,7 @@ export default async function SettingsPage() {
     <SettingsClient
       line={{ configured, bot: info?.ok ? { name: info.data.displayName, basicId: info.data.basicId, pic: info.data.pictureUrl } : null, error: info && !info.ok ? info.error : null }}
       webhookUrl={`${appUrl()}/api/line/webhook`}
+      lineHook={hook?.ok ? { url: hook.data?.endpoint || '', active: !!hook.data?.active } : null}
       hr={hr.map((h) => ({ ...h, created_at: thDateTime(h.created_at) }))}
       hrCode={hrCode}
       execCode={execCode}

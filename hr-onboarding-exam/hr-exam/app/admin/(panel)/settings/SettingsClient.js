@@ -20,7 +20,7 @@ function previewReply(i, ann, ct) {
 
 const APPT_TIMES = Array.from({ length: 27 }, (_, i) => `${String(7 + Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
 
-export default function SettingsClient({ line, webhookUrl, hr: allRecipients, hrCode, execCode, grace, notifyResult, cronReady, logs, company, announcement, contact, richAt, quota, remindEmp, hrEach, pushes = {}, appt = { time: '17:00', place: '' }, backupAt = '' }) {
+export default function SettingsClient({ line, webhookUrl, lineHook, hr: allRecipients, hrCode, execCode, grace, notifyResult, cronReady, logs, company, announcement, contact, richAt, quota, remindEmp, hrEach, pushes = {}, appt = { time: '17:00', place: '' }, backupAt = '' }) {
   const router = useRouter();
   const [wh, setWh] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -69,11 +69,18 @@ export default function SettingsClient({ line, webhookUrl, hr: allRecipients, hr
         <label className="f"><span>Webhook URL</span>
           <div className="row" style={{ flexWrap: 'nowrap' }}><input type="text" readOnly value={webhookUrl} className="mono" /><CopyButton text={webhookUrl} label="คัดลอก" /></div>
         </label>
+        {lineHook && (lineHook.url !== webhookUrl || !lineHook.active) && (
+          <div className="alert bad small">
+            ⚠ ตอนนี้ LINE ส่งข้อความไปที่ <b className="mono" style={{ wordBreak: 'break-all' }}>{lineHook.url || '(ยังไม่ได้ตั้ง)'}</b>{!lineHook.active && ' และ Webhook ยังปิดอยู่'}
+            <br />ซึ่งไม่ใช่ระบบนี้ พนักงานจึงได้ข้อความแบบเก่า หรือผูกรหัสไม่ได้ · กดปุ่ม "ตั้งค่า Webhook อัตโนมัติ + ทดสอบ" ด้านล่างเพื่อแก้
+          </div>
+        )}
+        {lineHook && lineHook.url === webhookUrl && lineHook.active && <div className="small" style={{ color: 'var(--ok)', marginBottom: 8 }}>✓ LINE ส่งข้อความมาที่ระบบนี้ถูกต้อง</div>}
         {line.configured && (
           <div className="row">
             <button className="btn" disabled={busy} onClick={async () => {
               setBusy(true); setWh(null);
-              try { const r = await api('/api/admin/settings', 'POST', { action: 'webhook' }); setWh({ ok: r.test?.success !== false, text: `ตั้ง Webhook แล้ว · ทดสอบ: ${r.test?.statusCode ?? ''} ${r.test?.reason ?? ''}` }); }
+              try { const r = await api('/api/admin/settings', 'POST', { action: 'webhook' }); setWh({ ok: r.test?.success !== false, text: `ตั้ง Webhook แล้ว · ทดสอบ: ${r.test?.statusCode ?? ''} ${r.test?.reason ?? ''}` }); router.refresh(); }
               catch (e) { setWh({ ok: false, text: e.message }); }
               setBusy(false);
             }}>{busy ? 'กำลังตั้งค่า…' : 'ตั้งค่า Webhook อัตโนมัติ + ทดสอบ'}</button>

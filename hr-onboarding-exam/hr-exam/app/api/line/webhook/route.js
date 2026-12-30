@@ -12,6 +12,23 @@ export const maxDuration = 60;
 const MENU = ['รายละเอียดการสอบ', 'กำหนดการสอบ', 'ผลการประเมิน'];
 const NOT_LINKED = 'ยังไม่ได้ผูกบัญชี กรุณาพิมพ์รหัสผูกบัญชี 6 หลักที่ได้รับจากฝ่าย HR';
 
+const WELCOME = `สวัสดีค่ะ 🙏
+ยินดีต้อนรับสู่ BEQ HR Assessment 📋
+ระบบประเมินบุคลากรโดยฝ่ายบุคคล (HR)
+
+📲 ช่องทางสื่อสารสำหรับแจ้งข้อมูลข่าวสาร และการประเมินบุคลากรของบริษัท ได้แก่
+- การทดสอบและประเมินผลการทดลองงาน
+- การทดสอบและประเมินผลประจำไตรมาส
+- การแจ้งกำหนดการและรายละเอียดการทดสอบ
+- การแจ้งผลการประเมินรายบุคคล
+
+⚠️ โปรดตรวจสอบข้อความแจ้งเตือนอย่างสม่ำเสมอ เพื่อไม่พลาดกำหนดการ และข้อมูลสำคัญ
+
+🔒 หมายเหตุ: ผลการประเมินรายบุคคลถือเป็นข้อมูลภายในบริษัท โปรดเก็บรักษาเป็นความลับ
+
+ติดต่อ HR โทร: 095-3675798 📞
+ขอบคุณค่ะ 🙇‍♀️`;
+
 export async function POST(req) {
   const raw = await req.text();
   if (!verifySignature(raw, req.headers.get('x-line-signature'))) {
@@ -31,12 +48,16 @@ async function handle(ev) {
 
   if (ev.type === 'follow') {
     const emp = await one('SELECT full_name FROM employees WHERE line_user_id=$1', [userId]);
-    return reply(ev.replyToken, text(
-      emp
-        ? `ยินดีต้อนรับกลับคุณ${emp.full_name} 🙏 ระบบจะแจ้งแบบทดสอบให้ทาง LINE นี้`
-        : 'ยินดีต้อนรับ 🙏\nกรุณาพิมพ์ "รหัสผูกบัญชี 6 หลัก" ที่ได้รับจากฝ่าย HR เพื่อเชื่อม LINE กับข้อมูลพนักงาน แล้วระบบจะส่งแบบทดสอบให้อัตโนมัติตามอายุงาน',
-      MENU
-    ));
+    // first message anyone sees after adding the account, then how to link (or a welcome back)
+    return reply(ev.replyToken, [
+      text(WELCOME),
+      text(
+        emp
+          ? `ยินดีต้อนรับกลับคุณ${emp.full_name} 🙏 ระบบจะแจ้งแบบทดสอบให้ทาง LINE นี้`
+          : 'กรุณาพิมพ์ "รหัสผูกบัญชี 6 หลัก" ที่ได้รับจากฝ่าย HR เพื่อเชื่อม LINE กับข้อมูลพนักงาน แล้วระบบจะส่งแบบทดสอบให้อัตโนมัติตามอายุงาน',
+        MENU
+      ),
+    ]);
   }
   if (ev.type !== 'message' || ev.message?.type !== 'text') return;
   // Menu buttons are matched loosely (spaces and letter case ignored), so a hand-made rich menu still works.
