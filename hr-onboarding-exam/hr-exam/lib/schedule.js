@@ -40,19 +40,24 @@ export function deptKey(d) {
  * The exams one employee takes: the active exams of their department (matched by name), in stage order.
  * There is no shared set: an employee whose department has no exams gets none (the dashboard warns HR).
  */
-export function pickExams(exams, department) {
+export function pickExams(exams, department, isHead = false) {
   const k = deptKey(department);
   if (!k) return [];
-  return exams.filter((x) => x.department && deptKey(x.department) === k).sort((a, b) => a.milestone_day - b.milestone_day);
+  // probation stages are for everyone; after probation a first-line head takes the head rounds instead of the staff rounds
+  const want = isHead ? 'head' : 'staff';
+  return exams
+    .filter((x) => x.department && deptKey(x.department) === k)
+    .filter((x) => (Number(x.milestone_day) < 360 ? (x.audience || 'staff') === 'staff' : (x.audience || 'staff') === want))
+    .sort((a, b) => a.milestone_day - b.milestone_day);
 }
 
 /**
  * One employee's exams in milestone order. asg: their assignments [{ exam_id, milestone_day }]; an exam
  * already given for a milestone stays the one that counts.
  */
-export function examsForEmployee(exams, department, asg = []) {
+export function examsForEmployee(exams, department, asg = [], isHead = false) {
   const byId = Object.fromEntries(exams.map((x) => [x.id, x]));
-  return pickExams(exams, department).map((p) => {
+  return pickExams(exams, department, isHead).map((p) => {
     const a = asg.find((z) => z.exam_id === p.id) || asg.find((z) => Number(z.milestone_day) === p.milestone_day);
     return (a && byId[a.exam_id]) || p;
   });
@@ -67,7 +72,7 @@ export async function loadPlans({ activeOnly = true, employeeIds = null } = {}) 
   const [cal, emps, exams, asg] = await Promise.all([
     getCalendar(),
     q(
-      `SELECT id, emp_code, full_name, department, position, line_user_id, active, no_exam, start_date::text AS sd
+      `SELECT id, emp_code, full_name, department, position, line_user_id, active, no_exam, is_head, start_date::text AS sd
          FROM employees
         WHERE start_date <= $1::date + 60 ${activeOnly ? 'AND active' : ''}
           ${employeeIds ? 'AND id = ANY($2::int[])' : ''}
@@ -85,7 +90,7 @@ export async function loadPlans({ activeOnly = true, employeeIds = null } = {}) 
   const rows = [];
   for (const e of emps) {
     const xt = ext[e.id] || { shift: 0, total: 0, rounds: [] };
-    const mine = pickExams(exams, e.department);
+    const mine = pickExams(exams, e.department, e.is_head);
     for (const picked of mine) {
       const a = byKey[`${e.id}:${picked.id}:${picked.milestone_day}`] || byMilestone[`${e.id}:${picked.milestone_day}`];
       if (e.no_exam && (!a || a.status === 'expired')) continue; // ผู้บริหาร / ไม่ต้องสอบ: nothing is sent or chased

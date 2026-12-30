@@ -13,7 +13,7 @@ export async function POST(req) {
   const pin = String(b.code || '').replace(/\D/g, '');
   if (!code || pin.length !== 6) return bad('กรอกรหัสพนักงานและรหัสส่วนตัว 6 หลักให้ครบ');
   const e = await one(
-    `SELECT id, full_name, emp_code, department, start_date::text AS sd
+    `SELECT id, full_name, emp_code, department, is_head, start_date::text AS sd
        FROM employees WHERE lower(emp_code)=lower($1) AND link_code=$2 AND active`,
     [code, pin]
   );
@@ -27,7 +27,7 @@ export async function POST(req) {
     q(`SELECT a.exam_id, a.status, a.passed, a.token, a.due_date::text due, a.total_score, a.max_score, x.title, x.milestone_day
          FROM assignments a JOIN exams x ON x.id=a.exam_id WHERE a.employee_id=$1 ORDER BY x.milestone_day`, [e.id]),
   ]);
-  const exams = examsForEmployee(allExams, e.department, asg);
+  const exams = examsForEmployee(allExams, e.department, asg, e.is_head);
   const todayIso = bkkToday();
   const diff = daysBetween(e.sd, todayIso);
   const today = diff < 0 ? diff : diff + 1; // first day at work = day 1; negative = days before starting

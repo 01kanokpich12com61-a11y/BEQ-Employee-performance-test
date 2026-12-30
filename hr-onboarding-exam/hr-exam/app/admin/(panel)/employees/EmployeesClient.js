@@ -86,6 +86,7 @@ export default function EmployeesClient({ employees, exams, departments = [] }) 
                       : <button className="btn ghost sm" onClick={() => setCodeFor(e)}>รหัส {e.link_code}</button>}
                   </td>
                   <td data-label="เส้นทาง">
+                    {e.is_head && !e.no_exam && <span className="pill info" style={{ marginRight: 4 }}>หัวหน้าชั้นต้น</span>}
                     {e.no_exam ? <span className="pill">ผู้บริหาร · ไม่ต้องสอบ</span> : <Journey size="sm" today={e.days} stops={e.stops} />}
                   </td>
                   <td className="nowrap">
@@ -174,6 +175,12 @@ function EmployeeForm({ emp, departments = [], onClose, onSaved }) {
           <input type="checkbox" checked={!!f.no_exam} onChange={(e) => setF({ ...f, no_exam: e.target.checked })} />
           <span><b>ผู้บริหาร · ไม่ต้องสอบ</b><br /><span className="muted small">ไม่ส่งแบบทดสอบและไม่มีแบบประเมินทดลองงาน · ข้อสอบที่ส่งไปแล้วแต่ยังไม่เปิดทำจะถูกยกเลิก</span></span>
         </label>
+        {!f.no_exam && (
+          <label className="f-check">
+            <input type="checkbox" checked={!!f.is_head} onChange={(e) => setF({ ...f, is_head: e.target.checked })} />
+            <span><b>หัวหน้าชั้นต้น</b><br /><span className="muted small">หลังผ่านทดลองงาน สอบเฉพาะข้อสอบหัวหน้าชั้นต้นของแผนก (ทุก 6 เดือน หรือทุกไตรมาส ตามที่ตั้งในคลังข้อสอบ) แทนข้อสอบพนักงานประจำ · ไม่มีแบบประเมิน</span></span>
+          </label>
+        )}
         {!isNew && !f.no_exam && <ExtendBox emp={emp} />}
         {!isNew && (
           <div className="alert info small">

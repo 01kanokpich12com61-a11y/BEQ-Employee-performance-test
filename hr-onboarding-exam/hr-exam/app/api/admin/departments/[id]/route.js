@@ -9,9 +9,9 @@ export async function PUT(req, { params }) {
   const { id } = await params;
   const b = await body(req);
   try {
-    if (b.action === 'add_round') return ok(await addRound(Number(id)));
+    if (b.action === 'add_round') return ok(await addRound(Number(id), b.audience));
     if (b.action === 'rename') return ok(await renameDepartment(Number(id), b.name));
-    if (b.action === 'cycle') return ok(await setCycle(Number(id), b.cycle));
+    if (b.action === 'cycle') return ok(await setCycle(Number(id), b.cycle, b.audience));
     if (b.action === 'add_quarter') return ok(await addQuarter(Number(id), b));
     if (b.action === 'add_stage') return ok(await addStage(Number(id), b.day));
     if (b.action === 'graders') { await q('UPDATE departments SET graders=$2 WHERE id=$1', [Number(id), cleanIds(b.graders)]); return ok(); }

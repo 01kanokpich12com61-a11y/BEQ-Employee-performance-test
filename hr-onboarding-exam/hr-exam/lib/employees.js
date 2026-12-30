@@ -52,8 +52,16 @@ export function cleanEmployee(src) {
       name_title,
       // ผู้บริหาร / ไม่ต้องสอบ: true, false, or undefined when the column is not in the file (keep what is saved)
       no_exam: yesNo(src.no_exam !== undefined ? src.no_exam : pick('ไม่ต้องสอบ', 'ผู้บริหาร', 'ยกเว้นสอบ', 'no exam', 'executive')),
+      // หัวหน้าชั้นต้น: after probation takes the head rounds instead of the staff rounds
+      is_head: headYesNo(src.is_head !== undefined ? src.is_head : pick('หัวหน้าชั้นต้น', 'หัวหน้า', 'is_head', 'head', 'supervisor')),
     },
   };
+}
+
+function headYesNo(v) {
+  if (v === undefined || v === null || v === '') return undefined;
+  if (typeof v === 'boolean') return v;
+  return /^(1|y|yes|true|ใช่|หัวหน้า|หัวหน้าชั้นต้น|x|✓|✔)$/i.test(String(v).trim());
 }
 
 function yesNo(v) {
@@ -66,17 +74,17 @@ export async function upsertEmployee(d) {
   const existing = await one('SELECT id FROM employees WHERE emp_code=$1', [d.emp_code]);
   if (existing) {
     await q(
-      `UPDATE employees SET full_name=$2, department=$3, position=$4, phone=$5, email=$6, start_date=$7, no_exam=COALESCE($8, no_exam), name_title=COALESCE($9, name_title), updated_at=now()
+      `UPDATE employees SET full_name=$2, department=$3, position=$4, phone=$5, email=$6, start_date=$7, no_exam=COALESCE($8, no_exam), name_title=COALESCE($9, name_title), is_head=COALESCE($10, is_head), updated_at=now()
         WHERE id=$1`,
-      [existing.id, d.full_name, d.department, d.position, d.phone, d.email, d.start_date, d.no_exam ?? null, d.name_title]
+      [existing.id, d.full_name, d.department, d.position, d.phone, d.email, d.start_date, d.no_exam ?? null, d.name_title, d.is_head ?? null]
     );
     if (d.no_exam) await cancelOpenExams(existing.id);
     return { id: existing.id, created: false };
   }
   const r = await one(
-    `INSERT INTO employees (emp_code, full_name, department, position, phone, email, start_date, link_code, no_exam, name_title)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
-    [d.emp_code, d.full_name, d.department, d.position, d.phone, d.email, d.start_date, await uniqueLinkCode(), !!d.no_exam, d.name_title]
+    `INSERT INTO employees (emp_code, full_name, department, position, phone, email, start_date, link_code, no_exam, name_title, is_head)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
+    [d.emp_code, d.full_name, d.department, d.position, d.phone, d.email, d.start_date, await uniqueLinkCode(), !!d.no_exam, d.name_title, !!d.is_head]
   );
   return { id: r.id, created: true };
 }

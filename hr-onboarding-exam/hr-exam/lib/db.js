@@ -36,19 +36,20 @@ let _schema;
  * Create the stages a department is missing: day 1 … 119 and the 1-year round. Settings only, empty banks.
  * `s` is a raw query runner (used inside the migration, before q() is ready).
  */
-export async function seedDepartmentExams(s, name) {
+export async function seedDepartmentExams(s, name, { audience = false } = {}) {
+  const staffOnly = audience ? " AND audience='staff'" : ''; // the column exists once schema v29 has run
   for (const st of PROBATION) {
     await s.query(
       `INSERT INTO exams (milestone_day, title, description, mc_count, essay_count, pass_percent, due_days, send_before_days, due_before_days, count_mode, auto_send, department)
        SELECT $1, $2, NULL, $3, $4, 70, 1, $5, $5, $8, $6, $7
-        WHERE NOT EXISTS (SELECT 1 FROM exams WHERE department=$7 AND milestone_day=$1)`,
+        WHERE NOT EXISTS (SELECT 1 FROM exams WHERE department=$7 AND milestone_day=$1${staffOnly})`,
       [st.d, st.title, st.mc, st.es, st.send ?? 1, st.auto !== false, name, st.mode || 'calendar']
     );
   }
   await s.query(
     `INSERT INTO exams (milestone_day, title, description, mc_count, essay_count, pass_percent, due_days, send_before_days, due_before_days, count_mode, auto_send, department)
      SELECT $1, 'แบบทดสอบประเมิน รอบ 1 ปี', NULL, 20, 2, 70, 1, 1, 1, 'calendar', true, $2
-      WHERE NOT EXISTS (SELECT 1 FROM exams WHERE department=$2 AND milestone_day >= 360)`,
+      WHERE NOT EXISTS (SELECT 1 FROM exams WHERE department=$2 AND milestone_day >= 360${staffOnly})`,
     [monthsToDay(12), name]
   );
 }
@@ -59,7 +60,7 @@ function ensureSchema() {
       const s = sql();
       const v = await s.query("SELECT value FROM settings WHERE key='schema_v'").catch(() => []);
       const ver = Number(v[0]?.value || 0);
-      if (ver >= 28) return;
+      if (ver >= 29) return;
       if (ver < 3) {
         await s.query('CREATE TABLE IF NOT EXISTS holidays (d DATE PRIMARY KEY, name TEXT NOT NULL)');
         await s.query("ALTER TABLE exams ADD COLUMN IF NOT EXISTS count_mode TEXT NOT NULL DEFAULT 'calendar'");
@@ -275,6 +276,15 @@ function ensureSchema() {
           }
         }
         await s.query("INSERT INTO settings(key,value) VALUES('schema_v','28') ON CONFLICT(key) DO UPDATE SET value='28'");
+      }
+      if (ver < 29) {
+        // first-line heads: their own 6-monthly or quarterly exams instead of the staff rounds (no evaluation)
+        await s.query("ALTER TABLE exams ADD COLUMN IF NOT EXISTS audience TEXT NOT NULL DEFAULT 'staff'");
+        await s.query('DROP INDEX IF EXISTS exams_dept_milestone');
+        await s.query("CREATE UNIQUE INDEX IF NOT EXISTS exams_dept_milestone_aud ON exams ((COALESCE(department, '')), milestone_day, audience)");
+        await s.query('ALTER TABLE employees ADD COLUMN IF NOT EXISTS is_head BOOLEAN NOT NULL DEFAULT false');
+        await s.query("ALTER TABLE departments ADD COLUMN IF NOT EXISTS head_cycle TEXT NOT NULL DEFAULT 'half'");
+        await s.query("INSERT INTO settings(key,value) VALUES('schema_v','29') ON CONFLICT(key) DO UPDATE SET value='29'");
       }
     })().catch((e) => { _schema = null; throw e; });
   }

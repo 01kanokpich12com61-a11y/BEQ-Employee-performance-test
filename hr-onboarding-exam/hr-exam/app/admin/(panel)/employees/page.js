@@ -13,7 +13,7 @@ export default async function EmployeesPage() {
   await requireFull();
   const [emps, exams, asg, cal] = await Promise.all([
     q(`SELECT id, emp_code, name_title, full_name, department, position, phone, email, start_date::text start_date,
-              line_user_id IS NOT NULL linked, line_display_name, link_code, active, no_exam,
+              line_user_id IS NOT NULL linked, line_display_name, link_code, active, no_exam, is_head,
               ((now() AT TIME ZONE 'Asia/Bangkok')::date - start_date) days
          FROM employees ORDER BY active DESC, start_date DESC, emp_code`),
     q(ACTIVE_EXAMS_SQL),
@@ -34,7 +34,7 @@ export default async function EmployeesPage() {
     const list = asg.filter((a) => a.employee_id === e.id);
     const xt = ext[e.id] || { shift: 0, total: 0, rounds: [], rows: [] };
     const mineAt = (x) => mine[`${x.id}:${x.milestone_day}`];
-    const probation = examsForEmployee(exams, e.department, list).filter((x) => x.milestone_day < 360);
+    const probation = examsForEmployee(exams, e.department, list, e.is_head).filter((x) => x.milestone_day < 360);
     const stops = e.no_exam ? [] : [
       ...probation.map((x) => {
         const a = mineAt(x);

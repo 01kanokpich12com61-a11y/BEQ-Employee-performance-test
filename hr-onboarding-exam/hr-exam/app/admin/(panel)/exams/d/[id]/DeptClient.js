@@ -29,28 +29,33 @@ function StageCard({ x }) {
   );
 }
 
-export default function DeptClient({ dept, exams, staff }) {
+export default function DeptClient({ dept, exams, staff, heads = 0 }) {
   const router = useRouter();
   const [importing, setImporting] = useState(false);
   const [rename, setRename] = useState(false);
   const [busy, setBusy] = useState('');
-  const probation = exams.filter((x) => x.milestone_day < 360);
-  const rounds = exams.filter((x) => isPeriodic(x.milestone_day));
-  const quarters = exams.filter((x) => isQuarter(x.milestone_day));
-  const [addQ, setAddQ] = useState(false);
+  const who = (x) => x.audience || 'staff';
+  const probation = exams.filter((x) => x.milestone_day < 360 && who(x) === 'staff');
+  const rounds = exams.filter((x) => isPeriodic(x.milestone_day) && who(x) === 'staff');
+  const quarters = exams.filter((x) => isQuarter(x.milestone_day) && who(x) === 'staff');
+  const hRounds = exams.filter((x) => isPeriodic(x.milestone_day) && who(x) === 'head');
+  const hQuarters = exams.filter((x) => isQuarter(x.milestone_day) && who(x) === 'head');
+  const [addQ, setAddQ] = useState(null); // 'staff' | 'head'
   const [addS, setAddS] = useState(false);
-  const setCycle = async (cycle) => {
-    if (cycle === dept.cycle) return;
-    if (!confirm(cycle === 'quarter' ? 'เปลี่ยนเป็นสอบทุกไตรมาส? รอบ 6 เดือนของแผนกนี้จะถูกปิดใช้งาน (ไม่ลบ)' : 'เปลี่ยนเป็นสอบทุก 6 เดือน? ไตรมาสของแผนกนี้จะถูกปิดใช้งาน (ไม่ลบ)')) return;
+  const setCycle = async (cycle, audience) => {
+    const cur = audience === 'head' ? (dept.head_cycle || 'half') : dept.cycle;
+    if (cycle === cur) return;
+    const whom = audience === 'head' ? 'หัวหน้าชั้นต้น' : 'พนักงานประจำ';
+    if (!confirm(cycle === 'quarter' ? `เปลี่ยน${whom}เป็นสอบทุกไตรมาส? รอบ 6 เดือนของ${whom}จะถูกปิดใช้งาน (ไม่ลบ)` : `เปลี่ยน${whom}เป็นสอบทุก 6 เดือน? ไตรมาสของ${whom}จะถูกปิดใช้งาน (ไม่ลบ)`)) return;
     setBusy('cycle');
-    try { await api(`/api/admin/departments/${dept.id}`, 'PUT', { action: 'cycle', cycle }); router.refresh(); } catch (e) { alert(e.message); }
+    try { await api(`/api/admin/departments/${dept.id}`, 'PUT', { action: 'cycle', cycle, audience }); router.refresh(); } catch (e) { alert(e.message); }
     setBusy('');
   };
 
-  const act = async (what) => {
-    setBusy(what);
+  const act = async (what, audience) => {
+    setBusy(what + (audience || ''));
     try {
-      if (what === 'round') { await api(`/api/admin/departments/${dept.id}`, 'PUT', { action: 'add_round' }); router.refresh(); }
+      if (what === 'round') { await api(`/api/admin/departments/${dept.id}`, 'PUT', { action: 'add_round', audience }); router.refresh(); }
       if (what === 'delete') {
         if (!confirm(`ลบแผนก "${dept.name}" พร้อมข้อสอบทุกด่านในคลังของแผนกนี้?`)) { setBusy(''); return; }
         await api(`/api/admin/departments/${dept.id}`, 'DELETE');
@@ -60,13 +65,42 @@ export default function DeptClient({ dept, exams, staff }) {
     setBusy('');
   };
 
+  // one block for staff or heads: 6-monthly / quarterly switch, add button and the round cards
+  const Rounds = ({ audience, cycle, rs, qs }) => (
+    <>
+      <div className="row" style={{ margin: '0 0 10px', alignItems: 'center' }}>
+        <span className="seg seg-sm" role="radiogroup" aria-label="รอบสอบ">
+          <button type="button" className={cycle !== 'quarter' ? 'on' : ''} disabled={!!busy} onClick={() => setCycle('half', audience)}>ทุก 6 เดือน</button>
+          <button type="button" className={cycle === 'quarter' ? 'on' : ''} disabled={!!busy} onClick={() => setCycle('quarter', audience)}>ทุกไตรมาส</button>
+        </span>
+        <span className="spacer" />
+        {cycle === 'quarter'
+          ? <button type="button" className="btn ghost sm" onClick={() => setAddQ(audience)}>+ เพิ่มไตรมาส</button>
+          : <button type="button" className="btn ghost sm" disabled={!!busy} onClick={() => act('round', audience)}>{busy === 'round' + audience ? 'กำลังเพิ่ม…' : '+ เพิ่มรอบถัดไป'}</button>}
+      </div>
+      {cycle === 'quarter' ? (
+        <>
+          <p className="small muted" style={{ marginTop: -4 }}>สอบพร้อมกันตามวันสอบที่ตั้ง เฉพาะคนที่ผ่านทดลองงานแล้ว ณ วันสอบ · ระบบส่งลิงก์เช้าวันสอบ</p>
+          {qs.length ? <div className="stage-grid">{qs.map((x) => <StageCard key={x.id} x={x} />)}</div>
+            : <div className="card small muted">ยังไม่มีไตรมาส กด + เพิ่มไตรมาส</div>}
+        </>
+      ) : (
+        <>
+          <p className="small muted" style={{ marginTop: -4 }}>สอบเมื่อครบ 1 ปี แล้วทุก 6 เดือน นับจากวันเริ่มงานของแต่ละคน</p>
+          {rs.length ? <div className="stage-grid">{rs.map((x) => <StageCard key={x.id} x={x} />)}</div>
+            : <div className="card small muted">ยังไม่มีรอบ กด + เพิ่มรอบถัดไป</div>}
+        </>
+      )}
+    </>
+  );
+
   return (
     <>
       <div className="topbar">
         <div>
           <div className="small"><Link href="/admin/exams">คลังข้อสอบ</Link> /</div>
           <h1>{dept.name}</h1>
-          <div className="small muted">พนักงานในแผนก {staff} คน</div>
+          <div className="small muted">พนักงานในแผนก {staff} คน{heads ? ` · หัวหน้าชั้นต้น ${heads} คน` : ''}</div>
         </div>
         <div className="spacer" />
         <button type="button" className="btn ghost" onClick={() => setRename(true)}>เปลี่ยนชื่อ</button>
@@ -74,45 +108,41 @@ export default function DeptClient({ dept, exams, staff }) {
         <button type="button" className="btn" onClick={() => setImporting(true)}>นำเข้าข้อสอบ (หลายไฟล์ได้)</button>
       </div>
 
-      <section className="exam-group">
-        <h2 className="exam-group-h">ช่วงทดลองงาน <span className="muted small">วันแรก – 119 วัน</span>
+      <nav className="dept-tabs" aria-label="กลุ่มข้อสอบ">
+        <a href="#g-probation"><b>1</b> พนักงานทดลองงาน</a>
+        <a href="#g-staff"><b>2</b> พนักงานประจำ</a>
+        <a href="#g-head"><b>3</b> หัวหน้าชั้นต้น</a>
+      </nav>
+
+      <section className="exam-group eg-probation" id="g-probation">
+        <h2 className="exam-group-h"><span className="eg-no">1</span> พนักงานทดลองงาน <span className="muted small">วันแรก – 119 วัน</span>
+          <span className="pill ok">มีแบบประเมิน</span>
           <span className="spacer" />
           <button type="button" className="btn ghost sm" onClick={() => setAddS(true)}>+ เพิ่มด่าน</button>
         </h2>
+        <p className="small muted" style={{ marginTop: -4 }}>ทุกคนที่เริ่มงานใหม่ · ด่าน 7, 30, 60, 90, 119 วัน มีแบบประเมินให้หัวหน้า HR CEO และ COO เซ็นต่อจากข้อสอบ</p>
         <div className="stage-grid">{probation.map((x) => <StageCard key={x.id} x={x} />)}</div>
       </section>
 
-      <section className="exam-group">
-        <h2 className="exam-group-h">
-          พนักงานประจำ
-          <span className="seg seg-sm" role="radiogroup" aria-label="รอบสอบพนักงานประจำ">
-            <button type="button" className={dept.cycle !== 'quarter' ? 'on' : ''} disabled={!!busy} onClick={() => setCycle('half')}>ทุก 6 เดือน</button>
-            <button type="button" className={dept.cycle === 'quarter' ? 'on' : ''} disabled={!!busy} onClick={() => setCycle('quarter')}>ทุกไตรมาส</button>
-          </span>
-          <span className="spacer" />
-          {dept.cycle === 'quarter'
-            ? <button type="button" className="btn ghost sm" onClick={() => setAddQ(true)}>+ เพิ่มไตรมาส</button>
-            : <button type="button" className="btn ghost sm" disabled={!!busy} onClick={() => act('round')}>{busy === 'round' ? 'กำลังเพิ่ม…' : '+ เพิ่มรอบถัดไป'}</button>}
+      <section className="exam-group eg-staff" id="g-staff">
+        <h2 className="exam-group-h"><span className="eg-no">2</span> พนักงานประจำ <span className="muted small">ผ่านทดลองงานแล้ว</span>
+          <span className="pill pending">ไม่มีแบบประเมิน</span>
         </h2>
-        {dept.cycle === 'quarter' ? (
-          <>
-            <p className="small muted" style={{ marginTop: -4 }}>สอบพร้อมกันทั้งแผนกตามไตรมาส เฉพาะคนที่ผ่านทดลองงานแล้ว ณ วันสอบ · ระบบส่งลิงก์เช้าวันสอบ แต่ละไตรมาสมีคลังและรูปแบบของตัวเอง</p>
-            {quarters.length ? <div className="stage-grid">{quarters.map((x) => <StageCard key={x.id} x={x} />)}</div>
-              : <div className="card small muted">ยังไม่มีไตรมาส กด + เพิ่มไตรมาส</div>}
-          </>
-        ) : (
-          <>
-            <p className="small muted" style={{ marginTop: -4 }}>สอบเมื่อครบ 1 ปี แล้วทุก 6 เดือน นับจากวันเริ่มงานของแต่ละคน · แต่ละรอบมีคลังของตัวเอง</p>
-            {rounds.length ? <div className="stage-grid">{rounds.map((x) => <StageCard key={x.id} x={x} />)}</div>
-              : <div className="card small muted">ยังไม่มีรอบประเมิน กด + เพิ่มรอบถัดไป</div>}
-            <p className="small muted" style={{ marginTop: 8 }}>ถ้าถึงรอบของพนักงานแล้วแผนกยังไม่มีข้อสอบรอบนั้น ระบบจะไม่ส่ง และจะเตือนในหน้าภาพรวมล่วงหน้า 30 วัน</p>
-          </>
-        )}
+        <p className="small muted" style={{ marginTop: -4 }}>พนักงานที่ผ่านทดลองงานแล้ว ยกเว้นคนที่ติ๊ก "หัวหน้าชั้นต้น" (สอบชุดของหัวหน้าแทน)</p>
+        <Rounds audience="staff" cycle={dept.cycle} rs={rounds} qs={quarters} />
+      </section>
+
+      <section className="exam-group eg-head" id="g-head">
+        <h2 className="exam-group-h"><span className="eg-no">3</span> หัวหน้าชั้นต้น <span className="muted small">{heads ? `${heads} คน` : 'ยังไม่มีคนที่ติ๊กเป็นหัวหน้า'}</span>
+          <span className="pill pending">ไม่มีแบบประเมิน</span>
+        </h2>
+        <p className="small muted" style={{ marginTop: -4 }}>เฉพาะพนักงานแผนกนี้ที่ติ๊ก "หัวหน้าชั้นต้น" ในหน้าพนักงาน · หลังผ่านทดลองงานสอบชุดนี้แทนชุดพนักงานประจำ</p>
+        <Rounds audience="head" cycle={dept.head_cycle || 'half'} rs={hRounds} qs={hQuarters} />
       </section>
 
       {importing && <PdfImport exams={exams.filter((x) => x.active)} onClose={() => setImporting(false)} />}
       {addS && <StageForm dept={dept} have={probation.map((x) => x.milestone_day)} onClose={() => setAddS(false)} onSaved={() => { setAddS(false); router.refresh(); }} />}
-      {addQ && <QuarterForm dept={dept} quarters={quarters} onClose={() => setAddQ(false)} onSaved={() => { setAddQ(false); router.refresh(); }} />}
+      {addQ && <QuarterForm dept={dept} audience={addQ} quarters={addQ === 'head' ? hQuarters : quarters} onClose={() => setAddQ(null)} onSaved={() => { setAddQ(null); router.refresh(); }} />}
       {rename && <RenameForm dept={dept} onClose={() => setRename(false)} onSaved={() => { setRename(false); router.refresh(); }} />}
     </>
   );
@@ -145,7 +175,7 @@ function RenameForm({ dept, onClose, onSaved }) {
 }
 
 const FORMATS = ['ทฤษฎี', 'Present', 'Role Play', 'Q&A'];
-function QuarterForm({ dept, quarters, onClose, onSaved }) {
+function QuarterForm({ dept, quarters, onClose, onSaved, audience = 'staff' }) {
   const now = new Date();
   const taken = new Set(quarters.map((x) => x.milestone_day));
   // Suggest the next quarter that has no round yet.
@@ -156,10 +186,10 @@ function QuarterForm({ dept, quarters, onClose, onSaved }) {
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   return (
-    <Modal title={`เพิ่มไตรมาส · ${dept.name}`} onClose={onClose}>
+    <Modal title={`เพิ่มไตรมาส${audience === 'head' ? 'หัวหน้าชั้นต้น' : ''} · ${dept.name}`} onClose={onClose}>
       <form onSubmit={async (e) => {
         e.preventDefault(); setErr(''); setBusy(true);
-        try { await api(`/api/admin/departments/${dept.id}`, 'PUT', { action: 'add_quarter', ...f }); onSaved(); } catch (x) { setErr(x.message); setBusy(false); }
+        try { await api(`/api/admin/departments/${dept.id}`, 'PUT', { action: 'add_quarter', ...f, audience }); onSaved(); } catch (x) { setErr(x.message); setBusy(false); }
       }}>
         <div className="grid g2">
           <label className="f"><span>ปี (พ.ศ.)</span>

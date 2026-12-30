@@ -53,11 +53,11 @@ export default async function ExamPage({ params }) {
     getSetting('company_name', ''),
     q(ACTIVE_EXAMS_SQL),
     q('SELECT exam_id, milestone_day, status, passed FROM assignments WHERE employee_id=$1', [a.employee_id]),
-    q('SELECT start_date::text AS sd, department FROM employees WHERE id=$1', [a.employee_id]),
+    q('SELECT start_date::text AS sd, department, is_head FROM employees WHERE id=$1', [a.employee_id]),
     getCalendar(),
   ]);
   const sd = emp[0].sd;
-  const exams = examsForEmployee(allExams, emp[0].department, mine);
+  const exams = examsForEmployee(allExams, emp[0].department, mine, emp[0].is_head);
   const todayIso = bkkToday();
   const diff = daysBetween(sd, todayIso);
   const today = diff < 0 ? diff : diff + 1;
