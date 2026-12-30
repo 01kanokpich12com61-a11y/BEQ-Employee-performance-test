@@ -798,7 +798,12 @@ export async function runDaily({ dryRun = false } = {}) {
   const { cal, today, rows } = await loadPlans();
   const due = rows
     .filter((r) => !r.a && r.x.auto_send !== false && r.x.mode !== 'hr' && (r.x.count_mode !== 'work' || cal.isWork(today)))
-    .filter((r) => today >= r.plan.send && today <= addDays(r.plan.report, grace))
+    // a quarterly round with an end date ("ถึงวันที่") keeps going out until that day
+    .filter((r) => {
+      const end = r.x.close_date ? String(r.x.close_date instanceof Date ? r.x.close_date.toISOString() : r.x.close_date).slice(0, 10) : null;
+      const last = end && Number(r.x.milestone_day) >= 100000 && end > addDays(r.plan.report, grace) ? end : addDays(r.plan.report, grace);
+      return today >= r.plan.send && today <= last;
+    })
     .map((r) => ({ employee_id: r.e.id, full_name: r.e.full_name, exam_id: r.x.id, title: r.x.ext ? `${r.x.title} (ยืดทดลองงาน ${r.x.milestone_day} วัน)` : r.x.title, due: r.plan.due, ms: r.x.ext || r.x.repeat ? r.x.milestone_day : null }));
   const toSend = [];
   for (const d of due) {
