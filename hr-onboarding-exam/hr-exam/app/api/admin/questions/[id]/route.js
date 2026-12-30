@@ -8,6 +8,11 @@ export async function PUT(req, { params }) {
   const g = await guard(); if (g) return g;
   const { id } = await params;
   const b = await body(req);
+  if (b.action === 'refs_off') {
+    // "this is not a reference to another question" (e.g. ระเบียบ ข้อ 5): unlink and stop suggesting it
+    const r = await one('UPDATE questions SET refs_off = NOT refs_off, refs = CASE WHEN refs_off THEN refs ELSE NULL END WHERE id=$1 RETURNING refs_off', [id]);
+    return r ? ok(r) : bad('ไม่พบข้อสอบ');
+  }
   if (b.action === 'fixchoices') {
     const r = await one('UPDATE questions SET fixed_choices = NOT fixed_choices WHERE id=$1 RETURNING fixed_choices', [id]);
     if (!r) return bad('ไม่พบข้อสอบ');

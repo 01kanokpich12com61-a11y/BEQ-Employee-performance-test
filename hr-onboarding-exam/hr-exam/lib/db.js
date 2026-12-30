@@ -60,7 +60,7 @@ function ensureSchema() {
       const s = sql();
       const v = await s.query("SELECT value FROM settings WHERE key='schema_v'").catch(() => []);
       const ver = Number(v[0]?.value || 0);
-      if (ver >= 29) return;
+      if (ver >= 30) return;
       if (ver < 3) {
         await s.query('CREATE TABLE IF NOT EXISTS holidays (d DATE PRIMARY KEY, name TEXT NOT NULL)');
         await s.query("ALTER TABLE exams ADD COLUMN IF NOT EXISTS count_mode TEXT NOT NULL DEFAULT 'calendar'");
@@ -266,7 +266,7 @@ function ensureSchema() {
         // papers already sent but not opened: put such questions' choices back in written order
         const { keepChoiceOrder } = await import('./choiceref');
         const mcs = await s.query("SELECT id, qtype, choices, fixed_choices FROM questions WHERE qtype='mc'");
-        const keep = new Set(mcs.filter(keepChoiceOrder).map((x) => x.id));
+        const keep = new Set(mcs.filter((x) => keepChoiceOrder(x)).map((x) => x.id));
         if (keep.size) {
           const open = await s.query("SELECT id, layout FROM assignments WHERE status IN ('pending','sent')");
           for (const a of open) {
@@ -285,6 +285,12 @@ function ensureSchema() {
         await s.query('ALTER TABLE employees ADD COLUMN IF NOT EXISTS is_head BOOLEAN NOT NULL DEFAULT false');
         await s.query("ALTER TABLE departments ADD COLUMN IF NOT EXISTS head_cycle TEXT NOT NULL DEFAULT 'half'");
         await s.query("INSERT INTO settings(key,value) VALUES('schema_v','29') ON CONFLICT(key) DO UPDATE SET value='29'");
+      }
+      if (ver < 30) {
+        // links between questions ("จากข้อ 12"): [{ id, n }] = the question pointed at and the number written in the text
+        await s.query('ALTER TABLE questions ADD COLUMN IF NOT EXISTS refs JSONB');
+        await s.query('ALTER TABLE questions ADD COLUMN IF NOT EXISTS refs_off BOOLEAN NOT NULL DEFAULT false');
+        await s.query("INSERT INTO settings(key,value) VALUES('schema_v','30') ON CONFLICT(key) DO UPDATE SET value='30'");
       }
     })().catch((e) => { _schema = null; throw e; });
   }

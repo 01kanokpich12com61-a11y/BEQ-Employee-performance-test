@@ -3,6 +3,7 @@ import { cleanIds } from '@/lib/graders';
 import { ok, bad, body } from '@/lib/http';
 import { q, one } from '@/lib/db';
 import { relayoutOpen } from '@/lib/exam';
+import { linkExam } from '@/lib/qlinks';
 
 const int = (v, min, max) => {
   const n = parseInt(v, 10);
@@ -13,6 +14,7 @@ export async function PUT(req, { params }) {
   const g = await guard(); if (g) return g;
   const { id } = await params;
   const b = await body(req);
+  if (b.action === 'autolink') return ok({ linked: await linkExam(Number(id)) });
   if (b.action === 'graders') {
     await q('UPDATE exams SET graders=$2 WHERE id=$1', [id, cleanIds(b.graders)]);
     return ok();

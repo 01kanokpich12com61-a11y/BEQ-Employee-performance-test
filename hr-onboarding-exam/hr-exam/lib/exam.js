@@ -5,7 +5,8 @@ import { push, examCard, text, lineConfigured } from './line';
 import { getCalendar, loadPlans, addDays } from './schedule';
 import { isAutoType, stageName } from './stage';
 import { parseSelect, scoreSelect } from './qselect';
-import { keepChoiceOrder } from './choiceref';
+import { keepChoiceOrder, choicePerm } from './choiceref';
+import { blocksOf, referencedIds, renumber } from './qrefs';
 
 /**
  * Draw a random question set for an employee and create the assignment.
@@ -20,43 +21,56 @@ export async function createAssignment(employeeId, examId, dueDate = null, miles
   const existing = await one('SELECT * FROM assignments WHERE employee_id=$1 AND exam_id=$2 AND milestone_day=$3', [employeeId, examId, ms]);
   if (existing) return { assignment: existing, created: false };
   // Questions still waiting for an answer key are drawn too: those papers are scored once HR sets the key.
-  const all = await q('SELECT id, qtype, choices, extra, pin, fixed_choices FROM questions WHERE exam_id=$1 AND active ORDER BY id', [examId]);
+  const all = await q('SELECT id, qtype, body, choices, extra, pin, fixed_choices, refs FROM questions WHERE exam_id=$1 AND active ORDER BY id', [examId]);
   // locked questions keep their bank number (position) on every paper; only the others are shuffled and drawn
   const pinned = exam.shuffle === false ? [] : all.filter((x) => x.pin);
   const pool = all.filter((x) => !pinned.includes(x));
+  // Linked questions ("จากข้อ 12", "ข้อ 13–15 ใช้ข้อมูลต่อไปนี้") move and are drawn together as one block.
+  const blocks = exam.shuffle === false ? pool.map((x) => [x]) : blocksOf(pool);
+  const autoN = (bl) => bl.filter((x) => isAutoType(x.qtype)).length;
   // "mc_count" draws from the auto-graded kinds, "essay_count" from the ones HR grades.
-  const mcPool = pool.filter((p) => isAutoType(p.qtype));
-  const esPool = pool.filter((p) => !isAutoType(p.qtype));
+  const mcAll = pool.filter((p) => isAutoType(p.qtype)).length;
+  const esAll = pool.length - mcAll;
   // draw_all (default): every question in the bank, only the order differs per person. Otherwise draw a subset.
   const pinMc = pinned.filter((p) => isAutoType(p.qtype)).length;
-  const nMc = exam.draw_all === false ? Math.max(0, Math.min(exam.mc_count - pinMc, mcPool.length)) : mcPool.length;
-  const nEs = exam.draw_all === false ? Math.max(0, Math.min(exam.essay_count - (pinned.length - pinMc), esPool.length)) : esPool.length;
+  const nMc = exam.draw_all === false ? Math.max(0, Math.min(exam.mc_count - pinMc, mcAll)) : mcAll;
+  const nEs = exam.draw_all === false ? Math.max(0, Math.min(exam.essay_count - (pinned.length - pinMc), esAll)) : esAll;
   if (nMc + nEs + pinned.length === 0) throw new Error(`คลังข้อสอบของ "${exam.title}" ยังไม่มีข้อสอบ`);
 
   const used = new Set(
     (await q('SELECT set_signature FROM assignments WHERE exam_id=$1', [examId])).map((r) => r.set_signature)
   );
 
-  let mc, es, sig;
+  let picked, sig;
   for (let attempt = 0; attempt < (exam.draw_all === false ? 30 : 1); attempt++) {
-    mc = shuffle(mcPool).slice(0, nMc);
-    es = shuffle(esPool).slice(0, nEs);
-    sig = [...mc, ...es, ...pinned].map((x) => x.id).sort((a, b) => a - b).join(',');
+    if (exam.draw_all === false) {
+      // whole blocks only, as long as they fit the counts still needed
+      let needMc = nMc, needEs = nEs;
+      picked = [];
+      for (const bl of shuffle(blocks)) {
+        const m = autoN(bl), e = bl.length - m;
+        if (m <= needMc && e <= needEs && (m || e)) { picked.push(bl); needMc -= m; needEs -= e; }
+        if (!needMc && !needEs) break;
+      }
+    } else picked = shuffle(blocks);
+    sig = [...picked.flat(), ...pinned].map((x) => x.id).sort((a, b) => a - b).join(',');
     if (!used.has(sig)) break;
   }
 
   // Bank order (shuffle off): questions as numbered in the bank, choices as written — for questions that refer to others.
   if (exam.shuffle === false) {
-    const layout = bankLayout([...mc, ...es]);
+    const layout = bankLayout(picked.flat());
     return saveAssignment(exam, employeeId, examId, ms, layout, layout.map((l) => l.q).join(','), dueDate);
   }
-  // Multiple-choice first (question order and choice order both shuffled), then essays.
+  // Blocks of auto-graded questions first, then blocks holding written ones; inside a block, bank order.
+  const referenced = referencedIds(all);
+  const item = (x) => (x.qtype === 'match'
+    ? { q: x.id, p: shuffle((x.extra?.pairs || []).map((_, i) => i)) }
+    : x.qtype === 'mc' ? { q: x.id, p: choicePerm(x, referenced.has(x.id)) } : { q: x.id });
   const layout = [
-    ...mc.map((x) => (x.qtype === 'match'
-      ? { q: x.id, p: shuffle((x.extra?.pairs || []).map((_, i) => i)) }
-      : x.qtype === 'mc' ? { q: x.id, p: keepChoiceOrder(x) ? x.choices.map((_, i) => i) : shuffle((x.choices || []).map((_, i) => i)) } : { q: x.id })),
-    ...es.map((x) => ({ q: x.id })),
-  ];
+    ...picked.filter((bl) => autoN(bl) === bl.length),
+    ...picked.filter((bl) => autoN(bl) < bl.length),
+  ].flat().map(item);
   return saveAssignment(exam, employeeId, examId, ms, placePinned(layout, pinned, all), sig, dueDate);
 }
 
@@ -79,12 +93,12 @@ export function placePinned(layout, pinned, all) {
 
 /** HR switched "keep choice order" on a question: papers sent but not opened follow at once. */
 export async function rechoiceOpen(questionId) {
-  const x = await one('SELECT id, qtype, choices, fixed_choices FROM questions WHERE id=$1', [questionId]);
+  const x = await one('SELECT id, qtype, body, choices, fixed_choices FROM questions WHERE id=$1', [questionId]);
   if (!x || x.qtype !== 'mc') return 0;
-  const keep = keepChoiceOrder(x);
+  const ref = await one(`SELECT EXISTS (SELECT 1 FROM questions o WHERE o.exam_id=(SELECT exam_id FROM questions WHERE id=$1) AND o.active AND o.refs @> $2::jsonb) r`, [x.id, JSON.stringify([{ id: x.id }])]);
   const open = await q(`SELECT id, layout FROM assignments WHERE status IN ('pending','sent') AND layout @> $1::jsonb`, [JSON.stringify([{ q: x.id }])]);
   for (const a of open) {
-    const lay = a.layout.map((l) => (l.q === x.id ? { ...l, p: keep ? l.p.map((_, i) => i) : shuffle(l.p.map((_, i) => i)) } : l));
+    const lay = a.layout.map((l) => (l.q === x.id ? { ...l, p: choicePerm(x, !!ref?.r) } : l));
     await q('UPDATE assignments SET layout=$2 WHERE id=$1', [a.id, JSON.stringify(lay)]);
   }
   return open.length;
@@ -295,14 +309,17 @@ export async function loadByToken(token) {
   );
   if (!a) return null;
   const ids = a.layout.map((l) => l.q);
-  const qs = await q('SELECT id, qtype, body, choices, points, media, extra FROM questions WHERE id = ANY($1::int[])', [ids]);
+  const qs = await q('SELECT id, qtype, body, choices, points, media, extra, refs FROM questions WHERE id = ANY($1::int[])', [ids]);
   const byId = Object.fromEntries(qs.map((x) => [x.id, x]));
+  // the number each question has on this paper, so "จากข้อ 12" shows the number the employee actually sees
+  const shownNo = Object.fromEntries(a.layout.filter((l) => byId[l.q]).map((l, i) => [l.q, i + 1]));
+  const rn = (x, t) => (x.refs?.length ? (typeof t === 'object' && t ? { ...t, t: renumber(t.t, x.refs, shownNo) } : renumber(t, x.refs, shownNo)) : t);
   const questions = a.layout
     .filter((l) => byId[l.q])
     .map((l) => {
       const x = byId[l.q];
-      const out = { id: x.id, type: x.qtype, body: x.body, points: num(x.points), img: x.media?.img || null, choices: null };
-      if (x.qtype === 'mc') out.choices = (l.p || []).map((orig) => (x.choices || [])[orig]);
+      const out = { id: x.id, type: x.qtype, body: rn(x, x.body), points: num(x.points), img: x.media?.img || null, choices: null };
+      if (x.qtype === 'mc') out.choices = (l.p || []).map((orig) => rn(x, (x.choices || [])[orig]));
       if (x.qtype === 'match') {
         const pairs = x.extra?.pairs || [];
         out.left = pairs.map((p) => p.l);

@@ -9,7 +9,8 @@ import QuestionForm from './QuestionForm';
 import { Item } from '@/components/QTypes';
 import { parseSelect } from '@/lib/qselect';
 import { QTYPES } from '@/lib/stage';
-import { refersToChoices } from '@/lib/choiceref';
+import { refersToChoices, choiceNote } from '@/lib/choiceref';
+import { suggestLinks } from '@/lib/qrefs';
 import { stageName, stageLabel, isPeriodic } from '@/lib/stage';
 import DateInput from '@/components/DateInput';
 
@@ -51,6 +52,12 @@ export default function ExamClient({ exam, dept, questions, holidays = [], roste
   const qs = questions.map((x) => (setAns[x.id] !== undefined ? { ...x, correct_index: setAns[x.id] } : x));
   // bank number = position among active questions in bank order; locked questions keep it on every paper
   const bankNo = Object.fromEntries(qs.filter((x) => x.active).map((x, i) => [x.id, i + 1]));
+  // links between questions: saved ones, and ones the text suggests but are not saved yet
+  const activeQs = qs.filter((x) => x.active);
+  const referenced = new Set(activeQs.flatMap((x) => (x.refs || []).map((r) => r.id)));
+  const sugg = suggestLinks(activeQs);
+  const unlinked = activeQs.filter((x) => sugg[x.id] && !x.refs?.length && !x.refs_off);
+  const noOf = (id) => bankNo[id] || '?';
   const isPending = (x) => x.qtype === 'mc' && (x.correct_index === null || x.correct_index === undefined);
   const active = qs.filter((x) => x.active);
   const pendingN = active.filter(isPending).length;
@@ -81,6 +88,12 @@ export default function ExamClient({ exam, dept, questions, holidays = [], roste
         {exam.mode !== 'hr' && <button className="btn" onClick={() => setEdit({ qtype: 'mc', body: '', choices: ['', '', '', ''], correct_index: 0, points: 1, guideline: '' })}>+ เพิ่มข้อสอบ</button>}
       </div>
 
+      {exam.mode !== 'hr' && exam.shuffle !== false && unlinked.length > 0 && (
+        <div className="alert warn small row" style={{ alignItems: 'center' }}>
+          <span style={{ flex: 1 }}>🔗 พบ {unlinked.length} ข้อที่โจทย์อ้างถึงข้ออื่น (เช่น "จากข้อ {sugg[unlinked[0].id][0].n}") แต่ยังไม่ได้ผูก · ผูกแล้ว ข้อที่เกี่ยวข้องกันจะอยู่ติดกันเสมอ และเลขข้อในโจทย์ปรับให้ตรงกับที่พนักงานแต่ละคนเห็น</span>
+          <ActionButton url={`/api/admin/exams/${exam.id}`} method="PUT" data={{ action: 'autolink' }} className="btn sm">ผูกให้อัตโนมัติ</ActionButton>
+        </div>
+      )}
       {exam.mode !== 'hr' && pendingN > 0 && tab !== 'pending' && (
         <div className="alert warn small">
           มีข้อสอบ <b>{pendingN} ข้อ</b> ที่ยังไม่มีเฉลย พนักงานสอบได้ตามปกติ แต่คะแนนจะรอจนกว่าจะเลือกเฉลย{' '}
@@ -125,14 +138,18 @@ export default function ExamClient({ exam, dept, questions, holidays = [], roste
               <span className="muted small">#{i + 1}</span>
               <span className={`pill ${QTYPES[x.qtype]?.auto ? 'sent' : 'submitted'}`}>{QTYPES[x.qtype]?.label || x.qtype}</span>
               {isPending(x) && <span className="pill warn">รอเฉลย</span>}
-              {x.qtype === 'mc' && x.active && exam.shuffle !== false && (x.fixed_choices || refersToChoices(x.choices)) && (
-                <span className="pill pending" title={x.fixed_choices ? 'HR ตั้งให้ตัวเลือกข้อนี้เรียงตามที่ใส่ไว้' : 'มีตัวเลือกที่อ้างถึงตัวเลือกอื่น เช่น "ข้อ ก ง ถูก" ระบบจึงไม่สลับตัวเลือกให้เอง'}>
-                  ตัวเลือกไม่สลับ{x.fixed_choices ? '' : ' (อัตโนมัติ)'}</span>)}
+              {x.qtype === 'mc' && x.active && exam.shuffle !== false && choiceNote(x, referenced.has(x.id)) && (
+                <span className="pill pending" title="ตัวเลือกที่อ้างถึงตัวเลือกอื่น เช่น ข้อ ก ง ถูก หรือ ถูกทุกข้อ จะไม่ถูกสลับจนความหมายเปลี่ยน">{choiceNote(x, referenced.has(x.id))}</span>)}
+              {x.active && x.refs?.length > 0 && (
+                <span className="pill info" title="ข้อที่เกี่ยวข้องกันจะอยู่ติดกัน และเลขข้อในโจทย์จะเปลี่ยนเป็นเลขที่พนักงานคนนั้นเห็น">🔗 อ้างถึงข้อ {x.refs.map((r) => noOf(r.id)).join(', ')} · ผูกแล้ว</span>)}
+              {x.active && !x.refs?.length && referenced.has(x.id) && <span className="pill info">🔗 ข้ออื่นอ้างถึงข้อนี้</span>}
+              {x.active && !x.refs?.length && !x.refs_off && sugg[x.id] && <span className="pill warn">🔗 อาจอ้างถึงข้อ {sugg[x.id].map((r) => r.n).join(', ')} · ยังไม่ผูก</span>}
               {x.pin && x.active && exam.shuffle !== false && <span className="pill info" title="ทุกคนเห็นข้อนี้เป็นข้อเดียวกันเสมอ ข้ออื่นยังสลับ">📌 ล็อกไว้ที่ข้อ {bankNo[x.id]}</span>}
               <span className="small muted">{x.points} คะแนน</span>
               {x.answered > 0 && <span className="small muted">· ใช้สอบแล้ว {x.answered} ครั้ง{x.qtype === 'mc' && ` · ตอบถูก ${Math.round((x.correct / x.answered) * 100)}%`}</span>}
               <div style={{ flex: 1 }} />
-              {x.qtype === 'mc' && x.active && exam.shuffle !== false && !refersToChoices(x.choices) && <ActionButton url={`/api/admin/questions/${x.id}`} method="PUT" data={{ action: 'fixchoices' }} className="btn ghost sm">{x.fixed_choices ? 'ให้สลับตัวเลือก' : 'ไม่สลับตัวเลือก'}</ActionButton>}
+              {x.active && (x.refs?.length > 0 || (!x.refs_off && sugg[x.id])) && <ActionButton url={`/api/admin/questions/${x.id}`} method="PUT" data={{ action: 'refs_off' }} className="btn ghost sm" title="เช่น ระเบียบ ข้อ 5 ไม่ได้หมายถึงข้อสอบ">ไม่ใช่การอ้างถึงข้อสอบ</ActionButton>}
+              {x.qtype === 'mc' && x.active && exam.shuffle !== false && !refersToChoices(x.choices, x.body) && <ActionButton url={`/api/admin/questions/${x.id}`} method="PUT" data={{ action: 'fixchoices' }} className="btn ghost sm">{x.fixed_choices ? 'ให้สลับตัวเลือก' : 'ไม่สลับตัวเลือก'}</ActionButton>}
               {x.active && exam.shuffle !== false && <ActionButton url={`/api/admin/questions/${x.id}`} method="PUT" data={{ action: 'pin' }} className="btn ghost sm" title="ใช้กับข้อที่ข้ออื่นอ้างถึง เช่น จากข้อ 12">{x.pin ? 'ปลดล็อกตำแหน่ง' : `📌 ล็อกเป็นข้อ ${bankNo[x.id]}`}</ActionButton>}
               <button className="btn ghost sm" onClick={() => setEdit({ ...x, choices: x.choices || ['', '', '', ''] })}>แก้ไข</button>
               {x.active
